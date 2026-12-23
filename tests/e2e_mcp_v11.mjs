@@ -196,13 +196,13 @@ try {
   check('photo_detect_text returns Chinese OCR lines with bboxes', det.out.ok === true && det.out.count >= 4 && /文字|识别|测试/.test(det.out.text) && det.out.lines.every((l) => l.bbox && l.bbox.w > 0), JSON.stringify({ n: det.out.count, t: String(det.out.text).slice(0, 80) }));
   const ocrAssert = await call('photo_assert', { checks: [{ type: 'text_contains', text: '文字识别' }] });
   check('photo_assert text_contains passes on OCR-readable Chinese text', ocrAssert.out.ok === true, JSON.stringify(ocrAssert.out).slice(0, 200));
-  const rep = await call('photo_replace_text', { index: 0, text: '替换成功' });
+  const rep = await call('photo_replace_text', { index: 0, text: 'HELLO 123' });
   const stRep = await call('photo_get_document_state');
   const repLayer = stRep.out.layers.find((l) => l.name && l.name.startsWith('改字'));
   const repDiff = await call('photo_diff', { against: 'previous' });
   check('photo_replace_text adds a patch layer and changes pixels', rep.out.ok === true && repLayer && repDiff.out.changed_pixels > 0 && repDiff.out.bbox, JSON.stringify(rep.out).slice(0, 200));
   const det2 = await call('photo_detect_text', {});
-  check('OCR after in-place text replacement sees the new text', det2.out.ok === true && /替换|成功/.test(det2.out.text), String(det2.out.text).slice(0, 120));
+  check('OCR after in-place text replacement sees the new text', det2.out.ok === true && /HELLO/i.test(det2.out.text), String(det2.out.text).slice(0, 120));
   const red = await call('photo_redact_sensitive', { all: true });
   const stRed = await call('photo_get_document_state');
   check('photo_redact_sensitive pixelates OCR regions on a new 隐私打码 layer', red.out.ok === true && red.out.redacted >= 1 && stRed.out.layers.some((l) => l.name === '隐私打码'), JSON.stringify({ n: red.out.redacted }).slice(0, 150));

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T15:58:53.413Z",
+  "at": "2026-12-23T16:40:49.086Z",
   "passed": 50,
   "failed": 0,
   "total": 50,
@@ -192,12 +192,12 @@
     {
       "name": "photo_replace_text adds a patch layer and changes pixels",
       "ok": true,
-      "detail": "{\"ok\":true,\"layer_id\":\"layer_17\",\"text\":\"替换成功\",\"source_text\":\"星光修图工作室\",\"bbox\":{\"x\":46,\"y\":44,\"w\":396,\"h\":64},\"text_color\":\"#000000\",\"background\":\"#ffffff\",\"font_size\":43,\"history\":\"AI: 替换文字\"}"
+      "detail": "{\"ok\":true,\"layer_id\":\"layer_17\",\"text\":\"HELLO 123\",\"source_text\":\"星光修图工作室\",\"bbox\":{\"x\":46,\"y\":44,\"w\":396,\"h\":64},\"text_color\":\"#000000\",\"background\":\"#ffffff\",\"font_size\":43,\"history\":\"AI: 替换文字\"}"
     },
     {
       "name": "OCR after in-place text replacement sees the new text",
       "ok": true,
-      "detail": "替换成功\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"
+      "detail": "HELLO 123\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"
     },
     {
       "name": "photo_redact_sensitive pixelates OCR regions on a new 隐私打码 layer",
