@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-23T15:59:22.861Z",
+  "passed": 5,
+  "failed": 0,
+  "total": 5,
+  "checks": [
+    {
+      "name": "--batch exits with code 0",
+      "ok": true,
+      "detail": "exit=0 stderr="
+    },
+    {
+      "name": "--batch prints a PHOTOSTUDIO_BATCH JSON result with 6 outputs",
+      "ok": true,
+      "detail": "{\"total\":6,\"succeeded\":6,\"failed\":0}"
+    },
+    {
+      "name": "all six named outputs exist",
+      "ok": true,
+      "detail": "present=6 files=one_1080x1080.png,one_1200x628.png,one_800x800.png,two_1080x1080.png,two_1200x628.png,two_800x800.png"
+    },
+    {
+      "name": "output dimensions match the template (1080×1080)",
+      "ok": true,
+      "detail": "1080x1080"
+    },
+    {
+      "name": "second template size is 1200×628",
+      "ok": true,
+      "detail": "1200x628"
+    }
+  ]
+}

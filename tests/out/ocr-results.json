@@ -1,0 +1,267 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-23T16:00:46.406Z",
+  "node": "v24.22.2",
+  "platform": "darwin x64",
+  "timingsMs": {
+    "englishColdMs": 3656,
+    "englishJpegMs": 2471,
+    "chineseDataUrlMs": 420,
+    "chineseBufferMs": 453,
+    "minConfidenceMs": 434,
+    "corruptRecoveryMs": 2336,
+    "timeoutMs": 2,
+    "recoveryMs": 2847,
+    "afterTerminateMs": 2391
+  },
+  "summary": {
+    "passed": 42,
+    "failed": 0,
+    "total": 42
+  },
+  "checks": [
+    {
+      "name": "模块导出 recognizeImage / terminateOcr",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "DEFAULT_LANG === 'chi_sim+eng'",
+      "pass": true,
+      "detail": "chi_sim+eng"
+    },
+    {
+      "name": "app/assets/ocr/chi_sim.traineddata.gz (4.0.0_best_int gzip)",
+      "pass": true,
+      "detail": "1718768 bytes"
+    },
+    {
+      "name": "app/assets/ocr/eng.traineddata.gz (4.0.0_best_int gzip)",
+      "pass": true,
+      "detail": "2952873 bytes"
+    },
+    {
+      "name": "英文 fixture 存在",
+      "pass": true,
+      "detail": "tests/fixtures/sample_board_red_boxes.png"
+    },
+    {
+      "name": "中文自造图已生成",
+      "pass": true,
+      "detail": "tests/out/ocr-test-zh.png — PingFang SC Regular (/System/Library/Fonts/PingFang.ttc #2)"
+    },
+    {
+      "name": "英文 fixture 的 JPEG 副本已生成",
+      "pass": true,
+      "detail": "tests/out/ocr-test-en.jpg"
+    },
+    {
+      "name": "英文 fixture: ok === true",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "英文 fixture: 尺寸 1333×604",
+      "pass": true,
+      "detail": "1333x604"
+    },
+    {
+      "name": "英文 fixture: 识别到 Starlight",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "英文 fixture: 识别到 print",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "英文 fixture: lines 数量 ≥ 5",
+      "pass": true,
+      "detail": "lines=12"
+    },
+    {
+      "name": "英文 fixture: lines 字段形状 / bbox 在图像内",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "英文 fixture: lines 按 y 排序",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "英文 fixture: 首行是页眉、末行是页脚（阅读顺序）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "JPEG fixture: ok === true",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "JPEG fixture: 尺寸 1333×604",
+      "pass": true,
+      "detail": "1333x604"
+    },
+    {
+      "name": "JPEG fixture: 识别到 Starlight",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中文图: ok === true",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中文图: 尺寸 1000×420",
+      "pass": true,
+      "detail": "1000x420"
+    },
+    {
+      "name": "中文图: 可读中文（≥2 个汉字）",
+      "pass": true,
+      "detail": "cjk=28"
+    },
+    {
+      "name": "中文图: 识别到数字",
+      "pass": true,
+      "detail": "digits=8"
+    },
+    {
+      "name": "中文图: 含中文关键词（文字/识别/测试/中文）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中文图: lines 数量 ≥ 2",
+      "pass": true,
+      "detail": "lines=4"
+    },
+    {
+      "name": "中文图: lines 字段形状 / bbox 在图像内",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中文图: lines 按 y 排序",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "中文 Buffer: ok === true",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "data URL 与 Buffer 的 text 一致",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minConfidence: ok === true",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minConfidence: 保留的 lines 全部 ≥ 90",
+      "pass": true,
+      "detail": "kept=3"
+    },
+    {
+      "name": "minConfidence: totalLines 保留过滤前总数",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minConfidence: 确实过滤掉低置信行",
+      "pass": true,
+      "detail": "3 < 4"
+    },
+    {
+      "name": "minConfidence: text 由保留下来的 lines 用换行拼接",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "坏图 Buffer → ok:false 且有可读 error",
+      "pass": true,
+      "detail": "Unsupported or invalid image: expected a PNG or JPEG buffer/data URL"
+    },
+    {
+      "name": "坏 data URL → ok:false",
+      "pass": true,
+      "detail": "Unsupported or invalid image: expected a PNG or JPEG buffer/data URL"
+    },
+    {
+      "name": "未知 lang → ok:false + 可读错误",
+      "pass": true,
+      "detail": "Unsupported OCR language \"fra\" (available: chi_sim, eng)"
+    },
+    {
+      "name": "损坏 PNG → ok:false + 可读 error",
+      "pass": true,
+      "detail": "Error: Error attempting to read image."
+    },
+    {
+      "name": "损坏 PNG 报错后 worker 可恢复",
+      "pass": true,
+      "detail": "time=2336 ms"
+    },
+    {
+      "name": "timeoutMs=1 → ok:false, code=OCR_TIMEOUT",
+      "pass": true,
+      "detail": "OCR timed out after 1 ms"
+    },
+    {
+      "name": "超时后下一次识别恢复成功",
+      "pass": true,
+      "detail": "time=2847 ms"
+    },
+    {
+      "name": "terminateOcr() 正常返回",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "terminateOcr() 后再次调用可懒加载重建 worker",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "english": {
+    "ok": true,
+    "width": 1333,
+    "height": 604,
+    "lines": 12,
+    "confidence": 78,
+    "durationMs": 3654,
+    "text": "PHoTOSTUDIO / SAMPLE BOARD FlcTIONAL - NOTAREAL ORDER\nStarlight print collection So\nAsynthetic sample page for the red-box replacement demo 一 all names, prices and numbers are fictional\nPREVIEW VvARANT pRODucT PRICE sTock\nStarlight print Mini print Usp 18.00 3 prints\nFineart nebula print - matte paper Same arwork -pocket size perprint instoek\nSKU sT001 - iimied sample SKU sT002\nSAwpLE SUMMARY\nThis page exists only as a test fixture for Photostudio- Subtotal Usp 54.00\nHt contains no real customer order or payment information Shipping UsD 0.00\nUse the red boxes as targets for the red-box replacement workflow Total USD 54.00\nPhotostudio open-source testfxture - synthetic sample.nota realorder aaax604"
+  },
+  "englishJpeg": {
+    "ok": true,
+    "width": 1333,
+    "height": 604,
+    "lines": 12,
+    "text": "PHoTOSTUDIO / SAMPLE BOARD FlcTIONAL - NOTAREAL ORDER\nStarlight print collection\nAsynthetic sample page for the red-box replacement demo 一 all names, prices and numbers are fictional\nPREVIEW VARANT PRODucT PRICE sTock\nStarlight print Mini print Usp 18.00 3 prints\nFineart nebula prnt - matte paper Same arwork - pocket size 1 instoek\nSKU sT001 - imied sample SKU sT002\nSAwpLE SUMMARY\nThis page exists only as a test fixture for Photostudio- Subtotal Usp 54.00\nHt contains no real customer order or payment information Shipping UsD 0.00\nUse the red boxes as targets for the red-box replacement workflow Total USD 54.00\nPhotostudio open-source testfxture -synthetic sample.nota realorder 33ax604"
+  },
+  "chinese": {
+    "ok": true,
+    "width": 1000,
+    "height": 420,
+    "lines": 4,
+    "confidence": 90,
+    "durationMs": 420,
+    "cjkCount": 28,
+    "digitCount": 8,
+    "text": "星光修图工作室\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"
+  },
+  "minConfidence": {
+    "threshold": 90,
+    "lines": 3,
+    "totalLines": 4,
+    "text": "星光修图工作室\n本地文字识别测试\n中文 OCR 测试通过"
+  }
+}

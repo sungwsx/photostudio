@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T12:24:51.482Z",
+  "at": "2026-12-23T16:00:07.541Z",
   "passed": 39,
   "failed": 0,
   "total": 39,
@@ -7,7 +7,7 @@
     {
       "name": "startup: one demo document",
       "ok": true,
-      "detail": "{\"docs\":1,\"name\":\"星云演示\",\"w\":1600,\"h\":1000,\"zoom\":0.646,\"layers\":[{\"name\":\"背景\",\"type\":\"image\",\"opacity\":100,\"blend\":\"normal\"},{\"name\":\"辉光\",\"type\":\"effect\",\"opacity\":72,\"blend\":\"screen\"}],\"scrollW\":1436,\"scrollH\":790,\"innerW\":1436,\"innerH\":790,\"testids\":[\"open-image\",\"export-png\",\"doc-tab\",\"new-document\",\"tool-move\",\"tool-marquee-rect\",\"tool-marquee-ellipse\",\"tool-lasso\",\"tool-crop\",\"tool-eyedropper\",\"tool-brush\",\"tool-eraser\",\"tool-bucket\",\"tool-text\",\"tool-shape-rect\",\"tool-shape-ellipse\",\"tool-"
+      "detail": "{\"docs\":1,\"name\":\"星云演示\",\"w\":1600,\"h\":1000,\"zoom\":0.646,\"layers\":[{\"name\":\"背景\",\"type\":\"image\",\"opacity\":100,\"blend\":\"normal\"},{\"name\":\"辉光\",\"type\":\"effect\",\"opacity\":72,\"blend\":\"screen\"}],\"scrollW\":1436,\"scrollH\":790,\"innerW\":1436,\"innerH\":790,\"testids\":[\"open-image\",\"mcp-open\",\"export-png\",\"doc-tab\",\"new-document\",\"tool-move\",\"tool-marquee-rect\",\"tool-marquee-ellipse\",\"tool-lasso\",\"tool-crop\",\"tool-eyedropper\",\"tool-brush\",\"tool-eraser\",\"tool-bucket\",\"tool-text\",\"tool-shape-rect\",\"tool-shape-elli"
     },
     {
       "name": "startup: demo has Background + Glow",
@@ -27,7 +27,7 @@
     {
       "name": "startup: every button has an accessible name",
       "ok": true,
-      "detail": "146/146"
+      "detail": "161/161"
     },
     {
       "name": "new-document: dialog opens",

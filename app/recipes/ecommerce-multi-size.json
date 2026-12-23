@@ -1,0 +1,25 @@
+{
+  "name": "电商主图 · 三平台尺寸",
+  "description": "同一张商品图批量输出 1:1 主图 1080×1080、800×800 和 16:9 横版 1200×628（cover 居中裁切）。",
+  "steps": [],
+  "outputs": [
+    {
+      "suffix": "_1080x1080",
+      "width": 1080,
+      "height": 1080,
+      "fit": "cover"
+    },
+    {
+      "suffix": "_800x800",
+      "width": 800,
+      "height": 800,
+      "fit": "cover"
+    },
+    {
+      "suffix": "_1200x628",
+      "width": 1200,
+      "height": 628,
+      "fit": "cover"
+    }
+  ]
+}

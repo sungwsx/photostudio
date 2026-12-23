@@ -1,14 +1,14 @@
 {
   "name": "photostudio",
   "productName": "PhotoStudio",
-  "version": "1.0.0",
-  "description": "PhotoStudio — a local, offline, Chinese-first Photoshop-style image editor for macOS and Windows, with a 22-tool MCP server for AI agents.",
+  "version": "1.1.0",
+  "description": "PhotoStudio — a local, offline, Chinese-first Photoshop-style image editor for macOS and Windows, with a 52-tool MCP server, verified edits, batch recipes, local OCR and PSD import/export.",
   "main": "main.js",
   "private": true,
   "scripts": {
     "postinstall": "node scripts/patch-electron-env.js",
     "start": "electron .",
-    "build": "node --check main.js && node --check ai-harness.js && node --check mcp-server.js && node --check preload.js && node --check js/engine.js && node --check js/app.js && node --check js/selftest.js && node --check scripts/patch-electron-env.js",
+    "build": "node --check main.js && node --check ai-harness.js && node --check mcp-server.js && node --check mcp-http.js && node --check ocr.js && node --check psd.js && node --check preload.js && node --check js/engine.js && node --check js/app.js && node --check js/selftest.js && node --check scripts/patch-electron-env.js",
     "screenshot": "electron . --screenshot shots/now.png",
     "selftest": "electron . --selftest",
     "package": "bash scripts/package-mac.sh",
@@ -18,7 +18,13 @@
     "test:offline": "node ../tests/e2e_ai_offline.mjs",
     "test:ai": "node ../tests/e2e_ai.mjs",
     "test:ai-upload": "node ../tests/e2e_ai_upload.mjs",
-    "test:e2e": "node ../tests/e2e_photostudio.mjs"
+    "test:e2e": "node ../tests/e2e_photostudio.mjs",
+    "test:v11": "node ../tests/e2e_mcp_v11.mjs",
+    "test:http": "node ../tests/e2e_mcp_http.mjs",
+    "test:batch": "node ../tests/e2e_batch_cli.mjs",
+    "test:ui-v11": "node ../tests/e2e_ui_v11.mjs",
+    "test:ocr": "node ../tests/test-ocr.mjs",
+    "test:psd": "node ../tests/test-psd.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -26,6 +32,11 @@
   },
   "dependencies": {
     "@openai/agents": "0.25.0",
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "ag-psd": "^34.2.8",
+    "pngjs": "^7.0.0",
+    "tesseract.js": "^7.0.0",
     "zod": "4.6.7"
   },
   "license": "MIT",

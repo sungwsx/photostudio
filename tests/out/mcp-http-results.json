@@ -1,0 +1,73 @@
+{
+  "at": "2026-12-23T15:46:39.600Z",
+  "passed": 13,
+  "failed": 0,
+  "total": 13,
+  "checks": [
+    {
+      "name": "GET /health reports the local MCP endpoint",
+      "ok": true,
+      "detail": "{\"ok\":true,\"name\":\"photostudio\",\"version\":\"1.1.0\",\"transport\":\"streamable-http\",\"mcp_endpoint\":\"/mcp\"}"
+    },
+    {
+      "name": "POST /mcp initialize returns JSON-RPC result and a session id header",
+      "ok": true,
+      "detail": "{\"sid\":\"e56b4340-6e57-41b5-be97-5d67cb5e727f\",\"d\":{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"}}}}"
+    },
+    {
+      "name": "tools/list works over HTTP",
+      "ok": true,
+      "detail": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"photo_echo\",\"inputSchema\":{\"type\":\"object\"}}]}}"
+    },
+    {
+      "name": "tools/call round-trips JSON arguments",
+      "ok": true,
+      "detail": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"ok\\\":true,\\\"echo\\\":{\\\"hello\\\":\\\"世界\\\"}}\"}],\"isError\":false}}"
+    },
+    {
+      "name": "notification-only POST returns 202 with an empty body",
+      "ok": true,
+      "detail": "202"
+    },
+    {
+      "name": "JSON-RPC batch returns an array of responses",
+      "ok": true,
+      "detail": "[{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":{\"tools\":[{\"name\":\"photo_echo\",\"inputSchema\":{\"type\":\"object\"}}]}},{\"jsonrpc\":\"2.0\",\"id\":11,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}]"
+    },
+    {
+      "name": "OPTIONS answers CORS preflight for a localhost origin",
+      "ok": true,
+      "detail": "204 http://localhost:3000"
+    },
+    {
+      "name": "GET /mcp is rejected with 405",
+      "ok": true,
+      "detail": "405"
+    },
+    {
+      "name": "unknown paths return 404",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "malformed JSON returns 400 JSON-RPC parse error",
+      "ok": true,
+      "detail": "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}"
+    },
+    {
+      "name": "non-loopback Origin is rejected",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "non-loopback Host header is rejected",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "DELETE /mcp ends the session with 204",
+      "ok": true,
+      "detail": "204"
+    }
+  ]
+}

@@ -7,12 +7,12 @@
 - Windows 10 / 11（x64）
 - 豆包桌面客户端，版本里有 **工作模式 → 本地电脑**，并且有 **连接器 / 自定义连接器** 入口
   - 豆包不同版本菜单名可能不同：常见叫法是「技能 · 连接器 · 伙伴」「连接器管理」「自定义连接器」。
-  - 如果只有“远程 URL”连接器、没有“本地命令 / stdio”，那就是该版本没有开放本地 MCP；请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持本地 stdio MCP 的客户端。
-- `PhotoStudio-1.0.0-win-x64.zip`（本仓库 `dist/` 下）
+  - 如果只有“远程 URL”连接器、没有“本地命令 / stdio”：可以试试 1.1.0 的 HTTP 模式（`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`，仅本机 loopback）；若客户端连 loopback 也不行，就升级豆包或改用 Claude Desktop / Cursor / Codex 等支持本地 stdio MCP 的客户端。
+- `PhotoStudio-1.1.0-win-x64.zip`（本仓库 `dist/` 下）
 
 ## 第 1 步：解压 PhotoStudio
 
-1. 把 `PhotoStudio-1.0.0-win-x64.zip` 解压到一个固定目录，例如：
+1. 把 `PhotoStudio-1.1.0-win-x64.zip` 解压到一个固定目录，例如：
    `C:\PhotoStudio\PhotoStudio-win-x64\`
 2. 目录里应有 `PhotoStudio.exe`、`resources\app\` 等文件。
 3. 可以双击 `PhotoStudio.exe` 单独用（界面全中文；和 macOS 版同一套功能）。
@@ -63,7 +63,9 @@
 
 豆包会自己调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。你不需要自己算坐标，也不需要开 PhotoStudio 窗口（MCP 模式窗口默认隐藏）。
 
-## 可用的 22 个工具
+## 可用的 52 个工具
+
+1.0 的 22 个基础工具仍在下表；1.1.0 新增 30 个（快照 / 断言 / 差异、调整图层、蒙版、图层组、OCR 改字、隐私打码、主体抠图、PSD、配方 / 批处理等）见 [MCP.md](MCP.md) 的「1.1.0 新增的 30 个工具」。
 
 | 工具 | 作用 |
 | --- | --- |
@@ -88,7 +90,7 @@
 - **连接器能加，但工具不出现**：确认命令字段是绝对路径；确认参数是 `--mcp`；确认解压完整（`resources\app\mcp-server.js` 存在）。可先在 PowerShell 里试：
   `& "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp`
   （它会等待标准输入；Ctrl+C 退出，不弹窗口是正常的。）
-- **豆包入口只有 URL**：那不是本地 MCP 入口。选“本地命令 / stdio / 手动添加连接器”。
+- **豆包入口只有 URL**：优先选“本地命令 / stdio / 手动添加连接器”。只有 URL 时试 1.1.0 的 HTTP 模式：先运行 `PhotoStudio.exe --mcp-http --mcp-port 3845`，URL 填 `http://127.0.0.1:3845/mcp`；如果客户端不接受 loopback URL，则这个版本不支持本地 MCP。
 - **第一次启动慢几秒**：Electron 启动 + 初始化，属于正常。
 - **被 SmartScreen / 杀软拦截**：Windows 包是 ad-hoc 未签名，选择“仍要运行”或添加信任。
 - **想确认它确实调用了工具**：对话里通常能看到工具调用卡片 / “photo_…” 名称；也可以让它先 `photo_get_preview` 看效果。

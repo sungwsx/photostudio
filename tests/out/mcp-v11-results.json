@@ -1,0 +1,258 @@
+{
+  "at": "2026-12-23T15:58:53.413Z",
+  "passed": 50,
+  "failed": 0,
+  "total": 50,
+  "checks": [
+    {
+      "name": "initialize reports serverInfo photostudio 1.1.0",
+      "ok": true,
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.1.0\"}"
+    },
+    {
+      "name": "tools/list exposes 52 tools including all 1.1 additions",
+      "ok": true,
+      "detail": "count=52"
+    },
+    {
+      "name": "all 52 tool schemas are object schemas and names are unique",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_open_image still works after refactor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "document state now includes per-layer index and bbox",
+      "ok": true,
+      "detail": "{\"x\":0,\"y\":0,\"w\":1333,\"h\":604}"
+    },
+    {
+      "name": "document state includes layer_count and groups",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "text layer state carries full text, text_style and bbox",
+      "ok": true,
+      "detail": "{\"text\":\"验证 EDIT 123\",\"style\":{\"fontFamily\":\"Helvetica Neue\",\"fontSize\":40,\"bold\":false,\"italic\":false,\"color\":\"#ff0000\",\"align\":\"center\",\"anchor_x\":539,\"anchor_y\":10},\"bbox\":{\"x\":539,\"y\":10,\"w\":255,\"h\":49}}"
+    },
+    {
+      "name": "photo_snapshot returns a snapshot_id",
+      "ok": true,
+      "detail": "{\"ok\":true,\"snapshot_id\":\"snap_1\",\"label\":\"before-edit\",\"width\":1333,\"height\":604,\"layer_count\":2,\"history_index\":1,\"snapshot_count\":1}"
+    },
+    {
+      "name": "photo_list_snapshots lists the saved snapshot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_diff against an unchanged snapshot reports zero changed pixels",
+      "ok": true,
+      "detail": "{\"ok\":true,\"width\":1333,\"height\":604,\"against\":\"snapshot\",\"snapshot_id\":\"snap_1\",\"threshold\":0,\"changed_pixels\":0,\"changed_fraction\":0,\"bbox\":null,\"max_delta\":0,\"mean_delta\":0}"
+    },
+    {
+      "name": "photo_update_text changes text, size and colour and records history",
+      "ok": true,
+      "detail": "{\"ok\":true,\"layer_id\":\"layer_6\",\"text\":\"改后文字 456\",\"text_style\":{\"fontFamily\":\"Helvetica Neue\",\"fontSize\":30,\"bold\":false,\"italic\":false,\"color\":\"#00ff00\",\"align\":\"center\",\"anchor_x\":539,\"anchor_y\":10},\"bbox\":{\"x\":539,\"y\":10,\"w\":178,\"h\":37},\"changed\":"
+    },
+    {
+      "name": "photo_diff after update reports changed pixels and a bbox",
+      "ok": true,
+      "detail": "{\"n\":4631,\"b\":{\"x\":539,\"y\":9,\"w\":254,\"h\":38}}"
+    },
+    {
+      "name": "photo_inspect returns mean colour, alpha coverage, content bbox, points and histogram",
+      "ok": true,
+      "detail": "{\"ok\":true,\"width\":1333,\"height\":604,\"region\":{\"x\":0,\"y\":0,\"w\":1333,\"h\":604},\"mean_visible\":{\"r\":231,\"g\":233,\"b\":235},\"alpha_coverage\":1,\"content_bbox\":{\"x\":0,\"y\":0,\"w\":1333,\"h\":604},\"top_colors\":[{\"hex\":\"#ffffff\",\"count\":657422,\"fraction\":0.8165},{\"hex\":\"#102a43\",\"count\":55841,\"fraction\":0.0694},{\""
+    },
+    {
+      "name": "photo_assert passes a mixed set of checks",
+      "ok": true,
+      "detail": "{\"ok\":true,\"passed\":4,\"failed\":0,\"total\":4,\"checks\":[{\"type\":\"size\",\"ok\":true,\"detail\":{\"width\":1333,\"height\":604,\"expected\":{\"width\":1333,\"height\":604}}},{\"type\":\"layer_count\",\"ok\":true,\"detail\":{\"layer_count\":2}},{\"type\":\"layer_exists\",\"ok\":true,\"d"
+    },
+    {
+      "name": "photo_assert failure returns ok=false and isError=true with details",
+      "ok": true,
+      "detail": "{\"ok\":false,\"passed\":0,\"failed\":1,\"total\":1,\"checks\":[{\"type\":\"size\",\"ok\":false,\"detail\":{\"width\":1333,\"height\":604,\"expected\":{\"width\":1,\"height\":null}}}],\"rolled_back\":false,\"history_index\":2}"
+    },
+    {
+      "name": "photo_assert text_contains uses local OCR on the composited image",
+      "ok": true,
+      "detail": "{\"ok\":true,\"passed\":1,\"failed\":0,\"total\":1,\"checks\":[{\"type\":\"text_contains\",\"ok\":true,\"detail\":{\"text\":\"Starlight\",\"matched\":true,\"ocr_text\":\"PHoTOSTUDIO / SAMPLE BOARD FlcTIONAL - NOTAREAL ORDER\\nStarlight print collection So\\nAsynthetic sample page for the red-box replacement demo 一 all names, pr"
+    },
+    {
+      "name": "photo_restore_snapshot restores the pre-edit text",
+      "ok": true,
+      "detail": "{\"ok\":true,\"snapshot_id\":\"snap_1\",\"width\":1333,\"height\":604,\"layer_count\":2,\"history\":\"AI: 恢复快照\"}"
+    },
+    {
+      "name": "photo_new_document creates a white 200×120 document",
+      "ok": true,
+      "detail": "{\"ok\":true,\"document_id\":\"doc_7\",\"name\":\"v11-blank\",\"width\":200,\"height\":120,\"background\":\"white\",\"zoom\":4,\"active_layer_id\":\"layer_8\",\"layers\":[{\"id\":\"layer_8\",\"name\":\"背景\",\"type\":\"raster\",\"visible\":t"
+    },
+    {
+      "name": "photo_inspect on a white document reports #ffffff and alpha_coverage 1",
+      "ok": true,
+      "detail": "{\"ok\":true,\"width\":200,\"height\":120,\"region\":{\"x\":0,\"y\":0,\"w\":200,\"h\":120},\"mean_visible\":{\"r\":255,\"g\":255,\"b\":255},\"alpha_coverage\":1,\"content_bbox\":{\"x\":0,\"y\":0,\"w\":200,\"h\":120},\"top_colors\":[{\"hex\""
+    },
+    {
+      "name": "photo_assert pixel/region_color/no_red_boxes checks pass on white",
+      "ok": true,
+      "detail": "{\"ok\":true,\"passed\":5,\"failed\":0,\"total\":5,\"checks\":[{\"type\":\"size\",\"ok\":true,\"detail\":{\"width\":200,\"height\":120,\"expected\":{\"width\":200,\"height\":120}}},{\"type\":\"pixel\",\"ok\":true,\"detail\":{\"x\":5,\"y\":5,\"actual\":\"#ffffff\",\"alpha\":255,\"expected\":\"#ffffff\",\"delta\":0,\"tolerance\":12}},{\"type\":\"region_colo"
+    },
+    {
+      "name": "photo_assert pixel mismatch fails with actual/expected detail",
+      "ok": true,
+      "detail": "{\"ok\":false,\"passed\":0,\"failed\":1,\"total\":1,\"checks\":[{\"type\":\"pixel\",\"ok\":false,\"detail\":{\"x\":5,\"y\":5,\"actual\":\"#ffffff\",\"alpha\":255,\"expected\":\"#000000\",\"delta\":255,\"tolerance\":5}}],\"rolled_back\":fa"
+    },
+    {
+      "name": "photo_add_shape adds a red 100×100 layer",
+      "ok": true,
+      "detail": "{\"ok\":true,\"layer_id\":\"layer_9\",\"name\":\"矩形 1\",\"shape\":{\"kind\":\"rect\",\"x\":0,\"y\":0,\"w\":100,\"h\":100,\"radius\":0,\"fill\":\"#ff0000\",\"stroke\":\"#ffffff\",\"strok"
+    },
+    {
+      "name": "photo_diff against the previous state sees the new shape bbox",
+      "ok": true,
+      "detail": "{\"ok\":true,\"width\":200,\"height\":120,\"against\":\"previous\",\"snapshot_id\":null,\"threshold\":0,\"changed_pixels\":10000,\"changed_fraction\":0.41667,\"bbox\":{\"x\":0,\"y\":0,\"w\":100,\"h\":100},\"max_delta\":255,\"mean_delta\":255}"
+    },
+    {
+      "name": "photo_assert rollback_on_fail undoes the failed edit",
+      "ok": true,
+      "detail": "{\"rb\":true,\"n\":1}"
+    },
+    {
+      "name": "photo_add_adjustment_layer creates a non-destructive adjustment layer and affects pixels",
+      "ok": true,
+      "detail": "{\"adj\":{\"type\":\"brightness-contrast\",\"params\":{\"brightness\":-100,\"contrast\":0}},\"px\":{\"x\":5,\"y\":5,\"hex\":\"#000000\",\"rgba\":[0,0,0,255]}}"
+    },
+    {
+      "name": "hiding an adjustment layer restores the original pixels (non-destructive)",
+      "ok": true,
+      "detail": "[\"#ffffff\",\"#000000\"]"
+    },
+    {
+      "name": "photo_update_adjustment_layer changes the adjustment without new layers",
+      "ok": true,
+      "detail": "#808080"
+    },
+    {
+      "name": "photo_add_mask from a selection masks the layer (left red, right white)",
+      "ok": true,
+      "detail": "[{\"x\":50,\"y\":60,\"hex\":\"#ff0000\",\"rgba\":[255,0,0,255]},{\"x\":150,\"y\":60,\"hex\":\"#ffffff\",\"rgba\":[255,255,255,255]}]"
+    },
+    {
+      "name": "photo_remove_mask restores the masked pixels",
+      "ok": true,
+      "detail": "#ff0000"
+    },
+    {
+      "name": "photo_create_group creates a group and assigns the active layer",
+      "ok": true,
+      "detail": "[{\"id\":\"group_14\",\"name\":\"红组\",\"visible\":true,\"collapsed\":false}]"
+    },
+    {
+      "name": "group visibility hides and shows all its layers",
+      "ok": true,
+      "detail": "[\"#ffffff\",\"#ff0000\"]"
+    },
+    {
+      "name": "photo_remove_group ungroups layers without deleting them",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_resize_document stretch resizes the document and keeps layers",
+      "ok": true,
+      "detail": "{\"w\":100,\"h\":60,\"n\":2}"
+    },
+    {
+      "name": "photo_save_project writes a valid .pstudio file",
+      "ok": true,
+      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/e2e-v11/v11-saved.pstudio\",\"bytes\":1508,\"width\":100,\"height\":60}"
+    },
+    {
+      "name": "photo_close_document closes the active document",
+      "ok": true,
+      "detail": "{\"ok\":true,\"closed_document_id\":\"doc_11\",\"documents\":2,\"active_document_id\":\"doc_7\"}"
+    },
+    {
+      "name": "photo_detect_text returns Chinese OCR lines with bboxes",
+      "ok": true,
+      "detail": "{\"n\":4,\"t\":\"星光修图工作室\\n本地文字识别测试\\n订单编号: 2026 年 12 月 23 日\\n中文 OCR 测试通过\"}"
+    },
+    {
+      "name": "photo_assert text_contains passes on OCR-readable Chinese text",
+      "ok": true,
+      "detail": "{\"ok\":true,\"passed\":1,\"failed\":0,\"total\":1,\"checks\":[{\"type\":\"text_contains\",\"ok\":true,\"detail\":{\"text\":\"文字识别\",\"matched\":true,\"ocr_text\":\"星光修图工作室\\n本地文字识别测试\\n订单编号: 2026 年 12 月 23 日\\n中文 OCR 测试通过\"}}],\"ro"
+    },
+    {
+      "name": "photo_replace_text adds a patch layer and changes pixels",
+      "ok": true,
+      "detail": "{\"ok\":true,\"layer_id\":\"layer_17\",\"text\":\"替换成功\",\"source_text\":\"星光修图工作室\",\"bbox\":{\"x\":46,\"y\":44,\"w\":396,\"h\":64},\"text_color\":\"#000000\",\"background\":\"#ffffff\",\"font_size\":43,\"history\":\"AI: 替换文字\"}"
+    },
+    {
+      "name": "OCR after in-place text replacement sees the new text",
+      "ok": true,
+      "detail": "替换成功\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"
+    },
+    {
+      "name": "photo_redact_sensitive pixelates OCR regions on a new 隐私打码 layer",
+      "ok": true,
+      "detail": "{\"n\":4}"
+    },
+    {
+      "name": "photo_select_subject finds the 60×60 red square on white",
+      "ok": true,
+      "detail": "{\"ok\":true,\"bbox\":{\"x\":30,\"y\":30,\"w\":60,\"h\":60},\"subject_pixels\":3600,\"background_pixels\":10800,\"background_ratio\":0.75,\"tolerance\":32,\"history\":\"AI: 选择主体\"}"
+    },
+    {
+      "name": "photo_remove_background makes outside pixels transparent",
+      "ok": true,
+      "detail": "[{\"x\":5,\"y\":5,\"hex\":\"#000000\",\"rgba\":[0,0,0,0]},{\"x\":60,\"y\":60,\"hex\":\"#ff0000\",\"rgba\":[255,0,0,255]}]"
+    },
+    {
+      "name": "photo_replace_background adds a green background behind the subject",
+      "ok": true,
+      "detail": "[{\"x\":5,\"y\":5,\"hex\":\"#00ff00\",\"rgba\":[0,255,0,255]},{\"x\":60,\"y\":60,\"hex\":\"#ff0000\",\"rgba\":[255,0,0,255]}]"
+    },
+    {
+      "name": "photo_export_psd writes a non-trivial PSD file",
+      "ok": true,
+      "detail": "{\"ok\":true,\"bytes\":6648,\"layers\":2,\"warnings\":[],\"verified\":true}"
+    },
+    {
+      "name": "photo_import_psd reads the PSD back with dimensions and layers",
+      "ok": true,
+      "detail": "{\"w\":120,\"h\":120,\"n\":2}"
+    },
+    {
+      "name": "photo_list_templates returns the six built-in scene templates",
+      "ok": true,
+      "detail": "[\"ecommerce-multi-size\",\"id-photo-bg\",\"privacy-redact\",\"screenshot-title-bar\",\"watermark\",\"wechat-cover\"]"
+    },
+    {
+      "name": "photo_apply_recipe applies a built-in template with doc-size variables",
+      "ok": true,
+      "detail": "{\"ok\":true,\"recipe\":\"截图标题栏 · 本地标注\",\"applied\":2,\"total\":2,\"steps\":[{\"i\":0,\"tool\":\"photo_add_shape\",\"ok\":true},{\"i\":1,\"tool\":\"photo_add_text\",\"ok\":true}]}"
+    },
+    {
+      "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
+      "ok": true,
+      "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"outpu"
+    },
+    {
+      "name": "MCP stdout contained only JSON-RPC lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "server exits cleanly after stdin closes",
+      "ok": true,
+      "detail": "exit=0 stderr="
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "at": "2026-12-23T16:12:48.276Z",
+  "passed": 14,
+  "failed": 0,
+  "total": 14,
+  "checks": [
+    {
+      "name": "MCP button opens the onboarding dialog with a real command path",
+      "ok": true,
+      "detail": "{\"title\":\"接入 MCP\",\"cmd\":\"<repo>/app/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/app --mcp\",\"cfg\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"photostudio\\\""
+    },
+    {
+      "name": "MCP dialog switches to the Codex TOML config",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MCP dialog HTTP tab shows the loopback URL and --mcp-http command",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "templates dialog lists the six built-in scene templates",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "applying the screenshot-title-bar template adds a shape and a text layer",
+      "ok": true,
+      "detail": "{\"n\":3,\"text\":[\"操作步骤\"],\"shapes\":1}"
+    },
+    {
+      "name": "adjustment dialog checkbox creates a real adjustment layer",
+      "ok": true,
+      "detail": "{\"type\":\"brightness-contrast\",\"brightness\":-80,\"n\":4}"
+    },
+    {
+      "name": "properties panel can reopen the adjustment layer editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "layer mask button adds a mask from the current selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "layer group button creates a group and a group header row",
+      "ok": true,
+      "detail": "{\"groups\":1,\"rows\":1,\"activeGroup\":\"group_9\"}"
+    },
+    {
+      "name": "OCR dialog lists recognized Chinese lines with edit inputs",
+      "ok": true,
+      "detail": "[\"星光修图工作室\",\"本地文字识别测试\",\"订单编号: 2026 年 12 月 23 日\",\"中文 OCR 测试通过\"]"
+    },
+    {
+      "name": "OCR dialog replace button creates a text-patch layer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no page errors during the v1.1 UI flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors during the v1.1 UI flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "document body has no horizontal overflow",
+      "ok": true,
+      "detail": "1436>1436"
+    }
+  ]
+}

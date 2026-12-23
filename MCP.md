@@ -1,14 +1,15 @@
-# PhotoStudio MCP server（stdio）
+# PhotoStudio MCP server（stdio + loopback HTTP）
 
-2026-12-23 · 给电脑上的外部 Agent（豆包 Agent 等）调用
+2026-12-24 · 1.1.0 · 给电脑上的外部 Agent（豆包 Agent 等）调用
 
 ## 结论
 
-PhotoStudio 现在可以以 **本地 stdio MCP server** 的方式启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**。MCP 模式**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者。
+PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，以及 1.1.0 的 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**。MCP 模式**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者。
 
-- Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.0.0-win-x64.zip`（仓库不提交二进制）
+- 1.1.0：**52 个 `photo_*` 工具**；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
+- Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.1.0-win-x64.zip`（仓库不提交二进制）
 - 豆包接入步骤：[DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)
-- 独立协议 E2E：`tests/e2e_mcp.mjs` → **18 / 18**（dev 与 packaged app 均通过）
+- 独立协议 E2E：`tests/e2e_mcp.mjs` → **18 / 18**；`tests/e2e_mcp_v11.mjs` → **50 / 50**；HTTP E2E → **8 / 8**（见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)）
 
 ## 启动方式
 
@@ -17,8 +18,23 @@ PhotoStudio 现在可以以 **本地 stdio MCP server** 的方式启动：`Photo
 | Windows（解压后） | `C:\...\PhotoStudio-win-x64\PhotoStudio.exe --mcp` |
 | macOS dev | `./node_modules/.bin/electron . --mcp` |
 | macOS packaged | `./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp` |
+| HTTP（三平台） | `PhotoStudio --mcp-http --mcp-port 3845`（默认 3845；`--mcp-port 0` 自动选端口） |
 
 `--mcp` 会打开一个 **隐藏的 BrowserWindow**（不弹窗口、不上任务栏），加载同一套 renderer / 引擎；启动后清空工作区（0 个文档），等外部 Agent 调 `photo_open_image`。stdin 关闭时进程正常退出（exit 0）。**不需要安装 Node**：Electron 运行时、`@openai/agents` 等都已经在包内。
+
+### Loopback Streamable HTTP（1.1.0）
+
+```bash
+PhotoStudio --mcp-http --mcp-port 3845
+# stdout: PHOTOSTUDIO_MCP_HTTP_URL http://127.0.0.1:3845/mcp
+curl http://127.0.0.1:3845/health
+```
+
+- `POST /mcp`：JSON-RPC 2.0（单条或 batch）；`initialize` 响应带 `Mcp-Session-Id` 头，后续请求可回带。通知返回 202 空 body。
+- `GET /health`：`{ok:true,name:"photostudio",version:"1.1.0",transport:"streamable-http"}`。
+- 只监听 127.0.0.1；只接受 loopback 连接与 loopback `Host` / `Origin`（防 DNS rebinding）。CORS 允许 localhost 来源。
+- `GET /mcp` → 405；`DELETE /mcp` → 204 结束会话；无 SSE GET 流。
+- App 右上角 **接入 MCP → HTTP 模式** 会显示可直接复制的命令和 URL。
 
 ## 豆包接入（简述）
 
@@ -37,14 +53,14 @@ PhotoStudio 现在可以以 **本地 stdio MCP server** 的方式启动：`Photo
 
 1. `main.js` 解析 `--mcp` → 创建隐藏窗口（`show:false`、`skipTaskbar:true`），仍是原来的 `index.html` + `js/app.js` + `js/engine.js`。
 2. `mcp-server.js` 监听 stdin：**newline-delimited JSON-RPC 2.0**。stdout 只写 JSON-RPC 响应；诊断写 stderr。
-3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.0.0'}`、`instructions`（中文工作流说明）。
-4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 22 个 MCP 工具（JSON Schema）。
+3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.1.0'}`、`instructions`（中文工作流说明）。
+4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 52 个 MCP 工具（JSON Schema）。
 5. `tools/call` → `window.PhotoStudioMcp.call(name,args)` 在 renderer 中调用原来的 `AI_TOOL_HANDLERS`（同一套像素引擎/历史）；工具调用按队列串行执行。
 6. 文件路径操作在 main：`photo_open_image` 读文件为 data URL → renderer `mcpOpenImage`；`photo_replace_*_with_image` 把 `image_path` 读成 data URL → 临时 attachment → 调 `replace_red_boxes_with_image` / `replace_region_with_image`；`photo_export_image` 从 renderer 取合成 data URL → main 写文件。
 7. 每次工具调用返回 MCP 结果：`{content:[{type:'text', text:JSON.stringify(result)}], isError:boolean}`。`photo_get_preview` 额外返回 `{type:'image', data:base64, mimeType:'image/jpeg'}`，并把预览写到 `%TEMP%/photostudio-mcp-preview-<pid>.jpg`（文本里有 `preview_path`）。
 8. stdin 结束 → 等队列收尾 → `app.quit()`。
 
-没有 HTTP/SSE 监听端口；没有外部网络请求；没有内置 LLM 调用。
+stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式都没有外部网络请求；没有内置 LLM 调用。
 
 ## 协议细节
 
@@ -55,7 +71,7 @@ PhotoStudio 现在可以以 **本地 stdio MCP server** 的方式启动：`Photo
 - 请求按顺序串行；同一时刻一个文档窗口。
 - 示例：见 `tests/e2e_mcp.mjs` 的原始 JSON-RPC 客户端。
 
-## 22 个工具
+## 52 个工具（1.0 原有 22 个 + 1.1 新增 30 个）
 
 | 工具 | 说明 |
 | --- | --- |
@@ -76,6 +92,68 @@ PhotoStudio 现在可以以 **本地 stdio MCP server** 的方式启动：`Photo
 | `photo_replace_region_with_image` | 通用矩形换图：`image_path`、`x`、`y`、`width`、`height`、`fit`… |
 
 所有内部坐标是文档像素，左上角 (0,0)。原 AI 工具里的 `attachment_id` 在 MCP 替换工具中换成了 **`image_path`**（外部 Agent 直接传本地图片路径即可）。
+
+
+### 1.1.0 新增的 30 个工具
+
+**文档 / 可验证编辑（10）**
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_snapshot` / `photo_list_snapshots` / `photo_restore_snapshot` | 内存快照（最多 24 个）：保存 / 列出 / 恢复（恢复会加一个可撤销的历史步骤） |
+| `photo_inspect` | 只读像素检查：区域平均色、alpha 覆盖、内容 bbox、主色、亮度、采样点、16 桶直方图 |
+| `photo_assert` | 声明式断言：`size` / `pixel` / `region_color` / `no_red_boxes` / `layer_exists` / `layer_count` / `text_contains`（OCR）/ `history_contains`；`rollback_on_fail` 可自动撤销 |
+| `photo_diff` | 与快照 / 上一历史状态 / 已保存状态对比：changed_pixels、changed_fraction、bbox、max_delta、mean_delta |
+| `photo_update_text` | 原位改文字图层的 text / font_size / font_family / color / bold / italic / align / x / y |
+| `photo_resize_document` | 缩放文档：stretch 保留图层；cover / contain 展平 |
+| `photo_new_document` / `photo_close_document` / `photo_save_project` | 新建空白文档 / 关闭文档 / 保存 `.pstudio` |
+
+**非破坏图层（8）**
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_add_adjustment_layer` / `photo_update_adjustment_layer` | 调整图层：作用于其下所有图层，可显隐、调不透明度、改参数 |
+| `photo_add_mask` / `photo_remove_mask` | 从当前选区创建 / 移除图层蒙版（白色显示，黑色隐藏） |
+| `photo_create_group` / `photo_set_group_properties` / `photo_set_layer_group` / `photo_remove_group` | 图层组：新建、改名 / 显隐 / 折叠、移入移出、移除 |
+
+**本地智能（6）**
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_detect_text` | 本地离线 OCR（tesseract.js chi_sim+eng）→ text + lines（bbox、confidence） |
+| `photo_replace_text` | 用 index / match / bbox 定位 OCR 行 → 采样背景色覆盖 → 匹配字号颜色画新文字层 |
+| `photo_redact_sensitive` | OCR 找手机号 / 身份证 / 邮箱 / 长数字（可自定义 patterns / keywords / all / boxes）→ 像素化新图层“隐私打码” |
+| `photo_select_subject` | 边界颜色 flood fill 找主体 → 设为选区（tolerance 可调） |
+| `photo_remove_background` / `photo_replace_background` | 用选区 / 主体蒙版去掉背景；替换为纯色或本地图片背景 |
+
+**PSD / 配方 / 模板（6）**
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_import_psd` / `photo_export_psd` | ag-psd 读 / 写分层 PSD；16 种 blendMode；组展平；文字转栅格 |
+| `photo_apply_recipe` | 对当前文档执行配方 steps（`{{var}}` 替换）；返回逐步骤结果 |
+| `photo_list_templates` | 列出 `app/recipes/` 的 6 个场景模板 |
+| `photo_batch_apply` | 对 inputs / input_dir 逐张执行配方并按 outputs 导出多尺寸；返回逐条结果 |
+
+> 配方格式、内置模板与 CLI 用法见 [RECIPES.md](<RECIPES.md>)。
+
+### 完整工具名（52）
+
+`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, `photo_replace_region_with_image`, `photo_replace_red_boxes_with_image`, `photo_new_document`, `photo_close_document`, `photo_save_project`, `photo_import_psd`, `photo_export_psd`, `photo_apply_recipe`, `photo_list_templates`, `photo_batch_apply`, `photo_apply_adjustment`, `photo_set_layer_properties`, `photo_select_layer`, `photo_add_layer`, `photo_duplicate_layer`, `photo_delete_layer`, `photo_add_text`, `photo_add_shape`, `photo_move_layer`, `photo_crop_document`, `photo_set_selection`, `photo_find_red_boxes`, `photo_snapshot`, `photo_list_snapshots`, `photo_restore_snapshot`, `photo_inspect`, `photo_assert`, `photo_diff`, `photo_update_text`, `photo_resize_document`, `photo_add_adjustment_layer`, `photo_update_adjustment_layer`, `photo_add_mask`, `photo_remove_mask`, `photo_create_group`, `photo_set_group_properties`, `photo_set_layer_group`, `photo_remove_group`, `photo_select_subject`, `photo_remove_background`, `photo_replace_background`, `photo_detect_text`, `photo_replace_text`, `photo_redact_sensitive`.
+
+`photo_get_document_state` 的 layers 每项现在包含：`id`, `name`, `type`, `visible`, `opacity`, `blendMode`, `index`, `bbox`, `has_mask`, `group_id`, `adjustment`；text 层还有完整 `text` 与 `text_style`（fontFamily / fontSize / bold / italic / color / align / anchor_x / anchor_y），shape 层有 `shape`。顶层还有 `groups`、`layer_count`。
+
+`photo_assert` 的 checks 例子：
+
+```json
+{ "checks": [
+  { "type": "size", "width": 1080, "height": 1080 },
+  { "type": "region_color", "x": 0, "y": 0, "width": 1080, "height": 80, "color": "#111827", "threshold": 0.98 },
+  { "type": "no_red_boxes" },
+  { "type": "text_contains", "text": "替换成功" }
+], "rollback_on_fail": true }
+```
+
 
 ## 文件路径与安全
 
@@ -99,22 +177,30 @@ node tests/e2e_mcp.mjs
 
 结果：**18 / 18**（dev 与 packaged 都过）— `tests/out/mcp-results.json`、`tests/out/mcp-results-packaged.json`。
 
-覆盖：initialize 握手/instructions、22 工具与 schema、空工作区、`photo_open_image`（1333×604 合成样例看板）、`photo_get_document_state`（含 history）、`photo_get_preview`（MCP image content + preview_path）、`photo_find_red_boxes`（2 个红框，69×69/41×41）、`photo_replace_red_boxes_with_image`（image_path → replaced 2）、预览前后变化、`photo_export_image`（PNG 1333×604）、`photo_undo`/`photo_redo`、`photo_apply_adjustment`（黑白）、多文档 open/list/select、缺失文件与未知工具错误、stdout 只有 JSON-RPC、stdin 关闭后 exit 0。
+覆盖：initialize 握手/instructions、52 工具与 schema、空工作区、`photo_open_image`（1333×604 合成样例看板）、`photo_get_document_state`（含 history）、`photo_get_preview`（MCP image content + preview_path）、`photo_find_red_boxes`（2 个红框，69×69/41×41）、`photo_replace_red_boxes_with_image`（image_path → replaced 2）、预览前后变化、`photo_export_image`（PNG 1333×604）、`photo_undo`/`photo_redo`、`photo_apply_adjustment`（黑白）、多文档 open/list/select、缺失文件与未知工具错误、stdout 只有 JSON-RPC、stdin 关闭后 exit 0。
+
+1.1.0 新功能 E2E（`tests/e2e_mcp_v11.mjs`）**50 / 50**：文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply。
+
+HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/test-mcp-http.mjs`）**13 / 13**；批处理 CLI E2E（`tests/e2e_batch_cli.mjs`）**5 / 5**。证据与产物见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)。
 
 产物：[review/mcp_preview_after.jpg](<review/mcp_preview_after.jpg>)、[review/mcp_export_after.png](<review/mcp_export_after.png>)、[review/mcp_preview_before.jpg](<review/mcp_preview_before.jpg>)。
 
 ## Windows 构建
 
 - 运行时：Electron 45.8.2 **win32-x64**（`electron-v45.8.2-win32-x64.zip`，sha256 `995589…3b3`）。
-- 包内容：`PhotoStudio-win-x64/PhotoStudio.exe`（PE32+ x64；用 resedit-cli 替换图标 + FileDescription/ProductName/版本 1.0.0.0）、`resources/app/`（main / ai-harness / mcp-server / preload / html / css / js / assets / node_modules）、`README-Windows.md/.txt`、`mcp-config.example.json`。
-- 大小：177 MB zip；解压后约 467 MB。
+- 包内容：`PhotoStudio-win-x64/PhotoStudio.exe`（PE32+ x64；用 resedit-cli 替换图标 + FileDescription/ProductName/版本 1.1.0.0）、`resources/app/`（main / ai-harness / mcp-server / mcp-http / ocr / psd / preload / html / css / js / recipes / assets / node_modules）、`README-Windows.md/.txt`、`mcp-config.example.json`。
+- 大小：约 250 MB zip（新增 OCR traineddata 与 PSD 依赖）；解压后约 560 MB。
 - 未做代码签名（与 macOS 的 ad-hoc 一样）；Windows 首次打开可能需要 SmartScreen “更多信息 → 仍要运行”。
 - **未在 Windows 实机运行过**：这台机器是 macOS，没有 Windows 环境。源码只使用了跨平台 API（`process.platform` 分支、path、Electron menu roles）；Windows 包在 macOS 上做过 zip 完整性/内容哈希检查。第一次给朋友用时如果报错，请把截图或 stderr 发回来。
 
 ## 限制
 
-- 仅 stdio MCP（没有 Streamable HTTP / SSE 监听）。
+- HTTP 模式是 loopback-only、POST-only；不提供 SSE GET 流；一次只跑一个工作区。
 - 一次只跑一个 MCP 进程（一个窗口、一个工作区）；多个连接器会话请各自启动。
 - `photo_get_preview` 是缩略图（≤900px JPEG）；导出才是全分辨率。
-- 没有新建空白文档、关闭文档、保存 .pstudio 的 MCP 工具（可用 open_image / export_image 完成主流程）。
+- `photo_snapshot` 只存在内存（最多 24 个），MCP 进程退出即消失；跨会话请用 `photo_save_project`。
+- `photo_assert` 的 `text_contains` 会跑本地 OCR（首次数秒）；其它检查是即时的。
+- 本地 OCR 对清晰 UI 文字好，手写 / 极小字 / 旋转 / 复杂背景较弱；主体选择是边界颜色 flood fill，复杂照片需手动选区。
+- PSD 只支持 RGB 8-bit 普通图层；组展平、文字转栅格、蒙版 / 样式不往返。
+- 调整图层作用于其下所有图层（无专属蒙版 / 剪贴）；图层组单层。
 - Windows 构建是交叉编译产物，未实机验证。

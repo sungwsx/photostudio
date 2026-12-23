@@ -68,6 +68,10 @@
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4"/><path d="m4 4 5 5M20 4l-5 5M20 20l-5-5M4 20l5-5"/></symbol>
     <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21.2 11.2-8.8 8.8a5.3 5.3 0 0 1-7.5-7.5l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.4-8.4"/></symbol>
+    <symbol id="i-mask" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-group" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 11h18"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v6M15 3v6M7 9h10v4a5 5 0 0 1-10 0V9ZM12 18v3"/></symbol>
+    <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3"/><path d="M8 12h8M12 8v8"/></symbol>
   </svg>
 
   <div id="app">
@@ -93,6 +97,10 @@
         </button>
         <button id="btn-save" class="top-action icon-only" data-command="save-project" aria-label="保存项目 (⌘S)" title="保存项目 (⌘S)">
           <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+        </button>
+        <button id="btn-mcp" class="top-action mcp-top-btn" data-testid="mcp-open" data-command="mcp-dialog" aria-label="接入 MCP" title="接入 MCP — 让豆包 / Claude / Cursor / Codex 调用 PhotoStudio 工具">
+          <svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg>
+          <span>接入 MCP</span>
         </button>
         <button id="btn-export-png" class="top-action export-btn" data-testid="export-png" data-command="export-png" aria-label="导出 PNG" title="将可见图层导出为 PNG (⇧⌘E)">
           <svg class="icon" aria-hidden="true"><use href="#i-export"></use></svg>
@@ -311,6 +319,8 @@
                 <button id="layer-up" class="icon-btn" data-command="layer-up" aria-label="上移图层" title="将图层上移一层 (⌘])"><svg class="icon" aria-hidden="true"><use href="#i-up"></use></svg></button>
                 <button id="layer-down" class="icon-btn" data-command="layer-down" aria-label="下移图层" title="将图层下移一层 (⌘[)"><svg class="icon" aria-hidden="true"><use href="#i-down"></use></svg></button>
                 <span class="flex-spacer"></span>
+                <button id="layer-mask" class="icon-btn" data-testid="layer-mask" data-command="add-mask" aria-label="从选区添加蒙版" title="从选区添加蒙版（先用选框/套索建立选区）"><svg class="icon" aria-hidden="true"><use href="#i-mask"></use></svg></button>
+                <button id="layer-group" class="icon-btn" data-testid="layer-group" data-command="new-group" aria-label="把当前图层放入新组" title="把当前图层放入新组"><svg class="icon" aria-hidden="true"><use href="#i-group"></use></svg></button>
                 <button id="layer-add" class="icon-btn" data-testid="layer-add" data-command="new-layer" aria-label="新建图层" title="新建图层 (⇧⌘N)"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
                 <button id="layer-duplicate" class="icon-btn" data-testid="layer-duplicate" data-command="duplicate-layer" aria-label="复制图层" title="复制图层 (⌘J)"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button>
                 <button id="layer-delete" class="icon-btn danger-hover" data-testid="layer-delete" data-command="delete-layer" aria-label="删除图层" title="删除图层"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button>
@@ -523,6 +533,7 @@
           </div>
         </div>
         <div id="adjust-fields" class="adjust-fields"></div>
+        <label class="adjust-layer-check"><input type="checkbox" id="adjust-as-layer"> <span>创建为调整图层（非破坏，可随时修改）</span></label>
         <p class="field-note" id="adjust-note">画布上会实时预览。取消即可恢复原始像素。</p>
       </div>
       <div class="modal-foot">
@@ -562,6 +573,60 @@
       <div class="modal-foot">
         <button type="button" id="ai-approval-deny" class="btn" data-testid="ai-approval-deny">拒绝</button>
         <button type="button" id="ai-approval-allow" class="btn primary" data-testid="ai-approval-allow">允许</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCP onboarding dialog -->
+  <div class="modal-backdrop" id="dialog-mcp" data-testid="dialog-mcp" hidden>
+    <div class="modal mcp-dialog" role="dialog" aria-modal="true" aria-labelledby="mcp-title">
+      <div class="modal-head">
+        <h2 id="mcp-title">接入 MCP</h2>
+        <button type="button" class="icon-btn modal-x" data-close aria-label="关闭 MCP 接入"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p class="mcp-lead">PhotoStudio 的 MCP 服务让豆包 / Claude Desktop / Cursor / Codex 直接调用本地图像工具。服务只在本机运行，不联网。</p>
+        <div class="mcp-tabs" role="tablist" aria-label="选择客户端">
+          <button type="button" class="mcp-tab active" data-mcp-tab="doubao" role="tab" aria-selected="true">豆包</button>
+          <button type="button" class="mcp-tab" data-mcp-tab="claude" role="tab" aria-selected="false">Claude Desktop</button>
+          <button type="button" class="mcp-tab" data-mcp-tab="cursor" role="tab" aria-selected="false">Cursor</button>
+          <button type="button" class="mcp-tab" data-mcp-tab="codex" role="tab" aria-selected="false">Codex</button>
+          <button type="button" class="mcp-tab" data-mcp-tab="http" role="tab" aria-selected="false">HTTP 模式</button>
+        </div>
+        <div id="mcp-tab-body" class="mcp-tab-body"></div>
+        <div class="mcp-block">
+          <div class="mcp-block-head"><span>命令</span><button type="button" class="btn small" data-action="mcp-copy-command">复制命令</button></div>
+          <code id="mcp-command" class="mcp-code"></code>
+        </div>
+        <div class="mcp-block">
+          <div class="mcp-block-head"><span id="mcp-config-label">配置 JSON</span><button type="button" class="btn small" data-action="mcp-copy-config">复制配置</button></div>
+          <pre id="mcp-config" class="mcp-code"></pre>
+        </div>
+        <p class="field-note">提示：改完配置后重启对应客户端。HTTP 模式仅监听 127.0.0.1，不暴露到局域网。</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn primary" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local OCR text-replacement dialog -->
+  <div class="modal-backdrop" id="dialog-ocr" data-testid="dialog-ocr" hidden>
+    <div class="modal ocr-dialog" role="dialog" aria-modal="true" aria-labelledby="ocr-title">
+      <div class="modal-head">
+        <h2 id="ocr-title">本地 OCR 改字</h2>
+        <button type="button" class="icon-btn modal-x" data-close aria-label="关闭 OCR 改字"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p class="field-note">识别当前画布上的文字（tesseract.js，本地离线，首次可能需要几秒）。在行内填新文字后点“替换”。</p>
+        <div class="ocr-toolbar">
+          <button type="button" class="btn primary small" id="ocr-run" data-testid="ocr-run">识别文字</button>
+          <span id="ocr-status" class="ocr-status"></span>
+        </div>
+        <div id="ocr-lines" class="ocr-lines" data-testid="ocr-lines"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close>关闭</button>
       </div>
     </div>
   </div>

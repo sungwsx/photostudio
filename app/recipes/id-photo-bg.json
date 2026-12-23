@@ -1,0 +1,35 @@
+{
+  "name": "证件照换底 · 白底 / 蓝底",
+  "description": "本地主体抠图 → 换纯色底 → 输出一寸 295×413 与二寸 413×579。可用 vars.bg 改底色（#ffffff / #2f8fff）。",
+  "vars": {
+    "bg": "#ffffff"
+  },
+  "steps": [
+    {
+      "tool": "photo_select_subject",
+      "args": {
+        "tolerance": 32
+      }
+    },
+    {
+      "tool": "photo_replace_background",
+      "args": {
+        "color": "{{bg}}"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_1inch",
+      "width": 295,
+      "height": 413,
+      "fit": "cover"
+    },
+    {
+      "suffix": "_2inch",
+      "width": 413,
+      "height": 579,
+      "fit": "cover"
+    }
+  ]
+}

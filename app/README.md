@@ -6,6 +6,8 @@ The window UI is **Simplified Chinese** (`<html lang="zh-CN">`): menus, tool opt
 
 The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a **背景** image layer and an editable **辉光** effect layer (滤色, 72%) — so the window is never blank.
 
+> **1.1.0 (2026-12-24)**: 30 new MCP tools (52 total; 37 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
+
 ![PhotoStudio at 1440×900](../review/photoStudio_1440x900.png)
 
 ---
@@ -257,7 +259,7 @@ The supplied order screenshot (1333×604 with two red annotation rectangles) + a
 5. `replace_red_boxes_with_image` creates a new layer that first copies the whole current document (so scaled edges don’t show a pink seam), fills each outer box with the sampled background (default; removes the red outline), then draws the uploaded image into the inner rectangle with `fit: "cover"` (default; `contain` / `stretch` also supported). Optional `indexes`, `remove_boxes: false`, `radius`, `name`.
 6. History entry: `AI: 替换红框图片`; the turn’s **撤销本轮** restores the original screenshot. For arbitrary rectangles use `replace_region_with_image` with `attachment_id` and document-pixel x/y/width/height.
 
-### The 15 tools
+### The 37 tools (1.1.0; the original 15 are documented below)
 
 All tools validate and clamp their arguments, never evaluate strings as code, and return JSON. Unknown tool names and malformed arguments return an error. Every successful edit pushes one History entry labelled `AI: …` (so `Cmd/Ctrl+Z` undoes it), refreshes the canvas, Layers panel, Properties panel and status bar, and updates the context bar.
 
@@ -287,7 +289,7 @@ Coordinates are document pixels (origin top-left). The default model handles req
 - **The gateway key never reaches the renderer.** `ai:config` returns only the base URL, default model and host. The self-test asserts zero requests from the renderer session.
 - **SDK tracing is off.** `setTracingDisabled(true)` is called when the harness loads, and the `Runner` is constructed with `tracingDisabled: true`. No OpenAI API key or account is involved.
 - **Your prompt, the document summary, uploaded attachments, and — while Screenshot is on — a JPEG of the canvas are sent to the Magpie gateway, which routes them to the selected model.** Magpie is local, but the model behind it may be a cloud model: if the picture must not leave the machine, turn **截图** off, do not attach files, or leave the Agent view closed. Previous screenshots are stripped from history before each new message; sent attachments stay in the local session store and can be referenced by id.
-- Chat sessions, uploaded attachment data and the chosen model are stored only in this app's `localStorage`. The model can only change the document through the 15 tools above; it cannot run scripts or reach files. Destructive tools (`delete_layer`, `crop_document`) pause for human approval.
+- Chat sessions, uploaded attachment data and the chosen model are stored only in this app's `localStorage`. The model can only change the document through the 37 tools above; it cannot run scripts or reach files. Destructive tools (`delete_layer`, `crop_document`) pause for human approval.
 
 ### Limits
 
@@ -303,10 +305,10 @@ Coordinates are document pixels (origin top-left). The default model handles req
 - **No cloud, no accounts; offline by default.** The renderer has `contextIsolation`, `sandbox`, `nodeIntegration: false` and CSP `connect-src 'none'`; the session records any external request — the self-test asserts zero. The only network path is the optional Agent view (section 8), which sends requests from the Electron main process to the local Magpie gateway. The "Offline" badge refers to the app itself.
 - **The local rule-based prompt runs no AI model.** "Prompt to edit" and "AI Assisted" are local helpers (section 7); only the Agent view talks to a model.
 - **Demo placeholders** — these show a clear toast saying they are a local demo placeholder and change nothing:
-  - **Remove background** (quick action): explains that automatic subject cutout needs cloud AI, that the app makes no network requests on its own (only the optional Agent view contacts the local gateway), and suggests Eraser / Lasso.
   - **Generative Fill**, **Neural Filters**, **Sky Replacement** (More menu and Filter menu).
   - **Filter Gallery…** (Filter menu) and **Select and Mask…** (marquee options bar).
-- **No PSD import or export.** Open/export support PNG, JPG and WebP; projects are `.pstudio`.
+  - **Remove background** is no longer a placeholder in 1.1.0: it runs the local border-colour subject detector. Local OCR, privacy redaction, adjustment layers, masks, groups, PSD and recipes are also real (see root README).
+- **PSD** — 1.1.0 supports PSD import/export through MCP (`photo_import_psd` / `photo_export_psd`, RGB 8-bit regular layers; groups flattened, text rasterised). Open/export in the UI remains PNG, JPG and WebP; projects are `.pstudio`.
 - **Export** is the merged visible composite at full document resolution; there is no per-layer export or format options dialog (PNG is lossless, JPG is quality 0.92 on white).
 - **History** keeps 40 states per document; adjustments are applied destructively to pixels (the dialog preview is non-destructive until Apply).
 
@@ -331,11 +333,12 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 
 `mcp-server.js` exposes PhotoStudio as a local **stdio MCP server** for agents such as Doubao Agent, Claude Desktop, Cursor or Codex. Start it with `PhotoStudio.exe --mcp` on Windows or `PhotoStudio --mcp` on macOS (or `npm run mcp` in dev). It opens a hidden window, resets the workspace to zero documents, and speaks newline-delimited JSON-RPC over stdin/stdout. No LLM or network call is made in this mode.
 
-- **22 tools** — `photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 existing editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id.
+- **52 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id) plus 30 in 1.1.0: snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch. See [../MCP.md](../MCP.md).
+- **HTTP transport** — `--mcp-http --mcp-port 3845` serves Streamable HTTP on 127.0.0.1 (POST /mcp, GET /health) for clients that only accept a URL.
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
-- Windows build: GitHub Releases `PhotoStudio-1.0.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
-- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged) — see [../tests/README.md](<../tests/README.md>).
+- Windows build: GitHub Releases `PhotoStudio-1.1.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
+- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (50), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14) — see [../tests/README.md](<../tests/README.md>).
 
 ## 12. Self-test
 
@@ -368,7 +371,7 @@ app/
   js/engine.js          Pixel engine (window.PhotoStudioEngine): layers, blend modes, dabs, shapes, text raster,
                         selection masks + outline tracing, adjustments, flood fill, readPixels
   js/app.js             UI + document model: state, history, rendering, tools, panels, dialogs, commands, prompts,
-                        Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 15 tools, attachments + red-box replacement
+                        Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 37 tools, attachments + red-box replacement
   js/selftest.js        In-app automated UI test (only runs with --selftest)
   scripts/              patch-electron-env.js (postinstall), package-mac.sh
   assets/               demo-nebula.jpg, PhotoStudio.icns, PhotoStudio_icon_1024.png

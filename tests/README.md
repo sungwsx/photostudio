@@ -41,7 +41,7 @@ node tests/e2e_ai_upload.mjs
 node tests/e2e_mcp.mjs
 ```
 
-真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（22 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
+真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（52 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
 
 打包版复测（macOS）：
 
@@ -50,6 +50,22 @@ PHOTOSTUDIO_MCP_EXE="$PWD/PhotoStudio.app/Contents/MacOS/PhotoStudio" \
 PHOTOSTUDIO_MCP_RESULT="$PWD/tests/out/mcp-results-packaged.json" \
 node tests/e2e_mcp.mjs
 ```
+
+## 4.1 1.1.0 新增测试（全部通过）
+
+| 脚本 | 结果 | 覆盖 |
+| --- | --- | --- |
+| `node tests/e2e_mcp_v11.mjs` | **50 / 50** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply |
+| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 52、tools/call、202 通知、GET 405 |
+| `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
+| `node tests/e2e_batch_cli.mjs` | **5 / 5** | `--batch app/recipes/ecommerce-multi-size.json --in --out` → 2 输入 × 3 尺寸 = 6 输出；尺寸校验 |
+| `node tests/e2e_ui_v11.mjs` | **14 / 14** | MCP 向导（标签切换 / HTTP）、场景模板应用、调整图层复选框 + 编辑、蒙版按钮、组按钮、OCR 改字对话框、无 pageerror / console error / 溢出 |
+| `node tests/test-ocr.mjs` | **42 / 42** | tesseract.js 真实中英文 fixture、行排序 / bbox、minConfidence、坏图 / 超时 / worker 恢复；生成中文样例图用 python3 + PIL |
+| `node tests/test-psd.mjs` | **111 / 111** | ag-psd 往返：3 层、16 blend modes、alpha、组展平、偏移、文字层、异常输入 |
+
+结果 JSON：`out/mcp-v11-results.json`、`out/mcp-http-e2e-results.json`、`out/mcp-http-results.json`、`out/batch-cli-results.json`、`out/ui-v11-results.json`、`out/ocr-results.json`、`out/psd-test-results.json`。  
+OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“星光修图工作室 / 本地文字识别测试 / …”，无任何真实数据）。  
+完整验证记录：[../docs/VERIFICATION-1.1.md](../docs/VERIFICATION-1.1.md)。
 
 ## 5. AI 离线 / 错误路径 — 4 / 4 通过
 
@@ -69,7 +85,7 @@ npm run selftest -- --size=1040x615               # 371 / 371
 ./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 366 / 366
 ```
 
-结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、15 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、37 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
 
 ## 7. 其它
 

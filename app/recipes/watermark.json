@@ -1,0 +1,28 @@
+{
+  "name": "批量水印",
+  "description": "在每张图右上角加半透明文字水印；用 vars.text 改文字，默认 “© PhotoStudio”。",
+  "vars": {
+    "text": "© PhotoStudio"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{text}}",
+        "align": "right",
+        "x": "{{doc_width}}",
+        "y": 20,
+        "font_size": 30,
+        "color": "#ffffff",
+        "name": "水印"
+      }
+    },
+    {
+      "tool": "photo_set_layer_properties",
+      "args": {
+        "layer_id": "{{last_layer_id}}",
+        "opacity": 38
+      }
+    }
+  ]
+}

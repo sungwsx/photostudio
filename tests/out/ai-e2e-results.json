@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T04:57:36.623Z",
+  "at": "2026-12-23T16:07:03.166Z",
   "passed": 28,
   "failed": 0,
   "total": 28,
@@ -42,12 +42,12 @@
     {
       "name": "AI made real document changes through Agents SDK tool calls",
       "ok": true,
-      "detail": "[{\"name\":\"背景\",\"type\":\"image\"},{\"name\":\"辉光\",\"type\":\"effect\"},{\"name\":\"AURORA\",\"type\":\"text\",\"text\":{\"text\":\"AURORA\",\"x\":497,\"y\":60,\"align\":\"center\",\"fontSize\":140}}]"
+      "detail": "[{\"name\":\"背景\",\"type\":\"image\"},{\"name\":\"辉光\",\"type\":\"effect\"},{\"name\":\"AURORA\",\"type\":\"text\",\"text\":{\"text\":\"AURORA\",\"x\":475,\"y\":70,\"align\":\"center\",\"fontSize\":150}}]"
     },
     {
       "name": "title is centred at document midpoint x=800",
       "ok": true,
-      "detail": "{\"center\":800.3099975585938,\"bounds\":{\"x\":497,\"y\":60,\"w\":606.6199951171875,\"h\":170.79999999999998}}"
+      "detail": "{\"center\":799.9750061035156,\"bounds\":{\"x\":475,\"y\":70,\"w\":649.9500122070312,\"h\":183}}"
     },
     {
       "name": "tool activity rendered in chat",
@@ -57,7 +57,7 @@
     {
       "name": "assistant final reply is present",
       "ok": true,
-      "detail": "Done:\n\n- **Brightness +25** applied to both layers (背景 and 辉光), contrast left at 0.\n- **Text layer \"AURORA\"** added: 140 px bold Helvetica Neue, white, centered horizontally at x=800, top at y=60 near"
+      "detail": "已经把图像调亮了：第2层“(背景)”的亮度增加了 +25，并添加了标题“AURORA”：大号、加粗、居中位于 x≈800、y=70（字号 150，白色），标题位于辉光层之上。"
     },
     {
       "name": "context chip follows the new active text layer",

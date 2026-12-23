@@ -24,7 +24,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 
 function parseArgs(argv) {
-  const out = { screenshot: null, width: 1440, height: 900, sizeGiven: false, selftest: false, mcp: false };
+  const out = { screenshot: null, width: 1440, height: 900, sizeGiven: false, selftest: false, mcp: false, mcpHttp: false, mcpPort: 3845, batch: null, inDir: null, outDir: null, batchFormat: null, nameTemplate: null };
   const takeSize = (value) => {
     const m = String(value || '').match(/^(\d+)\s*[xX,]\s*(\d+)$/);
     if (!m) return;
@@ -50,6 +50,34 @@ function parseArgs(argv) {
       out.selftest = true;
     } else if (a === '--mcp') {
       out.mcp = true;
+    } else if (a === '--mcp-http') {
+      out.mcpHttp = true;
+    } else if (a === '--mcp-port') {
+      out.mcpPort = Math.max(0, Math.min(65535, parseInt(argv[i + 1], 10) || 0)); i++;
+    } else if (a.startsWith('--mcp-port=')) {
+      out.mcpPort = Math.max(0, Math.min(65535, parseInt(a.slice('--mcp-port='.length), 10) || 0));
+    } else if (a === '--batch') {
+      out.batch = argv[i + 1] || null; i++;
+    } else if (a.startsWith('--batch=')) {
+      out.batch = a.slice('--batch='.length) || null;
+    } else if (a === '--recipe') {
+      out.batch = argv[i + 1] || null; i++;
+    } else if (a === '--in') {
+      out.inDir = argv[i + 1] || null; i++;
+    } else if (a.startsWith('--in=')) {
+      out.inDir = a.slice('--in='.length) || null;
+    } else if (a === '--out') {
+      out.outDir = argv[i + 1] || null; i++;
+    } else if (a.startsWith('--out=')) {
+      out.outDir = a.slice('--out='.length) || null;
+    } else if (a === '--format') {
+      out.batchFormat = argv[i + 1] || null; i++;
+    } else if (a.startsWith('--format=')) {
+      out.batchFormat = a.slice('--format='.length) || null;
+    } else if (a === '--name-template') {
+      out.nameTemplate = argv[i + 1] || null; i++;
+    } else if (a.startsWith('--name-template=')) {
+      out.nameTemplate = a.slice('--name-template='.length) || null;
     }
   }
   if (process.env.PHOTOSTUDIO_SIZE) takeSize(process.env.PHOTOSTUDIO_SIZE);
@@ -60,6 +88,8 @@ const args = parseArgs(process.argv.slice(1));
 const isScreenshot = Boolean(args.screenshot);
 const isSelfTest = args.selftest;
 const isMcp = Boolean(args.mcp);
+const isMcpHttp = Boolean(args.mcpHttp);
+const isBatch = Boolean(args.batch);
 
 if (isScreenshot) {
   // Keep the captured window at 1x so the PNG matches the requested content size.
@@ -188,7 +218,12 @@ function buildMenu() {
       label: 'AI',
       submenu: [
         { label: "AI 助手", click: cmd('ai-toggle') },
-        { label: "新对话", click: cmd('ai-new-chat') }
+        { label: "新对话", click: cmd('ai-new-chat') },
+        { type: 'separator' },
+        { label: "接入 MCP…", click: cmd('mcp-dialog') },
+        { label: "OCR 改字…", click: cmd('ocr-dialog') },
+        { label: "隐私打码（本地 OCR）", click: cmd('privacy-redact') },
+        { label: "移除背景", click: cmd('remove-bg') }
       ]
     },
     {
@@ -313,6 +348,50 @@ function registerIpc() {
       return { canceled: false, error: err && err.message ? err.message : "无法导出图片。" };
     }
   });
+
+  ipcMain.handle('ocr:recognize', async (event, payload) => {
+    try {
+      const mod = require('./ocr');
+      const dataUrl = payload && payload.dataUrl ? String(payload.dataUrl) : '';
+      if (!dataUrl) return { ok: false, error: '缺少 dataUrl。' };
+      const opts = {};
+      if (payload && payload.minConfidence != null) opts.minConfidence = payload.minConfidence;
+      return await mod.recognizeImage(dataUrl, opts);
+    } catch (err) {
+      return { ok: false, error: 'OCR 失败：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('recipes:list', async () => {
+    try {
+      const dir = path.join(__dirname, 'recipes');
+      const files = (await fsp.readdir(dir)).filter((f) => f.endsWith('.json')).sort();
+      const templates = [];
+      for (const f of files) {
+        try {
+          const r = JSON.parse(await fsp.readFile(path.join(dir, f), 'utf8'));
+          templates.push(Object.assign({ template_id: f.replace(/\.json$/, ''), file: f }, r));
+        } catch (_) { /* skip malformed */ }
+      }
+      return { ok: true, templates };
+    } catch (err) { return { ok: false, error: '无法读取模板：' + (err && err.message ? err.message : String(err)) }; }
+  });
+
+  ipcMain.handle('app:info', async () => {
+    const devArgs = app.isPackaged ? ['--mcp'] : [app.getAppPath(), '--mcp'];
+    return {
+      platform: process.platform,
+      isPackaged: app.isPackaged,
+      version: app.getVersion(),
+      execPath: process.execPath,
+      appPath: app.getAppPath(),
+      home: os.homedir(),
+      mcpCommand: process.execPath,
+      mcpArgs: devArgs,
+      mcpHttpCommand: process.execPath,
+      mcpHttpArgs: devArgs.map((x) => x === '--mcp' ? '--mcp-http' : x)
+    };
+  });
 }
 
 /* AI harness (OpenAI Agents SDK) lives in ai-harness.js and is registered in app.whenReady(). */
@@ -410,7 +489,7 @@ async function runSelfTest(win) {
 function createWindow() {
   // A normal launch must fit inside the display work area (this Mac is 1440×900, work area 1440×818).
   // --screenshot / --selftest keep the requested content size even when it is taller than the screen.
-  const normal = !isScreenshot && !isSelfTest && !isMcp;
+  const normal = !isScreenshot && !isSelfTest && !isMcp && !isMcpHttp && !isBatch;
   const wa = screen.getPrimaryDisplay().workArea;
   const titleBarH = 28; // default macOS title bar above the content
   const width = normal ? Math.min(args.width, wa.width) : args.width;
@@ -427,7 +506,7 @@ function createWindow() {
     // Allow the requested capture size even on smaller displays (e.g. 1440x900 on a 1440x900 desktop).
     enableLargerThanScreen: !normal,
     show: false,
-    skipTaskbar: isMcp,
+    skipTaskbar: isMcp || isMcpHttp || isBatch,
     focusable: !isScreenshot,
     backgroundColor: '#1e1e1e',
     title: 'PhotoStudio',
@@ -445,7 +524,7 @@ function createWindow() {
 
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return;
-    if (isMcp) return;
+    if (isMcp || isMcpHttp || isBatch) return;
     if (isScreenshot) {
       win.showInactive();
     } else {
@@ -486,10 +565,10 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark';
   app.setName('PhotoStudio');
-  if ((isScreenshot || isMcp) && app.dock) {
+  if ((isScreenshot || isMcp || isMcpHttp || isBatch) && app.dock) {
     try { app.dock.hide(); } catch (_) { /* dock may be unavailable */ }
   }
   // Record any external network attempt (the app itself never makes one).
@@ -516,11 +595,51 @@ app.whenReady().then(() => {
       app.exit(1);
     }
   }
+  if (isMcpHttp) {
+    try {
+      const { createMcpCore } = require('./mcp-server');
+      const { createMcpHttpServer } = require('./mcp-http');
+      const core = createMcpCore({ app, window: mainWindow });
+      const srv = await createMcpHttpServer({ core, port: args.mcpPort });
+      process.stdout.write('PHOTOSTUDIO_MCP_HTTP_URL ' + srv.url + '\n');
+      process.stderr.write('PhotoStudio MCP HTTP listening on ' + srv.url + ' (health: ' + srv.healthUrl + ')\n');
+      app.on('before-quit', () => { try { srv.close(); } catch (_) {} });
+    } catch (err) {
+      process.stderr.write('PhotoStudio MCP HTTP failed to start: ' + (err && err.stack ? err.stack : err) + '\n');
+      app.exit(1);
+    }
+  }
+  if (isBatch) {
+    try {
+      if (!args.inDir || !args.outDir) {
+        process.stderr.write('PhotoStudio batch: 需要 --in <输入目录> 和 --out <输出目录>（配方用 --batch <recipe.json>）。\n');
+        app.exit(2); return;
+      }
+      const { createMcpCore } = require('./mcp-server');
+      const core = createMcpCore({ app, window: mainWindow });
+      const payload = { recipe: args.batch, input_dir: args.inDir, output_dir: args.outDir };
+      if (args.batchFormat) payload.format = args.batchFormat;
+      if (args.nameTemplate) payload.name_template = args.nameTemplate;
+      const res = await core.callTool('photo_batch_apply', payload);
+      process.stdout.write('PHOTOSTUDIO_BATCH ' + JSON.stringify(res) + '\n');
+      app.exit(res && res.ok ? 0 : 1);
+    } catch (err) {
+      process.stderr.write('PhotoStudio batch failed: ' + (err && err.stack ? err.stack : err) + '\n');
+      app.exit(1);
+    }
+  }
   app.on('activate', () => {
-    if (!isMcp && BrowserWindow.getAllWindows().length === 0 && !isScreenshot && !isSelfTest) createWindow();
+    if (!isMcp && !isMcpHttp && !isBatch && BrowserWindow.getAllWindows().length === 0 && !isScreenshot && !isSelfTest) createWindow();
   });
 });
 
+app.on('before-quit', () => {
+  try {
+    const ocr = require('./ocr');
+    if (ocr && typeof ocr.terminateOcr === 'function') ocr.terminateOcr().catch(() => {});
+  } catch (_) { /* OCR module is optional at quit time */ }
+});
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' || isScreenshot || isSelfTest || isMcp) app.quit();
+  if (process.platform !== 'darwin' || isScreenshot || isSelfTest || isMcp || isMcpHttp || isBatch) app.quit();
 });

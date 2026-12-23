@@ -1,0 +1,19 @@
+{
+  "name": "截图隐私打码",
+  "description": "本地 OCR 找手机号 / 身份证 / 邮箱 / 长数字，并把它们像素化；可加 keywords / patterns。",
+  "steps": [
+    {
+      "tool": "photo_redact_sensitive",
+      "args": {
+        "keywords": [
+          "手机号",
+          "电话",
+          "身份证",
+          "住址",
+          "地址",
+          "姓名"
+        ]
+      }
+    }
+  ]
+}

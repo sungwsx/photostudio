@@ -5,7 +5,7 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/sungwsx/photostudio> (branch `main`, tag `v1.0.0`, GitHub Release `v1.0.0`).
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0` and `v1.1.0`).
 - The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
   scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
   for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`
@@ -26,28 +26,27 @@ git push -u origin main --tags
 
 Suggested repository description:
 
-> Local-first, Chinese-first Photoshop-style image editor with a 22-tool MCP
-> server for Doubao / Claude / Cursor / Codex.
+> Local-first, Chinese-first Photoshop-style image editor with a 52-tool MCP
+> server, verified edits, batch recipes, local OCR and PSD import/export.
 
 Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
 `photoshop-alternative`, `chinese`, `windows`, `macos`, `local-first`.
 
-## Release checklist (v1.0.0)
+## Release checklist (v1.1.0)
 
-1. `cd app && npm ci && npm run build` — syntax checks.
+1. `cd app && npm ci && npm run build` — syntax checks (now includes mcp-http / ocr / psd).
 2. `cd app && npm run selftest` — 366 checks at 1440; `npm run selftest -- --size=1040x615` — 371.
-3. `node tests/e2e_photostudio.mjs` (39), `node tests/e2e_mcp.mjs` (18),
-   `node tests/e2e_ai_offline.mjs` (4).
+3. `node tests/e2e_photostudio.mjs` (39), `node tests/e2e_mcp.mjs` (18), `node tests/e2e_mcp_v11.mjs` (50), `node tests/e2e_mcp_http.mjs` (8), `node tests/e2e_batch_cli.mjs` (5), `node tests/e2e_ui_v11.mjs` (14), `node tests/e2e_ai_offline.mjs` (4), `node tests/test-mcp-http.mjs` (13), `node tests/test-ocr.mjs` (42), `node tests/test-psd.mjs` (111).
 4. With Magpie running: `node tests/e2e_ai.mjs` (28) and `node tests/e2e_ai_upload.mjs` (16).
 5. `cd app && npm run package` → `app/dist/PhotoStudio.app`; copy to repo-level
    `PhotoStudio.app`, zip and DMG (see below).
 6. Rebuild the Windows zip (see below) and record SHA-256 for all assets in
    `SHA256SUMS.txt`.
-7. Create GitHub Release `v1.0.0` and upload:
+7. Create GitHub Release `v1.1.0` and upload:
 
-   - `PhotoStudio-1.0.0-mac-x64.dmg`
-   - `PhotoStudio-1.0.0-mac-x64.zip`
-   - `PhotoStudio-1.0.0-win-x64.zip`
+   - `PhotoStudio-1.1.0-mac-x64.dmg`
+   - `PhotoStudio-1.1.0-mac-x64.zip`
+   - `PhotoStudio-1.1.0-win-x64.zip`
    - `SHA256SUMS.txt`
 
 8. Verify the Release page links from README and check repository About / topics.
@@ -60,7 +59,7 @@ cd app
 npm ci
 npm run package          # → app/dist/PhotoStudio.app
 cd ..
-ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.0.0-mac-x64.zip
+ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.1.0-mac-x64.zip
 ```
 
 DMG (staging folder with an `Applications` symlink):
@@ -69,7 +68,7 @@ DMG (staging folder with an `Applications` symlink):
 mkdir -p /tmp/photostudio-dmg-stage
 ditto app/dist/PhotoStudio.app /tmp/photostudio-dmg-stage/PhotoStudio.app
 ln -sfn /Applications /tmp/photostudio-dmg-stage/Applications
-hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.0.0-mac-x64.dmg
+hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.1.0-mac-x64.dmg
 ```
 
 The packaged app is ad-hoc signed (`codesign --force --deep --sign -`).
@@ -83,9 +82,12 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    from the Electron mirror and unzip into `PhotoStudio-win-x64/`.
 2. Rename `electron.exe` → `PhotoStudio.exe`, remove `resources/default_app.asar`.
 3. Copy the app payload into `resources/app/`:
-   `main.js ai-harness.js mcp-server.js preload.js index.html styles.css package.json js assets`.
+   `main.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js index.html styles.css package.json js assets recipes`.
 4. Copy runtime dependencies (`node_modules`, excluding `electron`, `playwright`,
-   `playwright-core`, and `.bin`).
+   `playwright-core`, and `.bin`). 1.1.0 adds tesseract.js, tesseract.js-core,
+   @tesseract.js-data/chi_sim, @tesseract.js-data/eng, ag-psd and pngjs.
+   Verify `resources/app/node_modules/@tesseract.js-data` and `resources/app/assets/ocr`
+   exist before zipping.
 5. Optional icon/version patch with `resedit-cli@3.1.1` (the icon is
    `app/assets/PhotoStudio.ico`):
 
@@ -93,7 +95,7 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    npx --yes resedit-cli@3.1.1 PhotoStudio.exe --out PhotoStudio-patched.exe \
      --ignore-signed --delete-allicon --icon app/assets/PhotoStudio.ico \
      --file-description PhotoStudio --product-name PhotoStudio \
-     --file-version 1.0.0.0 --product-version 1.0.0.0 \
+     --file-version 1.1.0.0 --product-version 1.1.0.0 \
      --internal-name PhotoStudio --original-filename PhotoStudio.exe
    ```
 

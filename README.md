@@ -4,10 +4,10 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 22 tools](https://img.shields.io/badge/MCP-22%20tools-8b5cf6)](MCP.md)
+[![MCP: 52 tools](https://img.shields.io/badge/MCP-52%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **22 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、导出本地图片。
+PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **52 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
 
 > 不是 Photoshop 的替代品，也不是图像生成器——它是一个**本地优先、可被 Agent 操作的图像工作台**。  
 > 中文主用户界面；本仓库同时提供英文 README 和完整中文[使用手册](USER_MANUAL.html)。
@@ -17,10 +17,23 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 ## 为什么值得看
 
 - **真的能编辑，不是只回一张图。** 图层、选区、画笔 / 橡皮 / 油漆桶、文字、矩形 / 椭圆、6 种调整、40 步历史、PNG / JPG 导出、`.pstudio` 项目格式。
-- **Agent 原生。** `--mcp` 启动一个 stdio MCP server（22 个 `photo_*` 工具），工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
-- **中文用户/豆包友好。** 全中文界面与文档，带豆包「工作模式 → 本地电脑 → 本地命令 / stdio」的分步接入指南。
+- **Agent 原生。** `--mcp` 启动 stdio MCP server，**52 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
+- **可验证的编辑。** 文档状态给出每层 bbox 与完整文字样式；`photo_snapshot` → 修改 → `photo_inspect` / `photo_assert` / `photo_diff`，断言失败可自动回滚。不是「改完说好了」，是「验过才算好」。
+- **本地智能。** 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；本地主体选择、移除 / 替换背景；PSD 导入导出。全部在本机完成。
+- **非破坏编辑。** 调整图层、图层蒙版、图层组；改完随时隐藏、调不透明度或再编辑。
+- **配方与批处理。** 6 个场景模板 + `.psrecipe` 配方 + `--batch` CLI：AI 写一次配方，100 张图批量出。
+- **中文用户 / 豆包友好。** 全中文界面与文档，App 内「接入 MCP」向导覆盖豆包 / Claude Desktop / Cursor / Codex / HTTP；也带豆包分步接入指南。
 - **内置 AI 助手。** OpenAI Agents SDK harness + 本机 Magpie 网关；流式、工具调用、破坏性操作审批、整轮撤销、上下文压缩。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
+
+## 1.1.0 新增：可验证的 Agent 编辑
+
+- **文档模型**：`photo_get_document_state` 现在返回每层 `index` / `bbox`、完整 `text` + `text_style`、`has_mask`、`group_id`、`adjustment`、`layer_count` 与 `groups`。
+- **可验证编辑**：`photo_snapshot` / `photo_list_snapshots` / `photo_restore_snapshot`；`photo_inspect`（平均色、alpha 覆盖、内容 bbox、主色、采样点、直方图）；`photo_assert`（size / pixel / region_color / no_red_boxes / layer_exists / layer_count / text_contains / history_contains，`rollback_on_fail`）；`photo_diff`。
+- **非破坏图层**：调整图层（`photo_add_adjustment_layer` / `photo_update_adjustment_layer`）；蒙版（`photo_add_mask` / `photo_remove_mask`）；图层组（`photo_create_group` / `photo_set_group_properties` / `photo_set_layer_group` / `photo_remove_group`）。
+- **本地智能**：`photo_detect_text` / `photo_replace_text` / `photo_redact_sensitive`；`photo_select_subject` / `photo_remove_background` / `photo_replace_background`；`photo_import_psd` / `photo_export_psd`。
+- **配方 / 批处理 / HTTP**：`photo_apply_recipe` / `photo_list_templates` / `photo_batch_apply`；`PhotoStudio --batch`；`--mcp-http`；App 内「接入 MCP」与「场景模板与批处理…」对话框。
+- 详细清单与测试结果见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md)。
 
 ## 两种主要玩法
 
@@ -58,7 +71,19 @@ cd app && npm run mcp
 }
 ```
 
-豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、22 个工具、返回格式见 [MCP.md](MCP.md)。
+豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、52 个工具、返回格式见 [MCP.md](MCP.md)。  
+也可以用本机 HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅 loopback）。App 右上角 **接入 MCP** 有各客户端向导。
+
+### 3）配方 / 批处理
+
+```bash
+# macOS（打包后）——6 个内置场景模板见 app/recipes/
+./PhotoStudio.app/Contents/MacOS/PhotoStudio --batch app/recipes/ecommerce-multi-size.json \
+  --in ~/Pictures/in --out ~/Pictures/out
+```
+
+配方 = JSON 步骤数组（`{tool, args}`）+ 可选多尺寸 outputs + `{{stem}}` 等变量。  
+详见 [RECIPES.md](RECIPES.md)：电商主图三尺寸、公众号封面、批量水印、证件照换底、截图隐私打码、截图标题栏。
 
 ## 功能一览
 
@@ -71,17 +96,23 @@ cd app && npm run mcp
 | 文字 / 形状 | 独立可编辑文字图层（字体、字号、粗斜体、颜色、对齐）；矩形 / 椭圆形状层 |
 | 文件 | PNG / JPG / WebP 打开；PNG / JPG 导出；`.pstudio` 项目保存 / 另存 / 打开；拖拽打开 |
 | 历史 | 最多 40 步；点击跳转；撤销 / 重做；AI 轮次 checkpoint「撤销本轮」 |
-| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算 |
-| MCP | 22 个 `photo_*` 工具：文件、状态、预览、导出、调整、图层、文字、形状、选区、裁剪、红框检测/换图、undo/redo |
+| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；37 个工具可用 |
+| 可验证编辑 | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`；断言失败可回滚；文档状态含 bbox / text_style |
+| 非破坏编辑 | 调整图层；从选区创建图层蒙版；图层组（显隐 / 折叠 / 分组） |
+| 本地智能 | 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；主体选择、移除背景、替换背景 |
+| PSD | 导入 / 导出分层 PSD（RGB 8-bit 普通图层；组展平，文字转栅格） |
+| 配方 / 批处理 | `.psrecipe`、6 个场景模板、`photo_apply_recipe` / `photo_batch_apply`、`--batch` CLI |
+| MCP | 52 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
 
 ## 安装 / 运行
 
 ### 下载安装包
 
-预编译包在 [GitHub Releases · v1.0.0](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)（本仓库不提交 150–190 MB 的二进制文件）：
+预编译包在 [GitHub Releases · v1.1.0](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0)（本仓库不提交二进制文件）：
 
-- macOS 13+（Intel x64）：`PhotoStudio-1.0.0-mac-x64.dmg` 或 `...zip`
-- Windows 10/11 x64：`PhotoStudio-1.0.0-win-x64.zip`
+- macOS 13+（Intel x64）：`PhotoStudio-1.1.0-mac-x64.dmg` 或 `...zip`
+- Windows 10/11 x64：`PhotoStudio-1.1.0-win-x64.zip`
+- 旧版仍在 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
 > Windows 包是从 macOS 交叉构建的，**尚未在 Windows 实机验证**；首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
 
@@ -114,25 +145,40 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | --- | --- | --- |
 | 应用内 selftest（1440 / 1040） | **366 / 366** · **371 / 371** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake |
 | 打包版 selftest | **366 / 366** | packaged macOS app |
+| 打包版 MCP E2E | **18 / 18** · **50 / 50** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
 | 真实 Magpie AI E2E | **28 / 28** | 需要本机 Magpie（`127.0.0.1:3425`） |
 | 上传 + 红框换图 E2E | **16 / 16** | 真实 Magpie；全合成样例看板 + STARFALL 替换图 |
 | AI 离线路径 | **4 / 4** | Magpie 不可达时优雅降级 |
-| MCP stdio E2E | **18 / 18** | 无 LLM；dev + packaged 都跑过 |
+| MCP stdio E2E | **18 / 18** | 原 22 工具流程；无 LLM |
+| **MCP v1.1 新功能 E2E** | **50 / 50** | 文档模型、快照 / 断言 / 差异、调整图层、蒙版、组、OCR、抠图、PSD、配方 / 批处理 |
+| **MCP loopback HTTP E2E** | **8 / 8** | 真实 `--mcp-http` 进程：initialize / tools/list / tools/call / health |
+| **UI v1.1 E2E** | **14 / 14** | MCP 向导、模板、调整图层复选框、蒙版 / 组按钮、OCR 改字对话框 |
+| **批处理 CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`，6 个输出尺寸校验 |
+| **OCR 单测** | **42 / 42** | tesseract.js 真实识别中文 / 英文 fixture；坏图 / 超时 / 恢复 |
+| **PSD 单测** | **111 / 111** | ag-psd 往返：图层、混合模式、alpha、组展平、异常输入 |
+| **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
 
 ```bash
 # 从仓库根目录
-node tests/e2e_photostudio.mjs     # 39, 不需要模型
-node tests/e2e_mcp.mjs             # 18, 不需要模型
-node tests/e2e_ai_offline.mjs      # 4,  不需要模型
+node tests/e2e_photostudio.mjs     # 39
+node tests/e2e_mcp.mjs             # 18
+node tests/e2e_mcp_v11.mjs         # 50
+node tests/e2e_mcp_http.mjs        # 8（真实 Electron --mcp-http）
+node tests/e2e_batch_cli.mjs       # 5
+node tests/e2e_ui_v11.mjs          # 14（Playwright Electron）
+node tests/test-mcp-http.mjs       # 13（纯 Node）
+node tests/test-ocr.mjs            # 42
+node tests/test-psd.mjs            # 111
+node tests/e2e_ai_offline.mjs      # 4
+node tests/e2e_ai.mjs              # 28，需要本机 Magpie
+node tests/e2e_ai_upload.mjs       # 16，需要本机 Magpie
 
-# 需要本机 Magpie 在 127.0.0.1:3425 运行：
-node tests/e2e_ai.mjs
-node tests/e2e_ai_upload.mjs
-
-# 应用内 selftest
-cd app && npm run selftest
+# 应用内 selftest（1440 / 1040）
+cd app && npm run selftest && npm run selftest -- --size=1040x615
 ```
+
+完整证据与产物见 [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md)。
 
 测试说明与已知环境要求见 [tests/README.md](tests/README.md)。  
 测试夹具是**全新合成样例**：`sample_board_red_boxes.png` 是虚构的印刷品看板（所有名称/价格都是假的），`sample_replacement.png` 是合成的 STARFALL 封面；不含真实订单或用户数据。
@@ -141,37 +187,46 @@ cd app && npm run selftest
 
 ```text
 app/                  Electron 应用
-  main.js             main process：窗口、IPC、文件对话框、--mcp 入口
+  main.js             main process：窗口、IPC、--mcp / --mcp-http / --batch 入口
   preload.js          contextBridge：window.photoStudio
   index.html          UI（全中文）
   styles.css
   js/engine.js        画布 / 图层 / 选区 / 调整 / 历史
-  js/app.js           UI 事件 + 15 个 AI 工具 + MCP bridge
+  js/app.js           UI 事件 + 37 个 AI 工具 + MCP bridge
   js/selftest.js      应用内 selftest
   ai-harness.js       OpenAI Agents SDK harness
-  mcp-server.js       MCP stdio JSON-RPC server
+  mcp-server.js       MCP JSON-RPC core + stdio transport
+  mcp-http.js         loopback Streamable HTTP transport
+  ocr.js              本地 OCR（tesseract.js）
+  psd.js              PSD 导入 / 导出（ag-psd）
+  recipes/            6 个场景模板
+  assets/ocr/         chi_sim + eng traineddata（gzip）
   scripts/            macOS 打包 / Electron env 修补
   assets/             app 图标、demo 星云
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / 手册截图
 USER_MANUAL.*         中文使用手册（MD / HTML / PDF）
-MCP.md                MCP 协议、22 工具、验证
+MCP.md                MCP 协议、52 工具、验证
+RECIPES.md            配方 / 批处理 / 场景模板
 DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
 AI_DESIGN.md          设计笔记
 DESIGN.md
-docs/                 发布、维护说明
+docs/                 发布、维护说明、VERIFICATION-1.1.md
 scripts/              仓库检查脚本
 ```
 
 ## 已知限制
 
-- 不是完整 Photoshop：无 PSD、图层蒙版、通道、路径、Camera Raw、生成式填充。
+- 不是完整 Photoshop：无通道、路径、Camera Raw、生成式填充；PSD 仅支持 RGB 8-bit 普通图层（组展平、文字转栅格，蒙版 / 样式不往返）。
+- 本地 OCR 是 Tesseract：清晰 UI 文字表现好；手写、极小字、旋转、复杂背景会弱。原位改字最适合纯色背景。
+- 主体选择是边界颜色 flood fill（不是神经抠图）：干净背景的商品图最好，复杂照片需手动选区 / 橡皮。
+- 调整图层作用于其下所有图层；暂不支持调整图层专属蒙版 / 剪贴；图层组为单层分组，不支持嵌套。
 - AI 助手只调用编辑工具，不生成新画面；每轮最多 20 次工具调用。
 - Windows 包为交叉构建、未在 Windows 实机测试；macOS 包为 Intel x64（Apple Silicon 需 Rosetta 2）。
-- MCP 仅 stdio，无 HTTP/SSE；同一时间一个工作区。
+- MCP HTTP 为 loopback-only、POST-only（不提供 SSE GET 流）；同一时间一个工作区。
 - 关闭标签页 / 退出不会弹保存确认，也没有自动保存。
-- 所有测试在本机 macOS 13 / Electron 45.8.2 上跑过；CI 只覆盖语法与 MCP 子集，见 `.github/workflows/ci.yml`。
+- 所有测试在本机 macOS 13 / Electron 45.8.2 上跑过；CI 覆盖语法、链接 / 卫生、selftest、MCP 与 OCR / PSD 子集，见 `.github/workflows/ci.yml`。
 
 ## 安全与隐私
 
@@ -188,7 +243,9 @@ scripts/              仓库检查脚本
 ## 文档
 
 - [使用手册 · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf)
-- [MCP.md](MCP.md) — 协议、22 个工具、验证
+- [MCP.md](MCP.md) — 协议、52 个工具、验证
+- [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
+- [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — 豆包 Agent 接入
 - [AI_HARNESS.md](AI_HARNESS.md) — Agents SDK harness
 - [AI_DESIGN.md](AI_DESIGN.md) · [DESIGN.md](DESIGN.md)

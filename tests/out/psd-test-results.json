@@ -1,0 +1,563 @@
+{
+  "ok": true,
+  "passed": 111,
+  "failed": 0,
+  "total": 111,
+  "checks": [
+    {
+      "name": "writePsdFile 返回 ok=true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile 返回 verified=true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile 返回 layers=3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile 返回 bytes>0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile bytes === 磁盘文件大小",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "正常三层写入无 warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "写出的文件头是 8BPS",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 返回 ok=true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile width",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile height",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile resolution=300",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 层数=3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 图层名称（绘制顺序 底→顶）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 可见性",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 不透明度",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile blendMode",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile type 均为 raster",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "正常 PSD 读取无 warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3 个 dataUrl 解码后都是 64×48",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dataUrl 是 PNG data URL 前缀",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "底层不透明像素 (0,0)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "底层渐变像素 (63,47)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "中层红块像素 (8,8) 保留 alpha=128",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "中层透明像素 (24,8) alpha=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "中层透明像素 (0,0) alpha=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "隐藏层仍返回像素 (0,30)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "隐藏层透明像素 (0,0) alpha=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "隐藏层像素仍被编码（非空 dataUrl）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "不传 resolution 写入 ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "不传 resolution 时读回没有 resolution 字段",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "二次往返写入 ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "二次往返名称一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "二次往返后逐层像素完全一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 接受相对路径",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readPsdFile 接受绝对路径",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "BLEND_MODES 数量=16",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "color-dodge → PSD \"color dodge\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "PSD \"color dodge\" → color-dodge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hard-light → PSD \"hard light\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16 个映射全部双向一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16 种 blendMode 写入 ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16 种 blendMode 读回层数",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16 种 blendMode 往返后顺序与 id 完全一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16 种 blendMode 图层名保持",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16 种 blendMode 写入无 warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "不支持的 PSD blendMode 回退 normal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "不支持的 PSD blendMode 有 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "不支持 blendMode 的 warning 提到回退",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未知 blendMode 写入 ok（回退）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未知 blendMode 写入有 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未知 blendMode 读回为 normal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "payload.warnings 合并进返回 warnings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "type=text 图层写入有 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "type=text 图层按像素写回为 raster",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组 PSD 读回层数=6（不丢层）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组展平后按绘制顺序（底→顶）+ 组名前缀",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "隐藏组内的图层继承 visible=false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组不透明度 50% 折算进子图层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组不透明度有 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组不透明度 warning 说明折算",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组混合模式有 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "组内所有层都返回了 dataUrl",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "隐藏组子层的像素仍被编码",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "偏移 PSD 宽高",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "偏移 PSD 层数=2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "偏移 PSD 图层名（底→顶）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "偏移层 dataUrl 也是文档尺寸 20×16",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "内嵌小块在 (6,5) 出现",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "内嵌小块在 (9,8) 出现",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "内嵌小块外 (10,5) 为透明",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "内嵌小块外 (0,0) 为透明",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "越界小块可见部分 (18,14)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "越界小块可见部分 (19,15)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "越界小块被裁剪处 (17,14) 透明",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "越界层有裁剪 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "越界 warning 提到裁剪",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文字层读回层数=1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文字层 type=text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文字层 text 内容保留",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文字层仍有 dataUrl 像素",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "文字层有样式未保留的 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "写入的 PSD 含 composite imageData",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composite multiply 像素 = [100,59,39,255]",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composite multiply 所有像素一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "全不透明 composite 为 3 通道（无 alpha 通道）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composite 考虑 opacity=50 且排除隐藏层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composite 保留 alpha=128",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "含透明 composite 为 4 通道",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16-bit PSD 不抛异常，仍读回 1 层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16-bit 有位深 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "16-bit→8-bit 转换像素 [255,128,0,255]",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "灰度 PSD 不抛异常，仍读回 1 层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "灰度 PSD 有色彩模式 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "灰度转换像素 [128,128,128,255]",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "平铺 PSD 读回 1 个“背景”层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "平铺 PSD 背景层名称",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "平铺 PSD 有合成图兜底 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "平铺 PSD 背景层像素",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "缺失文件抛出可读 Error（含“不存在”）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "非 PSD 文本文件抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "8BPS 头 + 垃圾数据抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "截断的 PSD 抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "空路径抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "目录路径抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile 非法 width 抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile 空 layers 抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writePsdFile 非法 dataUrl 抛出可读 Error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dataUrl 尺寸不一致仍可写入",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dataUrl 尺寸不一致有 warning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "小 dataUrl 按左上角放置",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "小 dataUrl 其余区域透明",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

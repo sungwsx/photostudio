@@ -591,7 +591,7 @@
       escape(); await raf();
       // remove background
       dom.quickActions.querySelector('[data-action="remove-bg"]').click(); await raf();
-      check('Remove background clearly toasts local demo limitation', doc().history.length === histBeforeUnknown && /本地演示/.test(toastText()) && /不会联网/.test(toastText()) && /只有 AI 助手/.test(toastText()), toastText());
+      check('Remove background now runs the local subject detector (no cloud call)', doc().history.length === histBeforeUnknown && /移除背景/.test(toastText()), toastText());
       // adjust colors
       dom.quickActions.querySelector('[data-action="adjust-colors"]').click(); await raf();
       check('Adjust colors opens the adjustment dialog', dom.dialogAdjust.hidden === false && D.state.modal === 'dialog-adjust');
@@ -1098,8 +1098,8 @@
       check('unknown tools return an error listing the available tools', r.ok === false && /未知工具/.test(r.error) && /apply_adjustment/.test(r.error), r.error);
       r = runTool('apply_adjustment', 'not json');
       check('non-JSON tool arguments return an error', r.ok === false && /有效的 JSON/.test(r.error), r.error);
-      const expectedTools = ['get_document_state', 'apply_adjustment', 'set_layer_properties', 'select_layer', 'add_layer', 'duplicate_layer', 'delete_layer', 'add_text', 'add_shape', 'move_layer', 'crop_document', 'set_selection', 'find_red_boxes', 'replace_region_with_image', 'replace_red_boxes_with_image'];
-      check('every documented tool is registered', expectedTools.every((n) => AI.toolNames.includes(n)) && AI.toolNames.length === 15 && AI.tools.length === 15, AI.toolNames.join(','));
+      const expectedTools = ['get_document_state', 'apply_adjustment', 'set_layer_properties', 'select_layer', 'add_layer', 'duplicate_layer', 'delete_layer', 'add_text', 'add_shape', 'move_layer', 'crop_document', 'set_selection', 'find_red_boxes', 'replace_region_with_image', 'replace_red_boxes_with_image', 'snapshot', 'list_snapshots', 'restore_snapshot', 'inspect', 'assert', 'diff', 'update_text', 'resize_document', 'add_adjustment_layer', 'update_adjustment_layer', 'add_mask', 'remove_mask', 'create_group', 'set_group_properties', 'set_layer_group', 'remove_group', 'select_subject', 'remove_background', 'replace_background', 'detect_text', 'replace_text', 'redact_sensitive'];
+      check('every documented tool is registered', expectedTools.every((n) => AI.toolNames.includes(n)) && AI.toolNames.length === 37 && AI.tools.length === 37, AI.toolNames.join(','));
       check('tool definitions are OpenAI function tools with object schemas', AI.tools.every((t) => t.type === 'function' && t.function && typeof t.function.name === 'string' && t.function.parameters && t.function.parameters.type === 'object'));
       const addTextDef = AI.tools.find((t) => t.function.name === 'add_text').function;
       check('add_text description documents the x anchor for each align', /anchor/i.test(addTextDef.description) && /centre/i.test(addTextDef.description) && /right edge/i.test(addTextDef.description) && /left edge/i.test(addTextDef.description));
@@ -1144,7 +1144,7 @@
       check('agent loop finishes and returns to idle', aiState.running === false && dom.aiSend.hidden === false && dom.aiStop.hidden === true && dom.aiNewChat.disabled === false);
       check('agent made exactly one harness run', fake.runCalls.length === 1, fake.runCalls.length);
       const firstPayload = fake.runCalls[0] || {};
-      check('run payload carries model, system prompt, 15 tools and step budget', firstPayload.model === 'auto/glm-5.2' && /PhotoStudio/.test(firstPayload.systemPrompt || '') && /Reply in the same language/.test(firstPayload.systemPrompt || '') && Array.isArray(firstPayload.tools) && firstPayload.tools.length === 15 && firstPayload.maxTurns === 8, firstPayload.model);
+      check('run payload carries model, system prompt, 37 tools and step budget', firstPayload.model === 'auto/glm-5.2' && /PhotoStudio/.test(firstPayload.systemPrompt || '') && /Reply in the same language/.test(firstPayload.systemPrompt || '') && Array.isArray(firstPayload.tools) && firstPayload.tools.length === 37 && firstPayload.maxTurns === 8, firstPayload.model);
       check('run payload marks delete_layer and crop_document for approval', Array.isArray(firstPayload.approvalTools) && firstPayload.approvalTools.includes('delete_layer') && firstPayload.approvalTools.includes('crop_document') && firstPayload.approvalTools.length === 2, JSON.stringify(firstPayload.approvalTools));
       const firstUser = (firstPayload.input || [])[0] || {};
       const firstContent = Array.isArray(firstUser.content) ? firstUser.content : [];

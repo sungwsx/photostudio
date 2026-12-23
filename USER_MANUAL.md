@@ -1,6 +1,6 @@
 # PhotoStudio 使用手册
 
-**版本 1.0.0 · 2026-12-23**  
+**版本 1.1.0 · 2026-12-24**  
 适用：macOS 13 及以上（Intel x64）· Windows 10 / 11（x64）
 
 > PhotoStudio 是一个本地、离线、全中文的 Photoshop 风格图像编辑器。你可以手动用图层、选区、画笔、文字和调整来修图；也可以用内置 AI 助手对话式编辑；还可以把它当成一个本地 MCP 工具，让豆包 Agent 在对话里直接改图。
@@ -32,12 +32,13 @@
 12. 数据与隐私
 13. 已知限制
 14. 相关文档
+15. 1.1.0 新功能速查
 
 ## 1. 安装与启动
 
 ### macOS
 
-1. 从 GitHub Releases 下载 `PhotoStudio-1.0.0-mac-x64.dmg`（或解压 `PhotoStudio-1.0.0-mac-x64.zip`）。
+1. 从 GitHub Releases 下载 `PhotoStudio-1.1.0-mac-x64.dmg`（或解压 `PhotoStudio-1.1.0-mac-x64.zip`）。
 2. 把 `PhotoStudio.app` 拖到「应用程序」文件夹。
 3. 双击打开。第一次可能被 Gatekeeper 拦：右键 `PhotoStudio.app` → **打开** → 再确认一次；或在终端运行：
    `xattr -dr com.apple.quarantine /Applications/PhotoStudio.app`
@@ -49,7 +50,7 @@
 
 ### Windows
 
-1. 解压 `PhotoStudio-1.0.0-win-x64.zip` 到一个固定目录，例如：
+1. 解压 `PhotoStudio-1.1.0-win-x64.zip` 到一个固定目录，例如：
    `C:\PhotoStudio\PhotoStudio-win-x64\`
 2. 双击 `PhotoStudio.exe`。**不要只把 exe 单独拖走**——旁边 `resources\` 目录必须一起保留。
 3. 首次运行可能弹 Windows SmartScreen（应用未签名）：点 **更多信息 → 仍要运行**。
@@ -91,7 +92,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 4. **左侧工具栏** — 14 个工具；下面是前景色 / 背景色、交换、恢复默认色和缩放比例。
 5. **画布** — 当前图片、选区虚线、裁剪框、画笔光标等都在这里。
 6. **右侧栏** — 顶部是 **AI 助手 / 面板** 两个 tab。面板里有 颜色、属性、调整、图层、历史记录。
-7. **快捷操作条** — 文字编辑、移除背景（本地演示）、调整颜色、撤销 / 重做、导出、更多。
+7. **快捷操作条** — 文字编辑、移除背景（本地抠图）、调整颜色、撤销 / 重做、导出、更多。
 8. **状态栏** — 缩放 %、文档像素尺寸、分辨率、颜色模式、当前操作提示。
 
 窄窗口（≤1180px）下，右侧栏变成 104px 的竖向轨道：点轨道上的「AI 助手」或「颜色 / 属性 / 调整 / 图层 / 历史记录」会打开抽屉；窗口内菜单栏会收起，macOS 原生菜单仍可用。
@@ -180,7 +181,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 | 抓手 | `H` / 按住空格 | 拖动平移画布 |
 | 缩放 | `Z` | 点击放大；Alt / Option 点击缩小；`0` 适合屏幕，`1` 实际像素 |
 
-选项栏会随当前工具变化。一些旧菜单项（滤镜库、神经网络滤镜、生成式填充、天空替换、移除背景、选择并遮住）是**本地演示占位**，不是真 AI。
+选项栏会随当前工具变化。旧菜单项（滤镜库、神经网络滤镜、生成式填充、天空替换、选择并遮住）是**本地演示占位**，不是真 AI。**移除背景** 在 1.1.0 已是真实本地抠图（边界颜色 flood fill）。
 
 ## 6. 图层、选区、调整、历史记录
 
@@ -317,7 +318,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 ## 9. 豆包 Agent × MCP
 
-**MCP** 是「Model Context Protocol」。PhotoStudio 可以启动一个本地 stdio MCP server，把 22 个图片编辑工具交给豆包等外部 Agent；**这个模式不调用大模型、不需要 Magpie、不访问网络**。豆包负责理解你的话，PhotoStudio 负责真正的本地编辑。
+**MCP** 是「Model Context Protocol」。PhotoStudio 可以启动一个本地 stdio MCP server，把 **52 个**图片编辑工具交给豆包等外部 Agent；也可以用 `--mcp-http` 提供本机 loopback Streamable HTTP。**这个模式不调用大模型、不需要 Magpie、不访问网络**。豆包负责理解你的话，PhotoStudio 负责真正的本地编辑。
 
 <figure>
   <img src="review/mcp_preview_after.jpg" alt="MCP 工具调用后的红框换图预览">
@@ -354,7 +355,9 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 }
 ```
 
-> 豆包不同版本的菜单名可能不同。如果你的版本只有「远程 URL」连接器、没有「本地命令 / stdio」，那它没有开放本地 MCP：请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持 stdio MCP 的客户端。
+> 豆包不同版本的菜单名可能不同。如果你的版本只有「远程 URL」连接器、没有「本地命令 / stdio」：可以试试 1.1.0 的 HTTP 模式——先运行 `PhotoStudio.exe --mcp-http --mcp-port 3845`，URL 填 `http://127.0.0.1:3845/mcp`；如果客户端连本机 URL 也不接受，请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持 stdio MCP 的客户端。
+
+> 右上角 **接入 MCP** 按钮会自动生成豆包 / Claude Desktop / Cursor / Codex / HTTP 的配置，可直接复制。
 
 ### 9.2 在对话里怎么说
 
@@ -366,7 +369,9 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 豆包会自动调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。MCP 模式窗口默认隐藏；你只需要去导出路径看结果。图片路径用**绝对路径**。
 
-### 9.3 22 个 MCP 工具
+### 9.3 52 个 MCP 工具
+
+**1.0 原有 22 个**
 
 - 文件 / 查看：`photo_open_image`、`photo_list_documents`、`photo_select_document`、`photo_get_document_state`、`photo_get_preview`、`photo_export_image`
 - 历史：`photo_undo`、`photo_redo`
@@ -376,14 +381,22 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 - 裁剪 / 选区：`photo_crop_document`、`photo_set_selection`
 - 红框 / 换图：`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_replace_region_with_image`
 
-其中 `photo_replace_red_boxes_with_image` 和 `photo_replace_region_with_image` 用 `image_path` 直接传本地图片绝对路径，不需要手动上传。完整参数、返回格式与排错见 [MCP.md](<MCP.md>)，豆包分步指南见 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)。
+**1.1.0 新增 30 个**
+
+- 验证：`photo_snapshot`、`photo_list_snapshots`、`photo_restore_snapshot`、`photo_inspect`、`photo_assert`、`photo_diff`
+- 文档：`photo_new_document`、`photo_close_document`、`photo_save_project`、`photo_update_text`、`photo_resize_document`
+- 非破坏图层：`photo_add_adjustment_layer`、`photo_update_adjustment_layer`、`photo_add_mask`、`photo_remove_mask`、`photo_create_group`、`photo_set_group_properties`、`photo_set_layer_group`、`photo_remove_group`
+- 本地智能：`photo_detect_text`、`photo_replace_text`、`photo_redact_sensitive`、`photo_select_subject`、`photo_remove_background`、`photo_replace_background`
+- PSD / 配方：`photo_import_psd`、`photo_export_psd`、`photo_apply_recipe`、`photo_list_templates`、`photo_batch_apply`
+
+其中 `photo_replace_red_boxes_with_image` 和 `photo_replace_region_with_image` 用 `image_path` 直接传本地图片绝对路径，不需要手动上传。完整参数、返回格式与排错见 [MCP.md](<MCP.md>)，豆包分步指南见 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)，配方见 [RECIPES.md](<RECIPES.md>)。
 
 ### 9.4 排错
 
 - 工具不出现：确认连接器里「命令」是完整绝对路径、「参数」是 `--mcp`；先解压完整目录。可在 PowerShell 里试：
   `& "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp`
   （它会等待标准输入；Ctrl+C 退出，不弹窗口是正常的。）
-- 提示只有 URL：你的豆包入口不是本地 stdio 连接器，用不了本地 MCP。
+- 提示只有 URL：先试 HTTP 模式（`--mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`）；若客户端不接受 loopback URL，则这个豆包版本不支持本地 MCP。
 - 第一次启动慢：Electron 启动需要几秒。
 - 豆包能连接但工具调用失败：看豆包错误信息，确认路径存在、文件可读、没有中文路径兼容问题。
 
@@ -425,19 +438,19 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 第 8.4 节：打开带红框的截图 → 在 AI 助手点回形针上传新图 → 发「把红框中的图片替换为我上传的这张图片」。
 
 **Q：怎么改截图里已有的文字？**  
-PhotoStudio 没有 OCR 自动识别改字。常见做法：用**矩形工具**画一个和背景同色的形状盖住旧文字，再用**文字工具**在原位置输入新文字，字体、字号、颜色尽量选与原图接近的。本手册的样例看板也是这样做的。
+1.1.0 有本地 OCR 改字：菜单 **图像 → OCR 改字…**，识别后每行填新文字点「替换」；MCP 用 `photo_detect_text` → `photo_replace_text`。对纯色背景的截图/UI 文字效果最好；复杂背景仍可用**矩形工具**盖住旧字再**文字工具**重打。
 
 **Q：关闭时为什么没有问我保存？**  
 当前版本没有关闭前保存确认，也不会自动保存。看标签上的 `*`；请先「保存项目」或「导出」。关闭标签会直接丢弃未保存的改动。
 
 **Q：支持 PSD 吗？**  
-不支持。PhotoStudio 用自己的 `.pstudio` 工程格式（JSON + 图层数据）；可以打开 PNG / JPG / WebP，导出 PNG / JPG。
+1.1.0 支持通过 MCP 导入 / 导出 PSD（`photo_import_psd` / `photo_export_psd`）：RGB 8-bit 普通图层，组会展平，文字转栅格，蒙版 / 样式不往返。PhotoStudio 自己的 `.pstudio` 工程格式（JSON + 图层数据）保存的是可编辑图层。
 
 **Q：为什么 AI 不能直接生成一张新图 / 做 inpainting？**  
 PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调整、文字、形状、选区、红框换图等工具改当前文档，不接图像生成模型。要生成新画面，请用其它工具。
 
 **Q：为什么有些菜单项点了没效果？**  
-滤镜库、神经网络滤镜、生成式填充、天空替换、移除背景、选择并遮住是演示占位；会弹出说明 toast，不会真的执行。
+滤镜库、神经网络滤镜、生成式填充、天空替换、选择并遮住是演示占位；会弹出说明 toast，不会真的执行。**移除背景** 在 1.1.0 已改为本地真实抠图。
 
 **Q：Windows 版为什么会被 SmartScreen 拦？**  
 应用未做代码签名；点「更多信息 → 仍要运行」。Windows 版也是 macOS 交叉构建，没有实机验证，遇到问题请反馈截图。
@@ -459,10 +472,13 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 ## 13. 已知限制
 
-- 不是完整 Photoshop：没有 PSD、图层蒙版、通道、路径、Camera Raw、生成式填充等。
+- 不是完整 Photoshop：没有通道、路径、Camera Raw、生成式填充等。PSD 仅支持 RGB 8-bit 普通图层（组展平、文字转栅格、蒙版 / 样式不往返）。
+- 本地 OCR 是 Tesseract：清晰 UI 文字好；手写、极小字、旋转、复杂背景弱。原位改字适合纯色背景。
+- 主体选择是边界颜色 flood fill（非神经抠图）：干净背景的商品图最好，复杂照片请手动选区 / 橡皮。
+- 调整图层作用于其下所有图层（无专属蒙版 / 剪贴）；图层组单层。
 - AI 助手不能生成图片，只能调用现有编辑工具；每轮最多 20 次工具调用。
 - Windows 版是 macOS 交叉构建，**未在 Windows 实机运行验证**；Windows 下未做代码签名。
-- MCP 仅支持 stdio（无 HTTP / SSE）；同一时间一个工作区。
+- MCP HTTP 为 loopback-only、POST-only（无 SSE GET 流）；同一时间一个工作区。
 - 关闭标签页不会提醒保存；没有自动保存。
 - macOS 包为 Intel x64；Apple Silicon 需 Rosetta 2。
 
@@ -470,11 +486,56 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 - [README.md](<README.md>) — 项目总览与完整验证记录
 - [AI_HARNESS.md](<AI_HARNESS.md>) — 内置 AI 助手（OpenAI Agents SDK）的架构
-- [MCP.md](<MCP.md>) — MCP server 的协议、22 个工具与验证
+- [MCP.md](<MCP.md>) — MCP server 的协议、52 个工具与验证
+- [RECIPES.md](<RECIPES.md>) — 配方 / 批处理 / 场景模板
+- [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>) — 豆包 Agent 的 Windows 分步接入指南
 - [app/README.md](<app/README.md>) — 工程细节
 - [tests/README.md](<tests/README.md>) — 测试脚本与结果
 
+## 15. 1.1.0 新功能速查
+
+1.1.0 新增 30 个 MCP 工具（共 52 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
+
+### 15.1 可验证编辑（MCP）
+
+`photo_snapshot` 存快照 → 修改 → `photo_inspect` 看像素 / `photo_assert` 断言 / `photo_diff` 比差异；断言失败可 `photo_assert(..., rollback_on_fail:true)` 自动回滚。`photo_get_document_state` 现在每层带 `bbox`，文字层带完整 `text` 与 `text_style`。
+
+### 15.2 调整图层 / 蒙版 / 图层组
+
+- **调整图层**：图像菜单打开任一调整 → 勾选「创建为调整图层（非破坏，可随时修改）」→ 应用。属性面板点「编辑调整…」可改参数；图层面板可以像普通层一样隐藏 / 调不透明度。
+- **蒙版**：先用选框 / 套索建立选区 → 图层面板底部的蒙版按钮（圆形图标）→ 从选区创建蒙版；属性面板可「移除蒙版」。
+- **图层组**：图层面板底部「新建组」按钮把当前图层放进新组；属性面板的「图层组」下拉可以把其它图层放进来 / 移出；点组标题折叠，点眼睛显示 / 隐藏整组。
+
+### 15.3 本地 OCR 改字 / 隐私打码
+
+- 菜单 **图像 → OCR 改字…**：本地识别 → 每行填新文字 → 点「替换」。
+- 菜单 **图像 → 隐私打码（本地 OCR）**：自动找手机号 / 身份证 / 邮箱 / 长数字 → 像素化到「隐私打码」新图层。
+- 全程离线，图片不出本机。MCP 对应 `photo_detect_text` / `photo_replace_text` / `photo_redact_sensitive`。
+
+### 15.4 抠图 / 换背景
+
+- 快速操作条 **移除背景**：本地边界颜色抠图 → 背景变透明（再导出 PNG）。
+- 换底色 / 换背景图：MCP `photo_replace_background`（color 或 image_path）。
+- MCP 先 `photo_select_subject` 可得到主体选区与 bbox。
+
+### 15.5 PSD / 配方 / 批处理
+
+- PSD：MCP `photo_import_psd` / `photo_export_psd`（RGB 8-bit 普通图层）。
+- 菜单 **文件 → 场景模板与批处理…** 列出 6 个场景模板，可一键应用到当前文档。
+- 批处理 CLI：
+
+```bash
+PhotoStudio --batch app/recipes/ecommerce-multi-size.json --in 输入目录 --out 输出目录
+```
+
+- 配方格式、变量、模板与 MCP 用法见 [RECIPES.md](<RECIPES.md>)。
+
+### 15.6 接入 MCP 更简单
+
+- 右上角 **接入 MCP** → 豆包 / Claude Desktop / Cursor / Codex / HTTP 五个标签 → 复制命令 / 配置。
+- 只接受 URL 的客户端：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅本机 loopback）。
+
 ---
 
-*PhotoStudio 1.0.0 · 2026-12-23*
+*PhotoStudio 1.1.0 · 2026-12-24*

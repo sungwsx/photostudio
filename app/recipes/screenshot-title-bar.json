@@ -1,0 +1,33 @@
+{
+  "name": "截图标题栏 · 本地标注",
+  "description": "在截图顶部画一条深色标题栏并叠加标题文字；用 vars.title 改标题。",
+  "vars": {
+    "title": "操作步骤"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_shape",
+      "args": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "width": "{{doc_width}}",
+        "height": 84,
+        "fill": "#111827",
+        "name": "标题栏"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{title}}",
+        "align": "left",
+        "x": 24,
+        "y": 22,
+        "font_size": 34,
+        "bold": true,
+        "color": "#ffffff"
+      }
+    }
+  ]
+}

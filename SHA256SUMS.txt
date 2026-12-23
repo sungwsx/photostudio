@@ -1,0 +1,3 @@
+f4ac27e1ca8d7daf7764c08031d99f6b150c254d2f600ca48bf9ab43e62b8730  PhotoStudio-1.1.0-mac-x64.dmg
+9b7de239824acaa570424ea5a56ead98990268496030042cb2effa35b9a82556  PhotoStudio-1.1.0-mac-x64.zip
+315d3b95fcdb1bfc5c7ddd238e59e2f3a9734551a70d1bdae1e1beab08394acc  PhotoStudio-1.1.0-win-x64.zip

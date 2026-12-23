@@ -4,10 +4,10 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 22 tools](https://img.shields.io/badge/MCP-22%20tools-8b5cf6)](MCP.md)
+[![MCP: 52 tools](https://img.shields.io/badge/MCP-52%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **22 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit and export local images in a conversation.
+PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **52 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
 
 > It is **not** a Photoshop replacement and **not** an image generator. It is a local-first image workbench designed to be operated by both humans and agents.
 
@@ -16,10 +16,23 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 ## Highlights
 
 - **Real editing, not a one-shot image API.** Layers, selections, brush / eraser / bucket, text, rectangle / ellipse, six adjustments, 40-step history, PNG / JPG export and `.pstudio` projects.
-- **Agent-native.** `--mcp` starts a stdio MCP server with 22 `photo_*` tools that edit the real canvas; hidden window, no embedded model, no network.
+- **Agent-native.** `--mcp` starts a stdio MCP server with 52 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
+- **Verified editing.** Document state now carries per-layer bbox and full text styles; `photo_snapshot` → edit → `photo_inspect` / `photo_assert` / `photo_diff`, with optional rollback on a failed assertion.
+- **Local intelligence.** Offline OCR (chi_sim + eng) detection / in-place text replacement / privacy redaction; local subject selection, background removal and replacement; PSD import/export. Everything stays on the machine.
+- **Non-destructive editing.** Adjustment layers, layer masks and layer groups.
+- **Recipes & batch.** Six scene templates, `.psrecipe` JSON recipes, `photo_batch_apply` and a `--batch` CLI.
 - **Chinese-first.** The UI, manual and most docs are in Chinese; this English README is for the international GitHub audience.
 - **Built-in AI assistant.** OpenAI Agents SDK harness + a local Magpie gateway: streaming, tool calls, approval for destructive edits, per-turn undo and context compaction.
-- **Ready-to-run builds.** macOS and Windows x64 packages, a 18-page Chinese manual, screenshots and repeatable verification scripts.
+- **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
+
+## 1.1.0 highlights
+
+- Document model: per-layer `index`, `bbox`, full `text`, `text_style`, `has_mask`, `group_id`, `adjustment`, `layer_count`, `groups`.
+- Verification: `photo_snapshot`, `photo_inspect`, `photo_assert`, `photo_diff`, `photo_restore_snapshot`.
+- Layers: adjustment layers, masks from selection, layer groups.
+- Local: OCR detect / replace / redact; subject selection / background removal / replacement; PSD import / export.
+- Automation: recipes, templates, batch CLI, loopback HTTP MCP, in-app MCP onboarding dialog.
+- Tools: 52 MCP tools (37 also available to the in-app agent). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 ## Two ways to use it
 
@@ -57,7 +70,17 @@ In a stdio MCP client set the command to the absolute PhotoStudio path and the a
 }
 ```
 
-For Doubao setup see [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) (Chinese). Protocol, tool list and return shapes are in [MCP.md](MCP.md).
+For Doubao setup see [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) (Chinese). Protocol, tool list and return shapes are in [MCP.md](MCP.md).  
+HTTP mode: `PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp` (loopback only). The app's **接入 MCP** button generates client configs for Doubao, Claude Desktop, Cursor, Codex and HTTP.
+
+### 3. Recipes / batch
+
+```bash
+./PhotoStudio.app/Contents/MacOS/PhotoStudio --batch app/recipes/ecommerce-multi-size.json \
+  --in ~/Pictures/in --out ~/Pictures/out
+```
+
+A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outputs` and `{{stem}}` variables. See [RECIPES.md](RECIPES.md) for the six built-in templates.
 
 ## Features
 
@@ -70,17 +93,23 @@ For Doubao setup see [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) (Chinese). Proto
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
-| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget |
-| MCP | 22 `photo_*` tools: file, state, preview, export, adjustment, layers, text, shape, selection, crop, red-box detection/replacement, undo/redo |
+| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget; 37 tools available |
+| Verified editing | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`; optional rollback; document state with bbox / text_style |
+| Non-destructive | adjustment layers; masks from selection; layer groups |
+| Local intelligence | offline OCR detect / replace / redact; subject selection, background removal / replacement |
+| PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
+| Recipes / batch | `.psrecipe`, six scene templates, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
+| MCP | 52 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
 
 ## Install / run
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.0.0](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0) (this repo does not commit the 150–190 MB binaries):
+Prebuilt binaries live on [GitHub Releases · v1.1.0](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.0.0-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.0.0-win-x64.zip`
+- macOS 13+ (Intel x64): `PhotoStudio-1.1.0-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.1.0-win-x64.zip`
+- Previous: [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
 
@@ -113,25 +142,40 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | --- | --- | --- |
 | In-app selftest (1440 / 1040) | **366 / 366** · **371 / 371** | Electron window, UI, canvas, tools, attachments, fake AI |
 | Packaged selftest | **366 / 366** | packaged macOS app |
+| Packaged MCP E2E | **18 / 18** · **50 / 50** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **28 / 28** | needs local Magpie at `127.0.0.1:3425` |
 | Upload + red-box E2E | **16 / 16** | real Magpie; fully synthetic sample board + STARFALL replacement print |
 | AI offline path | **4 / 4** | graceful degradation when Magpie is unreachable |
-| MCP stdio E2E | **18 / 18** | no LLM; dev and packaged app |
+| MCP stdio E2E | **18 / 18** | original 22-tool flow; no LLM |
+| **MCP v1.1 feature E2E** | **50 / 50** | document model, snapshots/assert/diff, adjustment layers, masks, groups, OCR, background, PSD, recipes/batch |
+| **MCP loopback HTTP E2E** | **8 / 8** | real `--mcp-http` process: initialize / tools/list / tools/call / health |
+| **UI v1.1 E2E** | **14 / 14** | MCP dialog, templates, adjustment checkbox, mask/group buttons, OCR dialog |
+| **Batch CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`, six output sizes verified |
+| **OCR unit** | **42 / 42** | real tesseract.js Chinese / English fixtures; corrupt / timeout recovery |
+| **PSD unit** | **111 / 111** | ag-psd round-trip: layers, blend modes, alpha, groups, bad input |
+| **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
 
 ```bash
 # from repo root
-node tests/e2e_photostudio.mjs
-node tests/e2e_mcp.mjs
-node tests/e2e_ai_offline.mjs
-
-# needs Magpie running at 127.0.0.1:3425
-node tests/e2e_ai.mjs
-node tests/e2e_ai_upload.mjs
+node tests/e2e_photostudio.mjs     # 39
+node tests/e2e_mcp.mjs             # 18
+node tests/e2e_mcp_v11.mjs         # 50
+node tests/e2e_mcp_http.mjs        # 8 (real Electron --mcp-http)
+node tests/e2e_batch_cli.mjs       # 5
+node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
+node tests/test-mcp-http.mjs       # 13 (plain Node)
+node tests/test-ocr.mjs            # 42
+node tests/test-psd.mjs            # 111
+node tests/e2e_ai_offline.mjs      # 4
+node tests/e2e_ai.mjs              # 28, needs Magpie
+node tests/e2e_ai_upload.mjs       # 16, needs Magpie
 
 # in-app selftest
-cd app && npm run selftest
+cd app && npm run selftest && npm run selftest -- --size=1040x615
 ```
+
+Full evidence: [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 Test fixtures are fully synthetic: the sample board has fictional names, prices and numbers; the replacement print is a synthetic STARFALL cover. More details: [tests/README.md](tests/README.md).
 
@@ -139,36 +183,45 @@ Test fixtures are fully synthetic: the sample board has fictional names, prices 
 
 ```text
 app/                  Electron app
-  main.js             main process: window, IPC, file dialogs, --mcp
+  main.js             main process: window, IPC, --mcp / --mcp-http / --batch
   preload.js          contextBridge: window.photoStudio
   index.html          UI (Chinese)
   styles.css
   js/engine.js        canvas / layers / selection / adjustments / history
-  js/app.js           UI events + 15 AI tools + MCP bridge
+  js/app.js           UI events + 37 AI tools + MCP bridge
   js/selftest.js      in-app selftest
   ai-harness.js       OpenAI Agents SDK harness
-  mcp-server.js       MCP stdio JSON-RPC server
+  mcp-server.js       MCP JSON-RPC core + stdio transport
+  mcp-http.js         loopback Streamable HTTP transport
+  ocr.js              local OCR (tesseract.js)
+  psd.js              PSD import / export (ag-psd)
+  recipes/            six scene templates
+  assets/ocr/         chi_sim + eng traineddata (gzip)
   scripts/            macOS packaging / Electron env patch
   assets/             app icon, demo nebula
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / manual screenshots
 USER_MANUAL.*         Chinese user manual (MD / HTML / PDF)
-MCP.md                MCP protocol, 22 tools, verification
+MCP.md                MCP protocol, 52 tools, verification
+RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
 AI_DESIGN.md / DESIGN.md
-docs/                 publishing and maintenance notes
+docs/                 publishing notes, VERIFICATION-1.1.md
 scripts/              repo check scripts
 ```
 
 ## Known limitations
 
-- Not a full Photoshop: no PSD, layer masks, channels, paths, Camera Raw or generative fill.
+- Not a full Photoshop: no channels, paths, Camera Raw or generative fill; PSD supports RGB 8-bit regular layers only (groups flattened, text rasterised, masks/styles not round-tripped).
+- Local OCR is Tesseract: good on clean UI text, weaker on handwriting, tiny text, rotation and busy backgrounds. In-place replacement works best on flat backgrounds.
+- Subject selection is border-colour flood fill (not neural matting): clean product shots work best; complex photos may need a manual selection or the eraser.
+- Adjustment layers affect everything below them; no per-adjustment mask or clipping yet. Layer groups are one level deep.
 - The AI assistant calls editing tools only; it cannot generate new imagery; max 20 tool calls per turn.
 - The Windows build is cross-built and not verified on Windows yet. macOS build is Intel x64 (Rosetta 2 on Apple Silicon).
-- MCP is stdio only; no HTTP/SSE; one workspace at a time.
+- MCP HTTP is loopback-only and POST-only (no SSE GET stream); one workspace at a time.
 - Closing a tab / quitting does not prompt to save and there is no autosave.
-- Tests were run on macOS 13 with Electron 45.8.2. CI covers syntax and the MCP subset — see `.github/workflows/ci.yml`.
+- Tests were run on macOS 13 with Electron 45.8.2. CI covers syntax, links/hygiene, selftest, MCP and OCR/PSD subsets — see `.github/workflows/ci.yml`.
 
 ## Security & privacy
 
@@ -185,7 +238,9 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 ## Docs
 
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
-- [MCP.md](MCP.md) — protocol, 22 tools, verification
+- [MCP.md](MCP.md) — protocol, 52 tools, verification
+- [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
+- [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 evidence
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — Doubao Agent setup (Chinese)
 - [AI_HARNESS.md](AI_HARNESS.md) — OpenAI Agents SDK harness
 - [AI_DESIGN.md](AI_DESIGN.md) · [DESIGN.md](DESIGN.md)

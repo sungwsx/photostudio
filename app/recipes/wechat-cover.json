@@ -1,0 +1,27 @@
+{
+  "name": "公众号封面 · 900×383",
+  "description": "裁成 2.35:1 公众号头图，并在顶部居中叠加标题。用 vars.title 传标题。",
+  "vars": {
+    "title": "PhotoStudio"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{title}}",
+        "align": "center",
+        "font_size": 56,
+        "bold": true,
+        "color": "#ffffff"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_900x383",
+      "width": 900,
+      "height": 383,
+      "fit": "cover"
+    }
+  ]
+}

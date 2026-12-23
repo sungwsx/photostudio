@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-23T16:17:35.127Z",
+  "passed": 8,
+  "failed": 0,
+  "total": 8,
+  "checks": [
+    {
+      "name": "--mcp-http starts a loopback server and prints PHOTOSTUDIO_MCP_HTTP_URL",
+      "ok": true,
+      "detail": "http://127.0.0.1:65328/mcp"
+    },
+    {
+      "name": "GET /health reports streamable-http",
+      "ok": true,
+      "detail": "{\"ok\":true,\"name\":\"photostudio\",\"version\":\"1.1.0\",\"transport\":\"streamable-http\",\"mcp_endpoint\":\"/mcp\"}"
+    },
+    {
+      "name": "initialize over HTTP returns serverInfo 1.1.0 and a session id",
+      "ok": true,
+      "detail": "{\"sid\":\"4dcaf72f-a341-4c54-a965-e81a4f0dcf14\",\"si\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"}}"
+    },
+    {
+      "name": "tools/list over HTTP returns the 52 tools",
+      "ok": true,
+      "detail": "count=52"
+    },
+    {
+      "name": "tools/call photo_new_document over HTTP creates a real document",
+      "ok": true,
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"name\":\"http-doc\",\"width\":123,\"height\":77,\"background\":\"white\",\"zoom\":4,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\"name\":\"背景\",\"type\":\"raster\",\"visible\":tru"
+    },
+    {
+      "name": "tools/call photo_assert over HTTP passes against the new document",
+      "ok": true,
+      "detail": "{\"ok\":true,\"passed\":2,\"failed\":0,\"total\":2,\"checks\":[{\"type\":\"size\",\"ok\":true,\"detail\":{\"width\":123,\"height\":77,\"expected\":{\"width\":123,\"height\":77}}},{\"type\":\"pixel\",\"ok\":true,\"detail\":{\"x\":1,\"y\":1,\""
+    },
+    {
+      "name": "notification over HTTP returns 202",
+      "ok": true,
+      "detail": "202"
+    },
+    {
+      "name": "GET /mcp returns 405 (POST-only transport)",
+      "ok": true,
+      "detail": "405"
+    }
+  ]
+}
