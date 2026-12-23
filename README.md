@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
 [![MCP: 22 tools](https://img.shields.io/badge/MCP-22%20tools-8b5cf6)](MCP.md)
-[![CI](https://github.com/MajorSung-Theone/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/MajorSung-Theone/photostudio/actions/workflows/ci.yml)
+[![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
 PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **22 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、导出本地图片。
 
@@ -78,7 +78,7 @@ cd app && npm run mcp
 
 ### 下载安装包
 
-预编译包在 [GitHub Releases · v1.0.0](https://github.com/MajorSung-Theone/photostudio/releases/tag/v1.0.0)（本仓库不提交 150–190 MB 的二进制文件）：
+预编译包在 [GitHub Releases · v1.0.0](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)（本仓库不提交 150–190 MB 的二进制文件）：
 
 - macOS 13+（Intel x64）：`PhotoStudio-1.0.0-mac-x64.dmg` 或 `...zip`
 - Windows 10/11 x64：`PhotoStudio-1.0.0-win-x64.zip`

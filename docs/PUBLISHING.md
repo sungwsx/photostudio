@@ -5,10 +5,11 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/MajorSung-Theone/photostudio> (branch `main`, tag `v1.0.0`, GitHub Release `v1.0.0`).
-- Pushing changes to `.github/workflows/ci.yml` requires a token with the `workflow`
-  scope. The active `gh` account can push normal files; for workflow edits use
-  `gh auth refresh -s workflow` or a collaborator with workflow scope.
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`, tag `v1.0.0`, GitHub Release `v1.0.0`).
+- The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
+  scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
+  for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`
+  while the browser is logged in as sungwsx.
 - `dist/`, `app/dist/`, `PhotoStudio.app/`, `node_modules/`, `app/shots/` and
   logs are intentionally ignored. Release binaries belong on the GitHub Releases
   page, not in git.
