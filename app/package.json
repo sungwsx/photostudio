@@ -8,7 +8,7 @@
   "scripts": {
     "postinstall": "node scripts/patch-electron-env.js",
     "start": "electron .",
-    "build": "node --check main.js && node --check ai-harness.js && node --check mcp-server.js && node --check mcp-http.js && node --check ocr.js && node --check psd.js && node --check preload.js && node --check js/engine.js && node --check js/app.js && node --check js/selftest.js && node --check scripts/patch-electron-env.js",
+    "build": "node --check main.js && node --check ai-harness.js && node --check mcp-server.js && node --check mcp-http.js && node --check ocr.js && node --check psd.js && node --check preload.js && node --check best-photo.js && node --check js/engine.js && node --check js/app.js && node --check js/selftest.js && node --check scripts/patch-electron-env.js",
     "screenshot": "electron . --screenshot shots/now.png",
     "selftest": "electron . --selftest",
     "package": "bash scripts/package-mac.sh",
@@ -24,7 +24,9 @@
     "test:batch": "node ../tests/e2e_batch_cli.mjs",
     "test:ui-v11": "node ../tests/e2e_ui_v11.mjs",
     "test:ocr": "node ../tests/test-ocr.mjs",
-    "test:psd": "node ../tests/test-psd.mjs"
+    "test:psd": "node ../tests/test-psd.mjs",
+    "test:best-photo": "node ../tests/test-best-photo.mjs",
+    "test:ui-best-photo": "node ../tests/e2e_best_photo.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

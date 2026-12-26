@@ -67,6 +67,17 @@ node tests/e2e_mcp.mjs
 OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“星光修图工作室 / 本地文字识别测试 / …”，无任何真实数据）。  
 完整验证记录：[../docs/VERIFICATION-1.1.md](../docs/VERIFICATION-1.1.md)。
 
+## 4.2 选最佳照片（AI 选片）
+
+| 脚本 | 结果 | 覆盖 |
+| --- | --- | --- |
+| `node tests/test-best-photo.mjs` | **44 / 44** | `app/best-photo.js` 纯 Node 单测：合成图的清晰 / 模糊、过曝 / 过暗、噪点、灰度、低对比、构图居中 / 角落排序；dHash 近重复分组；AI 分数融合（60% AI + 40% 本地）；30 张批量；1 张 / 纯色 / 3×3 / 非法输入等边界 |
+| `node tests/e2e_best_photo.mjs` | **31 / 31** | 真实 Electron：顶栏「选最佳」入口、多选上传 4 张合成图、卡片分数 / 理由 / 警告、默认只保留最佳、勾选切换、假 Magpie 的 AI 精排（模型、4 张 JPEG 缩略图、排序翻转、保留选择保留）、打开保留为文档、另存副本与同名 `-2` 后缀、忽略非图片、渲染层 0 外网请求、Magpie 不可达时离线降级 |
+
+`tests/e2e_mcp_v11.mjs` 另外覆盖 `photo_pick_best`（4 项检查，54 / 54）：3 张合成图的排序与警告、不改文档、少于 2 个路径报错。
+
+结果 JSON：`out/best-photo-results.json`、`out/best-photo-ui-results.json`。
+
 ## 5. AI 离线 / 错误路径 — 4 / 4 通过
 
 ```bash

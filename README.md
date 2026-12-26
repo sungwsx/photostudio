@@ -4,10 +4,10 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 52 tools](https://img.shields.io/badge/MCP-52%20tools-8b5cf6)](MCP.md)
+[![MCP: 53 tools](https://img.shields.io/badge/MCP-53%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **52 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
+PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **53 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
 
 > 不是 Photoshop 的替代品，也不是图像生成器——它是一个**本地优先、可被 Agent 操作的图像工作台**。  
 > 中文主用户界面；本仓库同时提供英文 README 和完整中文[使用手册](USER_MANUAL.html)。
@@ -17,10 +17,11 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 ## 为什么值得看
 
 - **真的能编辑，不是只回一张图。** 图层、选区、画笔 / 橡皮 / 油漆桶、文字、矩形 / 椭圆、6 种调整、40 步历史、PNG / JPG 导出、`.pstudio` 项目格式。
-- **Agent 原生。** `--mcp` 启动 stdio MCP server，**52 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
+- **Agent 原生。** `--mcp` 启动 stdio MCP server，**53 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
 - **可验证的编辑。** 文档状态给出每层 bbox 与完整文字样式；`photo_snapshot` → 修改 → `photo_inspect` / `photo_assert` / `photo_diff`，断言失败可自动回滚。不是「改完说好了」，是「验过才算好」。
 - **本地智能。** 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；本地主体选择、移除 / 替换背景；PSD 导入导出。全部在本机完成。
 - **非破坏编辑。** 调整图层、图层蒙版、图层组；改完随时隐藏、调不透明度或再编辑。
+- **AI 选最佳照片。** 一次选 2–30 张同场景照片，本机逐张分析清晰度 / 曝光 / 构图 / 色彩 / 噪点 / 对比度并给出中文理由与连拍去重；可点「AI 精排」让本机 Magpie 视觉模型复评（离线自动降级为本地评分）；一键保留最佳、打开为文档或另存副本。
 - **配方与批处理。** 6 个场景模板 + `.psrecipe` 配方 + `--batch` CLI：AI 写一次配方，100 张图批量出。
 - **中文用户 / 豆包友好。** 全中文界面与文档，App 内「接入 MCP」向导覆盖豆包 / Claude Desktop / Cursor / Codex / HTTP；也带豆包分步接入指南。
 - **内置 AI 助手。** OpenAI Agents SDK harness + 本机 Magpie 网关；流式、工具调用、破坏性操作审批、整轮撤销、上下文压缩。
@@ -34,6 +35,23 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **本地智能**：`photo_detect_text` / `photo_replace_text` / `photo_redact_sensitive`；`photo_select_subject` / `photo_remove_background` / `photo_replace_background`；`photo_import_psd` / `photo_export_psd`。
 - **配方 / 批处理 / HTTP**：`photo_apply_recipe` / `photo_list_templates` / `photo_batch_apply`；`PhotoStudio --batch`；`--mcp-http`；App 内「接入 MCP」与「场景模板与批处理…」对话框。
 - 详细清单与测试结果见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md)。
+
+## 新增：AI 选最佳照片
+
+连拍 / 多角度拍了十几张，不知道留哪张？
+
+1. 点右上角 **选最佳**（或 文件 → 选最佳照片…），一次选择 2–30 张同场景照片，也可以直接把照片拖进对话框。
+2. 本机逐张评分（0–100）并排序，第一名标 **推荐保留**：清晰度（拉普拉斯方差，扣掉噪点贡献）、曝光（平均亮度 + 过曝 / 死黑占比）、对比度、色彩丰富度、构图（主体是否靠近中心 / 三分线、是否贴边）、噪点；每张卡片给出六项分数、中文理由和警告（偏模糊 / 偏亮 / 偏暗 / 噪点多 / 连拍重复…）。
+3. 可选 **AI 精排（Magpie）**：把候选缩略图经本机 Magpie 视觉模型复评（只走主进程 IPC，不上传云端），与本地评分合并（AI 60% + 本地 40%）；Magpie 不在线时自动保留本地评分并提示，不影响使用。
+4. 勾选要保留的照片 → **打开保留为文档** 或 **另存保留照片…**（复制原图到所选文件夹，不覆盖已有文件）。默认只勾选最佳一张；相似的连拍会分组提示。
+
+评分引擎 `app/best-photo.js` 是纯 JS、完全离线、确定性函数，可单独跑单元测试；同样的能力也通过 MCP 工具 **`photo_pick_best`** 暴露给 Agent（传本地路径数组，只读不打开文档）：
+
+```json
+{ "name": "photo_pick_best", "arguments": { "paths": ["/Users/me/Pictures/burst-1.jpg", "/Users/me/Pictures/burst-2.jpg", "/Users/me/Pictures/burst-3.jpg"] } }
+```
+
+返回 `best`（推荐保留的照片 + 分数 + 理由）、`ranking`（每张的六项分数、理由、警告、相似照片）与 `groups`。详见 [MCP.md](MCP.md)。
 
 ## 两种主要玩法
 
@@ -71,7 +89,7 @@ cd app && npm run mcp
 }
 ```
 
-豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、52 个工具、返回格式见 [MCP.md](MCP.md)。  
+豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、53 个工具、返回格式见 [MCP.md](MCP.md)。  
 也可以用本机 HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅 loopback）。App 右上角 **接入 MCP** 有各客户端向导。
 
 ### 3）配方 / 批处理
@@ -99,10 +117,11 @@ cd app && npm run mcp
 | 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；37 个工具可用 |
 | 可验证编辑 | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`；断言失败可回滚；文档状态含 bbox / text_style |
 | 非破坏编辑 | 调整图层；从选区创建图层蒙版；图层组（显隐 / 折叠 / 分组） |
+| 选最佳照片 | 2–30 张同场景照片评分（清晰度 / 曝光 / 对比度 / 色彩 / 构图 / 噪点）、连拍相似分组、AI 精排（本机 Magpie，离线降级）、保留勾选 / 另存副本 / 打开为文档 |
 | 本地智能 | 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；主体选择、移除背景、替换背景 |
 | PSD | 导入 / 导出分层 PSD（RGB 8-bit 普通图层；组展平，文字转栅格） |
 | 配方 / 批处理 | `.psrecipe`、6 个场景模板、`photo_apply_recipe` / `photo_batch_apply`、`--batch` CLI |
-| MCP | 52 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
+| MCP | 53 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
 
 ## 安装 / 运行
 
@@ -158,6 +177,8 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **OCR 单测** | **42 / 42** | tesseract.js 真实识别中文 / 英文 fixture；坏图 / 超时 / 恢复 |
 | **PSD 单测** | **111 / 111** | ag-psd 往返：图层、混合模式、alpha、组展平、异常输入 |
 | **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
+| **选最佳照片单测** | **44 / 44** | `app/best-photo.js` 纯 Node：清晰 / 模糊、曝光、噪点、色彩、对比、构图、dHash 去重、AI 融合、30 张批量、异常输入 |
+| **选最佳照片 UI E2E** | **31 / 31** | 真实 Electron：多选上传、评分卡片、勾选保留、AI 精排（假 Magpie）、离线降级、打开为文档、另存副本 |
 
 ```bash
 # 从仓库根目录
@@ -168,6 +189,8 @@ node tests/e2e_mcp_http.mjs        # 8（真实 Electron --mcp-http）
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14（Playwright Electron）
 node tests/test-mcp-http.mjs       # 13（纯 Node）
+node tests/test-best-photo.mjs     # 44（纯 Node，评分引擎）
+node tests/e2e_best_photo.mjs      # 31（Playwright Electron，选最佳照片 UI）
 node tests/test-ocr.mjs            # 42
 node tests/test-psd.mjs            # 111
 node tests/e2e_ai_offline.mjs      # 4
@@ -192,6 +215,7 @@ app/                  Electron 应用
   index.html          UI（全中文）
   styles.css
   js/engine.js        画布 / 图层 / 选区 / 调整 / 历史
+  best-photo.js       选最佳照片评分引擎（纯 JS、离线、可单测）
   js/app.js           UI 事件 + 37 个 AI 工具 + MCP bridge
   js/selftest.js      应用内 selftest
   ai-harness.js       OpenAI Agents SDK harness
@@ -206,7 +230,7 @@ app/                  Electron 应用
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / 手册截图
 USER_MANUAL.*         中文使用手册（MD / HTML / PDF）
-MCP.md                MCP 协议、52 工具、验证
+MCP.md                MCP 协议、53 工具、验证
 RECIPES.md            配方 / 批处理 / 场景模板
 DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
@@ -226,6 +250,7 @@ scripts/              仓库检查脚本
 - Windows 包为交叉构建、未在 Windows 实机测试；macOS 包为 Intel x64（Apple Silicon 需 Rosetta 2）。
 - MCP HTTP 为 loopback-only、POST-only（不提供 SSE GET 流）；同一时间一个工作区。
 - 关闭标签页 / 退出不会弹保存确认，也没有自动保存。
+- 选最佳照片是本地启发式评分（清晰度 / 曝光 / 对比度 / 色彩 / 构图 / 噪点 + dHash 连拍相似），不是人脸识别或审美模型；AI 精排需要本机 Magpie 视觉模型，离线时自动只用本地评分；一次最多 30 张，AI 精排只送本地前 12 张。
 - 所有测试在本机 macOS 13 / Electron 45.8.2 上跑过；CI 覆盖语法、链接 / 卫生、selftest、MCP 与 OCR / PSD 子集，见 `.github/workflows/ci.yml`。
 
 ## 安全与隐私
@@ -243,7 +268,7 @@ scripts/              仓库检查脚本
 ## 文档
 
 - [使用手册 · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf)
-- [MCP.md](MCP.md) — 协议、52 个工具、验证
+- [MCP.md](MCP.md) — 协议、53 个工具、验证
 - [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — 豆包 Agent 接入

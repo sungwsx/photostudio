@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('photoStudio', {
   aiApprove: (payload) => ipcRenderer.invoke('ai:approve', payload),
   aiToolResult: (payload) => ipcRenderer.invoke('ai:tool-result', payload),
   aiSummarize: (payload) => ipcRenderer.invoke('ai:summarize', payload),
+  aiRankPhotos: (payload) => ipcRenderer.invoke('ai:rank-photos', payload),
+  savePhotoCopies: (payload) => ipcRenderer.invoke('photos:save-copies', payload),
   onAiEvent: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, payload) => callback(payload);

@@ -369,7 +369,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 豆包会自动调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。MCP 模式窗口默认隐藏；你只需要去导出路径看结果。图片路径用**绝对路径**。
 
-### 9.3 52 个 MCP 工具
+### 9.3 53 个 MCP 工具
 
 **1.0 原有 22 个**
 
@@ -388,6 +388,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 - 非破坏图层：`photo_add_adjustment_layer`、`photo_update_adjustment_layer`、`photo_add_mask`、`photo_remove_mask`、`photo_create_group`、`photo_set_group_properties`、`photo_set_layer_group`、`photo_remove_group`
 - 本地智能：`photo_detect_text`、`photo_replace_text`、`photo_redact_sensitive`、`photo_select_subject`、`photo_remove_background`、`photo_replace_background`
 - PSD / 配方：`photo_import_psd`、`photo_export_psd`、`photo_apply_recipe`、`photo_list_templates`、`photo_batch_apply`
+- 选最佳照片：`photo_pick_best`（传 2–30 张本地图片的绝对路径，本机离线评分并选出最佳保留；只读，不打开文档）
 
 其中 `photo_replace_red_boxes_with_image` 和 `photo_replace_region_with_image` 用 `image_path` 直接传本地图片绝对路径，不需要手动上传。完整参数、返回格式与排错见 [MCP.md](<MCP.md>)，豆包分步指南见 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)，配方见 [RECIPES.md](<RECIPES.md>)。
 
@@ -486,7 +487,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 - [README.md](<README.md>) — 项目总览与完整验证记录
 - [AI_HARNESS.md](<AI_HARNESS.md>) — 内置 AI 助手（OpenAI Agents SDK）的架构
-- [MCP.md](<MCP.md>) — MCP server 的协议、52 个工具与验证
+- [MCP.md](<MCP.md>) — MCP server 的协议、53 个工具与验证
 - [RECIPES.md](<RECIPES.md>) — 配方 / 批处理 / 场景模板
 - [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>) — 豆包 Agent 的 Windows 分步接入指南
@@ -495,7 +496,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 ## 15. 1.1.0 新功能速查
 
-1.1.0 新增 30 个 MCP 工具（共 52 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
+1.1.0 新增 30 个 MCP 工具（当时共 52 个；加上选最佳照片共 53 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
 
 ### 15.1 可验证编辑（MCP）
 
@@ -539,3 +540,23 @@ PhotoStudio --batch app/recipes/ecommerce-multi-size.json --in 输入目录 --ou
 ---
 
 *PhotoStudio 1.1.0 · 2026-12-24*
+
+## 16. 选最佳照片（AI 选片）
+
+连拍十几张挑一张？用 **选最佳**：
+
+1. 点右上角 **选最佳**（或 文件 → 选最佳照片…）。对话框会打开；点 **选择照片…** 一次选 2–30 张同场景照片，也可以把照片直接拖进对话框。
+2. 本机立即逐张分析（不联网），卡片按总分从高到低排列：
+   - **清晰度**：拉普拉斯方差（已扣除噪点贡献），模糊 / 手抖得分低；
+   - **曝光**：平均亮度接近中间调、过曝 / 死黑占比低；
+   - **对比度**：亮度分布是否够开；
+   - **色彩**：色彩丰富度（灰图接近 0）；
+   - **构图**：主体（显著性质心 / 人像肤色区域）是否靠近中心或三分线、是否贴边；
+   - **噪点**：平坦区域残差估计。
+   每张卡片显示六项分数、中文理由与警告（偏模糊 / 偏亮 / 偏暗 / 噪点多 / 对比不足 / 连拍相似…）；第一名标 **推荐保留**。
+3. 可选点 **AI 精排（Magpie）**：把本地前 12 张候选的缩略图经本机 Magpie 视觉模型复评（只经主进程 IPC，不上传云端），与本地评分合并（AI 60% + 本地 40%）。Magpie 不在线时会提示「AI 精排不可用」并保留本地评分结果，不影响使用。
+4. 默认只勾选最佳一张；勾选你想保留的照片 → **打开保留为文档**（在 PhotoStudio 里打开成标签页继续修图）或 **另存保留照片…**（把原图复制到所选文件夹，同名文件自动加 `-2` 后缀，不会覆盖）。关闭对话框后照片列表仍保留，再次打开可继续操作。
+
+外部 Agent（豆包等）也可以通过 MCP 工具 **`photo_pick_best`** 调用同样的本地评分：传 `paths`（2–30 张图片绝对路径），返回 `best`、`ranking` 与连拍分组；详见 [MCP.md](<MCP.md>)。
+
+> 说明：本地评分是启发式图像质量指标，不是人脸识别 / 审美模型；构图判断对纯色背景商品图最准，复杂照片建议结合 AI 精排或自己看一眼。

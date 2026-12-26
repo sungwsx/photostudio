@@ -1,0 +1,228 @@
+{
+  "suite": "best-photo",
+  "passed": 44,
+  "total": 44,
+  "checks": [
+    {
+      "name": "analyzeImageData returns scores/metrics/total/dhash",
+      "ok": true,
+      "detail": "{\"total\":93.8,\"dhash\":\"0000283030200303\"}"
+    },
+    {
+      "name": "all subscores and total stay within 0..100",
+      "ok": true,
+      "detail": "{\"sharpness\":100,\"exposure\":98.5,\"composition\":94.2,\"color\":100,\"noise\":99,\"contrast\":50.5} total=93.8"
+    },
+    {
+      "name": "expected metric fields exist",
+      "ok": true,
+      "detail": "lapVar,lapVarSignal,meanLum,overRatio,underRatio,stdLum,p5,p95,colorfulness,meanSaturation,noiseSigma,saliencyX,saliencyY,subject,ideal,skinRatio"
+    },
+    {
+      "name": "deterministic: same pixels give identical analysis",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "does not mutate the input pixels",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blurring drops the sharpness subscore sharply",
+      "ok": true,
+      "detail": "sharp=100 blurred=24.8 lapVar=2591.005/24.641"
+    },
+    {
+      "name": "ranking puts the sharp photo first",
+      "ok": true,
+      "detail": "[[\"sharp\",100],[\"blur\",53]]"
+    },
+    {
+      "name": "reasons mention sharpness for the winner",
+      "ok": true,
+      "detail": "清晰度高（细节 100 分，组内最清晰） / 曝光均衡（平均亮度 51%，过曝 0%） / 构图稳（主体靠近中心） / 色彩丰富 / 画面干净（噪点低）"
+    },
+    {
+      "name": "blurred photo carries a blur warning",
+      "ok": true,
+      "detail": "[\"偏模糊\",\"对比不足（发灰）\",\"与 #1「sharp.png」 高度相似（连拍重复）\"]"
+    },
+    {
+      "name": "over-exposed photo has a lower exposure subscore",
+      "ok": true,
+      "detail": "98.5 vs 1.3"
+    },
+    {
+      "name": "too-dark photo has a lower exposure subscore",
+      "ok": true,
+      "detail": "98.5 vs 49.5"
+    },
+    {
+      "name": "balanced exposure ranks above over-exposed and dark",
+      "ok": true,
+      "detail": "[[\"ok\",100],[\"over\",70.5],[\"dark\",48.6]]"
+    },
+    {
+      "name": "over-exposed photo reports a highlight warning",
+      "ok": true,
+      "detail": "[\"偏亮\",\"高光过曝 27.6%\",\"与 #1「ok.png」、#3「dark.png」 高度相似（连拍重复）\"]"
+    },
+    {
+      "name": "dark photo reports a too-dark warning",
+      "ok": true,
+      "detail": "[\"偏暗\",\"对比不足（发灰）\",\"与 #1「ok.png」、#2「over.png」 高度相似（连拍重复）\"]"
+    },
+    {
+      "name": "noise raises noiseSigma and lowers the noise subscore",
+      "ok": true,
+      "detail": "sigma=0.1/39.9 score=99/0"
+    },
+    {
+      "name": "clean photo outranks noisy photo",
+      "ok": true,
+      "detail": "[[\"clean\",93.3],[\"noisy\",81.8]]"
+    },
+    {
+      "name": "noisy photo gets a noise warning",
+      "ok": true,
+      "detail": "[\"噪点偏多\"]"
+    },
+    {
+      "name": "grayscale has colour score 0 and lower than colour scene",
+      "ok": true,
+      "detail": "color=100 gray=0"
+    },
+    {
+      "name": "colour scene has higher colourfulness metric",
+      "ok": true,
+      "detail": "113.5 vs 0"
+    },
+    {
+      "name": "low-contrast image gets a lower contrast subscore",
+      "ok": true,
+      "detail": "50.5 vs 8.9"
+    },
+    {
+      "name": "low-contrast image is flagged as flat",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "centred subject scores higher on composition than a corner subject",
+      "ok": true,
+      "detail": "centre=94.2 corner=9.8 (sal 0.5,0.484 vs 0.172,0.215)"
+    },
+    {
+      "name": "portrait-like image is tagged 人像",
+      "ok": true,
+      "detail": "skinRatio=0.179 tags=人像"
+    },
+    {
+      "name": "non-portrait scene is not tagged 人像",
+      "ok": true,
+      "detail": "skinRatio=0"
+    },
+    {
+      "name": "dHash is 16 hex chars and hamming distance is 0 for identical photos",
+      "ok": true,
+      "detail": "0000283030200303 0000283030200303"
+    },
+    {
+      "name": "near-duplicate frames are close in dHash",
+      "ok": true,
+      "detail": "dist=0"
+    },
+    {
+      "name": "different framing is far in dHash",
+      "ok": true,
+      "detail": "dist=10"
+    },
+    {
+      "name": "similar burst frames form one group",
+      "ok": true,
+      "detail": "[{\"ids\":[\"a\",\"b\"],\"names\":[\"burst-1.png\",\"burst-2.png\"],\"bestId\":\"a\"}]"
+    },
+    {
+      "name": "similarity adds a duplicate warning naming the other frame",
+      "ok": true,
+      "detail": "[\"与 #2「burst-2.png」 高度相似（连拍重复）\"]"
+    },
+    {
+      "name": "summary mentions the duplicate burst",
+      "ok": true,
+      "detail": "推荐「burst-1.png」（93.8 分）：清晰度高（细节 100 分，组内最清晰），曝光均衡（平均亮度 51%，过曝 0%）；另有 1 张与最佳高度相似，建议只保留最佳一张。"
+    },
+    {
+      "name": "AI scores are applied and flagged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI score flips the winner among equal local photos",
+      "ok": true,
+      "detail": "[[\"b\",94.6],[\"a\",43.6]]"
+    },
+    {
+      "name": "AI blend is 40% local + 60% AI",
+      "ok": true,
+      "detail": "total=94.6 expected=94.6 local=94"
+    },
+    {
+      "name": "AI summary notes AI ranking",
+      "ok": true,
+      "detail": "推荐「b.png」（94.6 分）：清晰度高（细节 100 分，组内最清晰），曝光均衡（平均亮度 51%，过曝 0%）；另有 1 张与最佳高度相似，建议只保留最佳一张。（已结合 AI 精排）"
+    },
+    {
+      "name": "single photo ranks first without crashing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "uniform grey image analyses safely with finite scores",
+      "ok": true,
+      "detail": "{\"sharpness\":0,\"exposure\":100,\"composition\":50,\"color\":0,\"noise\":100,\"contrast\":0}"
+    },
+    {
+      "name": "3×3 image does not crash the Laplacian/noise loops",
+      "ok": true,
+      "detail": "total=51.1"
+    },
+    {
+      "name": "30 photos rank cleanly with unique ranks 1..30",
+      "ok": true,
+      "detail": "best=p0.png"
+    },
+    {
+      "name": "ranking is sorted by total descending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every ranked entry has reasons and finite metrics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty input is rejected with a clear error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "short pixel buffer is rejected with a clear error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bad photo inside a batch names the photo in the error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "explainAnalysis returns a readable one-liner",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "finishedAt": "2026-12-26T12:36:20.696Z"
+}

@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — AI 选最佳照片
+
+### Added
+
+- **AI 选最佳照片（需求 2）**：一次选 2–30 张同场景照片，本机逐张评分并选出最佳保留。
+  - `app/best-photo.js`：纯 JS / 离线 / 确定性评分引擎——清晰度（拉普拉斯方差，扣除噪声贡献）、曝光（平均亮度 + 过曝 / 死黑占比）、对比度、色彩丰富度（Hasler–Süsstrunk）、构图（显著性质心靠近中心 / 三分线 + 贴边惩罚 + 人像肤色提示）、噪点（平坦区残差）；同批相对清晰度加成；dHash 64 位连拍相似分组；可融合 AI 分数（60% AI + 40% 本地）；输出中文理由与警告。
+  - UI：顶栏 **选最佳** 入口 + 文件菜单「选最佳照片…」+ `dialog-best-photo` 对话框：多选 / 拖入照片、缩略图卡片（排名、六项分数、理由、警告、AI 评语）、勾选保留、**AI 精排（Magpie）**（经主进程 IPC `ai:rank-photos` 调本机视觉模型，离线自动降级）、**打开保留为文档**、**另存保留照片…**（主进程 `photos:save-copies`，不覆盖同名文件）。
+  - MCP：新增 **`photo_pick_best`**（53 个工具）：`paths` 传 2–30 个本地图片绝对路径，只读不打开 / 不修改文档，返回 `best`、`ranking`（分数 / 理由 / 警告 / 相似照片）、`groups`。
+  - 测试：`tests/test-best-photo.mjs` **44 / 44**；`tests/e2e_best_photo.mjs` **31 / 31**（真实 Electron，含假 Magpie AI 精排与离线降级）；MCP v1.1 E2E 增加 4 项 `photo_pick_best` 检查（**54 / 54**）。
+  - 文档：README、MCP.md、USER_MANUAL.md、app/README.md、tests/README.md 更新。
+
 ## [1.1.0] — 2026-12-24
 
 The "verified agent editing" release. MCP grows from 22 to **52 tools**; the in-app

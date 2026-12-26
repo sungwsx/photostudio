@@ -138,6 +138,7 @@ function buildMenu() {
       submenu: [
         { label: "新建…", accelerator: 'CmdOrCtrl+N', click: cmd('new-document') },
         { label: "打开…", accelerator: 'CmdOrCtrl+O', click: cmd('open-image') },
+        { label: "选最佳照片…", click: cmd('best-photo-dialog') },
         { type: 'separator' },
         { label: "保存项目", accelerator: 'CmdOrCtrl+S', click: cmd('save-project') },
         { label: "另存项目…", accelerator: 'Shift+CmdOrCtrl+S', click: cmd('save-project-as') },
@@ -346,6 +347,46 @@ function registerIpc() {
       return { canceled: false, filePath, name: path.basename(filePath) };
     } catch (err) {
       return { canceled: false, error: err && err.message ? err.message : "无法导出图片。" };
+    }
+  });
+
+  ipcMain.handle('photos:save-copies', async (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const photos = Array.isArray(p.photos) ? p.photos : [];
+    if (!photos.length) return { canceled: false, error: "没有要保存的照片。" };
+    let dir = p.dir ? String(p.dir) : null;
+    if (!dir) {
+      const result = await dialog.showOpenDialog(win, {
+        title: "选择保存保留照片的文件夹",
+        buttonLabel: "保存到这里",
+        properties: ['openDirectory', 'createDirectory']
+      });
+      if (result.canceled || !result.filePaths.length) return { canceled: true };
+      dir = result.filePaths[0];
+    }
+    try {
+      await fsp.mkdir(dir, { recursive: true });
+      const saved = [];
+      const errors = [];
+      for (const photo of photos) {
+        const dataUrl = String(photo && photo.dataUrl ? photo.dataUrl : '');
+        const comma = dataUrl.indexOf(',');
+        if (comma < 0) { errors.push(String(photo && photo.name ? photo.name : '照片') + "：数据无效"); continue; }
+        let base = path.basename(String(photo.name || 'photo')).replace(/[\\/:*?"<>|]/g, '_') || 'photo';
+        if (!/\.[a-z0-9]+$/i.test(base)) base += '.png';
+        let target = path.join(dir, base);
+        let n = 1;
+        while (fs.existsSync(target)) {
+          const ext = path.extname(base);
+          target = path.join(dir, path.basename(base, ext) + '-' + (++n) + ext);
+        }
+        await fsp.writeFile(target, Buffer.from(dataUrl.slice(comma + 1), 'base64'));
+        saved.push(target);
+      }
+      return { canceled: false, dir, saved, errors };
+    } catch (err) {
+      return { canceled: false, error: err && err.message ? err.message : String(err) };
     }
   });
 
