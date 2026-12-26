@@ -1140,7 +1140,7 @@ details.ai-tool[open] .ai-tool-chev { transform:rotate(180deg); }
 .filter-cat:hover { background: #454545; color: #fff; }
 .filter-cat.active { background: var(--accent-strong); border-color: var(--accent); color: #fff; font-weight: 600; }
 .filters-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; min-height: 0; flex: 1 1 auto; }
-.filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; align-content: start; overflow-y: auto; padding: 1px 4px 1px 1px; min-height: 0; }
+.filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; overflow-y: auto; padding: 1px 4px 1px 1px; min-height: 0; }
 .filter-card { display: flex; flex-direction: column; padding: 0; border: 1px solid #4a4a4a; border-radius: 6px; background: #262626; overflow: hidden; text-align: left; color: #ddd; cursor: pointer; }
 .filter-card img { display: block; width: 100%; height: 84px; object-fit: cover; background: #1b1b1b; pointer-events: none; }
 .filter-card span { display: block; padding: 5px 8px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

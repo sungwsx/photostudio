@@ -162,7 +162,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **PSD unit** | **111 / 111** | ag-psd round-trip: layers, blend modes, alpha, groups, bad input |
 | **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
 | **Filter unit** | **49 / 49** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases |
-| **Filter UI E2E** | **46 / 46** | real Electron: gallery dialog, categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools |
+| **Filter UI E2E** | **48 / 48** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
 | **Best-photo UI E2E** | **31 / 31** | real Electron: multi-select upload, score cards, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
 | **Updater unit** | **63 / 63** | plain Node + mock HTTP: semver, asset pick, checksum, progress, skip version, staged install / helper script |
@@ -179,7 +179,7 @@ node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
 node tests/test-mcp-http.mjs       # 13 (plain Node)
 node tests/test-ocr.mjs            # 42
 node tests/test-filters.mjs        # 49 (plain Node, filter engine)
-node tests/e2e_filters.mjs         # 46 (Playwright Electron, filter gallery)
+node tests/e2e_filters.mjs         # 48 (Playwright Electron, filter gallery)
 node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
 node tests/e2e_best_photo.mjs      # 31 (Playwright Electron, best-photo UI)
 node tests/test-updater.mjs        # 63 (plain Node, mock HTTP)

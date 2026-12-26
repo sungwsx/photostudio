@@ -8,7 +8,8 @@
 - **滤镜 → 滤镜库…** dialog (`app/js/feature-filters.js`): category tabs, thumbnail grid, live dialog + canvas preview, 0–100 intensity slider, 当前图层 / 所有图层 scope, “创建为滤镜图层” non-destructive filter adjustment layer, cancel restores, apply pushes one undo step.
 - Filter adjustment layers (`adjustment: { type: "filter", params: { filter, intensity } }`) render through `PS.applyAdjustment`, can be hidden / faded and re-edited from the properties panel (“编辑调整…”).
 - AI tools `list_filters` / `apply_filter`; MCP tools `photo_list_filters` / `photo_apply_filter` (with `photo_pick_best`: MCP 52 → 55 tools, in-app 37 → 39).
-- Tests: `tests/test-filters.mjs` (49 pure-Node checks) and `tests/e2e_filters.mjs` (46 Electron checks).
+- Tests: `tests/test-filters.mjs` (49 pure-Node checks) and `tests/e2e_filters.mjs` (48 Electron checks).
+- Review fixes: filter card labels no longer clipped (`.filters-grid { grid-auto-rows: max-content }`); reopening a filter adjustment layer whose intensity is 0 keeps 0 instead of the filter default; E2E now asserts card-label visibility in the default and a compact window.
 
 ### Added — AI 选最佳照片
 

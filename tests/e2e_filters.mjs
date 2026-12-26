@@ -95,10 +95,12 @@ try {
     applyDisabled: document.querySelector('#filters-apply').disabled,
     sliderDisabled: document.querySelector('#filters-intensity').disabled,
     name: document.querySelector('#filters-name').textContent,
-    previewVisible: document.querySelector('#filters-preview').getBoundingClientRect().width > 100
+    previewVisible: document.querySelector('#filters-preview').getBoundingClientRect().width > 100,
+    labels: (() => { let visible = 0, withText = 0; document.querySelectorAll('#filters-grid .filter-card').forEach((c) => { const s = c.querySelector('span'); if (!s) return; const cr = c.getBoundingClientRect(); const sr = s.getBoundingClientRect(); if (sr.height > 0 && sr.width > 0 && sr.top >= cr.top - 0.5 && sr.bottom <= cr.bottom + 0.5) { visible++; if (s.textContent.trim()) withText++; } }); return { visible, withText }; })()
   }));
   check('滤镜库 command opens #dialog-filters with title 滤镜库', opened.title === '滤镜库' && opened.previewVisible);
   check('gallery renders 25 filter cards with image thumbnails', opened.cards === 25 && opened.imgs === 25, JSON.stringify({ cards: opened.cards, imgs: opened.imgs }));
+  check('all 25 filter card labels are visible inside their cards', opened.labels.visible === 25 && opened.labels.withText === 25, JSON.stringify(opened.labels));
   check('category tabs list 全部 + 5 categories', opened.cats.length === 6 && opened.cats[0] === '全部', JSON.stringify(opened.cats));
   check('apply and intensity are disabled before a filter is chosen', opened.applyDisabled && opened.sliderDisabled && opened.name === '未选择滤镜');
   await page.screenshot({ path: path.join(outDir, 'gallery-open.png') });
@@ -109,6 +111,21 @@ try {
   check('film category shows the three film filters', filmCount.length === 3 && filmCount.includes('film') && filmCount.includes('lomo') && filmCount.includes('polaroid'), JSON.stringify(filmCount));
   await page.click('#filters-cats [data-filter-cat="all"]');
   check('全部 restores all 25 cards', await page.evaluate(() => document.querySelectorAll('#filters-grid .filter-card').length === 25));
+
+  // ---- 2b. compact window: labels stay inside the cards, grid scrolls, dialog fits ----
+  const boundsBefore = await electronApp.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; const b = w.getBounds(); w.setSize(1100, 700); return b; });
+  await page.waitForTimeout(350);
+  const compact = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('#filters-grid .filter-card'));
+    let visible = 0;
+    cards.forEach((c) => { const s = c.querySelector('span'); if (!s) return; const cr = c.getBoundingClientRect(); const sr = s.getBoundingClientRect(); if (sr.height > 0 && sr.bottom <= cr.bottom + 0.5) visible++; });
+    const grid = document.querySelector('#filters-grid');
+    const dialog = document.querySelector('#dialog-filters .modal');
+    return { cards: cards.length, visible, cardH: Math.round(cards[0].getBoundingClientRect().height), gridScrolls: grid.scrollHeight > grid.clientHeight, dialogFits: dialog.getBoundingClientRect().bottom <= window.innerHeight + 0.5 };
+  });
+  check('compact window: 25 cards with visible labels, grid scrolls, dialog fits', compact.cards === 25 && compact.visible === 25 && compact.cardH >= 80 && compact.gridScrolls && compact.dialogFits, JSON.stringify(compact));
+  await electronApp.evaluate(({ BrowserWindow }, b) => { BrowserWindow.getAllWindows()[0].setBounds(b); }, boundsBefore);
+  await page.waitForTimeout(350);
 
   // ---- 3. select a filter: metadata, dialog preview, live canvas preview ----
   const previewBefore = await page.evaluate(() => window.__hashCanvas(document.querySelector('#filters-preview')));

@@ -4,7 +4,7 @@
 
 1.1.0 在 1.0 的 22 个 MCP 工具上新增 30 个工具（共 52 个；内置 AI 助手 37 个），并增加调整图层、蒙版、图层组、本地 OCR、本地抠图、PSD 导入导出、配方与批处理、loopback HTTP MCP。
 
-> 选最佳照片、自动更新、滤镜库合入后：MCP 工具 52 → **55**（`photo_pick_best`、`photo_list_filters`、`photo_apply_filter`）、内置 AI 工具 37 → **39**（`list_filters` / `apply_filter`）；selftest **369 / 369**（1440）· **374 / 374**（1040×615）；新增 `tests/test-filters.mjs`（49 / 49）、`tests/e2e_filters.mjs`（46 / 46）、`tests/test-best-photo.mjs`（44 / 44）、`tests/e2e_best_photo.mjs`（31 / 31）、`tests/test-updater.mjs`（63 / 63）、`tests/e2e_ui_updater.mjs`（20 / 20）。
+> 选最佳照片、自动更新、滤镜库合入后：MCP 工具 52 → **55**（`photo_pick_best`、`photo_list_filters`、`photo_apply_filter`）、内置 AI 工具 37 → **39**（`list_filters` / `apply_filter`）；selftest **369 / 369**（1440）· **374 / 374**（1040×615）；新增 `tests/test-filters.mjs`（49 / 49）、`tests/e2e_filters.mjs`（48 / 48）、`tests/test-best-photo.mjs`（44 / 44）、`tests/e2e_best_photo.mjs`（31 / 31）、`tests/test-updater.mjs`（63 / 63）、`tests/e2e_ui_updater.mjs`（20 / 20）。
 
 ## 开发环境测试结果
 
@@ -25,7 +25,7 @@
 | **本地 OCR 单测** | **42 / 42** | `node tests/test-ocr.mjs` | [tests/out/ocr-results.json](../tests/out/ocr-results.json) |
 | **PSD 单测** | **111 / 111** | `node tests/test-psd.mjs` | [tests/out/psd-test-results.json](../tests/out/psd-test-results.json) |
 | **滤镜库单测（纯 Node）** | **49 / 49** | `node tests/test-filters.mjs` | [tests/out/filters/results.json](../tests/out/filters/results.json) |
-| **滤镜库 UI E2E** | **46 / 46** | `node tests/e2e_filters.mjs` | [tests/out/filters/e2e-filters-results.json](../tests/out/filters/e2e-filters-results.json) |
+| **滤镜库 UI E2E** | **48 / 48** | `node tests/e2e_filters.mjs` | [tests/out/filters/e2e-filters-results.json](../tests/out/filters/e2e-filters-results.json) |
 | **选最佳照片单测（纯 Node）** | **44 / 44** | `node tests/test-best-photo.mjs` | [tests/out/best-photo-results.json](../tests/out/best-photo-results.json) |
 | **选最佳照片 UI E2E** | **31 / 31** | `node tests/e2e_best_photo.mjs` | [tests/out/best-photo-ui-results.json](../tests/out/best-photo-ui-results.json) |
 | **自动更新单测（纯 Node）** | **63 / 63** | `node tests/test-updater.mjs` | [tests/out/updater-results.json](../tests/out/updater-results.json) |

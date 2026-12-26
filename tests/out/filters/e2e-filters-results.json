@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-26T12:47:49.111Z",
-  "passed": 46,
+  "at": "2026-12-26T12:57:18.237Z",
+  "passed": 48,
   "failed": 0,
-  "total": 46,
+  "total": 48,
   "checks": [
     {
       "name": "filters module + UI are loaded with the app",
@@ -25,6 +25,11 @@
       "detail": "{\"cards\":25,\"imgs\":25}"
     },
     {
+      "name": "all 25 filter card labels are visible inside their cards",
+      "ok": true,
+      "detail": "{\"visible\":25,\"withText\":25}"
+    },
+    {
       "name": "category tabs list 全部 + 5 categories",
       "ok": true,
       "detail": "[\"全部\",\"经典\",\"胶片\",\"色彩\",\"艺术\",\"特效\"]"
@@ -43,6 +48,11 @@
       "name": "全部 restores all 25 cards",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "compact window: 25 cards with visible labels, grid scrolls, dialog fits",
+      "ok": true,
+      "detail": "{\"cards\":25,\"visible\":25,\"cardH\":94,\"gridScrolls\":true,\"dialogFits\":true}"
     },
     {
       "name": "selecting 复古 marks the card, fills name/description and enables apply",

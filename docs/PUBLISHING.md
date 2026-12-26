@@ -36,7 +36,7 @@ Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
 
 1. `cd app && npm ci && npm run build` — syntax checks (now includes mcp-http / ocr / psd).
 2. `cd app && npm run selftest` — 369 checks at 1440; `npm run selftest -- --size=1040x615` — 374.
-3. `node tests/e2e_photostudio.mjs` (39), `node tests/e2e_mcp.mjs` (18), `node tests/e2e_mcp_v11.mjs` (54), `node tests/e2e_mcp_http.mjs` (8), `node tests/e2e_batch_cli.mjs` (5), `node tests/e2e_ui_v11.mjs` (14), `node tests/e2e_filters.mjs` (46), `node tests/e2e_best_photo.mjs` (31), `node tests/e2e_ui_updater.mjs` (20), `node tests/e2e_ai_offline.mjs` (4), `node tests/test-mcp-http.mjs` (13), `node tests/test-ocr.mjs` (42), `node tests/test-psd.mjs` (111), `node tests/test-filters.mjs` (49), `node tests/test-best-photo.mjs` (44), `node tests/test-updater.mjs` (63).
+3. `node tests/e2e_photostudio.mjs` (39), `node tests/e2e_mcp.mjs` (18), `node tests/e2e_mcp_v11.mjs` (54), `node tests/e2e_mcp_http.mjs` (8), `node tests/e2e_batch_cli.mjs` (5), `node tests/e2e_ui_v11.mjs` (14), `node tests/e2e_filters.mjs` (48), `node tests/e2e_best_photo.mjs` (31), `node tests/e2e_ui_updater.mjs` (20), `node tests/e2e_ai_offline.mjs` (4), `node tests/test-mcp-http.mjs` (13), `node tests/test-ocr.mjs` (42), `node tests/test-psd.mjs` (111), `node tests/test-filters.mjs` (49), `node tests/test-best-photo.mjs` (44), `node tests/test-updater.mjs` (63).
 4. With Magpie running: `node tests/e2e_ai.mjs` (28) and `node tests/e2e_ai_upload.mjs` (16).
 5. `cd app && npm run package` → `app/dist/PhotoStudio.app`; copy to repo-level
    `PhotoStudio.app`, zip and DMG (see below).

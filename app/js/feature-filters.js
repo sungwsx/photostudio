@@ -242,7 +242,10 @@
       const id = F.resolve(editLayer.adjustment.params && editLayer.adjustment.params.filter);
       if (id) {
         ui.filterId = id;
-        ui.intensity = clamp(Math.round(Number(editLayer.adjustment.params.intensity) || F.get(id).default_intensity), 0, 100);
+        const rawIntensity = editLayer.adjustment.params.intensity;
+        const defIntensity = F.get(id).default_intensity;
+        const parsedIntensity = rawIntensity == null || rawIntensity === '' ? NaN : Number(rawIntensity);
+        ui.intensity = clamp(Math.round(Number.isFinite(parsedIntensity) ? parsedIntensity : defIntensity), 0, 100);
       }
     }
     renderCategories();

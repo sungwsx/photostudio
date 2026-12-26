@@ -59,7 +59,7 @@ node tests/e2e_mcp.mjs
 | `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 55、tools/call、202 通知、GET 405 |
 | `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
 | `node tests/test-filters.mjs` | **49 / 49** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/` |
-| `node tests/e2e_filters.mjs` | **46 / 46** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`、无 pageerror |
+| `node tests/e2e_filters.mjs` | **48 / 48** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`、无 pageerror |
 | `node tests/e2e_batch_cli.mjs` | **5 / 5** | `--batch app/recipes/ecommerce-multi-size.json --in --out` → 2 输入 × 3 尺寸 = 6 输出；尺寸校验 |
 | `node tests/e2e_ui_v11.mjs` | **14 / 14** | MCP 向导（标签切换 / HTTP）、场景模板应用、调整图层复选框 + 编辑、蒙版按钮、组按钮、OCR 改字对话框、无 pageerror / console error / 溢出 |
 | `node tests/test-ocr.mjs` | **42 / 42** | tesseract.js 真实中英文 fixture、行排序 / bbox、minConfidence、坏图 / 超时 / worker 恢复；生成中文样例图用 python3 + PIL |

@@ -216,7 +216,7 @@ node tests/e2e_mcp.mjs
 
 HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/test-mcp-http.mjs`）**13 / 13**；批处理 CLI E2E（`tests/e2e_batch_cli.mjs`）**5 / 5**。证据与产物见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)。
 
-滤镜库 E2E（`tests/e2e_filters.mjs`）**46 / 46**：滤镜库对话框、缩略图与分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`。纯 Node 滤镜单测（`tests/test-filters.mjs`）**49 / 49**：25 款滤镜的像素变化、强度 0 不变、确定性、alpha 保持、边界与跨进程确定性。
+滤镜库 E2E（`tests/e2e_filters.mjs`）**48 / 48**：滤镜库对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`。纯 Node 滤镜单测（`tests/test-filters.mjs`）**49 / 49**：25 款滤镜的像素变化、强度 0 不变、确定性、alpha 保持、边界与跨进程确定性。
 
 产物：[review/mcp_preview_after.jpg](<review/mcp_preview_after.jpg>)、[review/mcp_export_after.png](<review/mcp_export_after.png>)、[review/mcp_preview_before.jpg](<review/mcp_preview_before.jpg>)。
 
