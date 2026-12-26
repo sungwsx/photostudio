@@ -34,5 +34,19 @@ contextBridge.exposeInMainWorld('photoStudio', {
     const listener = (_event, command, payload) => callback(command, payload);
     ipcRenderer.on('menu:command', listener);
     return () => ipcRenderer.removeListener('menu:command', listener);
+  },
+  updater: {
+    state: () => ipcRenderer.invoke('updater:state'),
+    check: (payload) => ipcRenderer.invoke('updater:check', payload),
+    download: () => ipcRenderer.invoke('updater:download'),
+    install: () => ipcRenderer.invoke('updater:install'),
+    skip: (payload) => ipcRenderer.invoke('updater:skip', payload),
+    openRelease: () => ipcRenderer.invoke('updater:open-release')
+  },
+  onUpdaterEvent: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('updater:event', listener);
+    return () => ipcRenderer.removeListener('updater:event', listener);
   }
 });

@@ -122,6 +122,7 @@ cd app && npm run mcp
 | PSD | 导入 / 导出分层 PSD（RGB 8-bit 普通图层；组展平，文字转栅格） |
 | 配方 / 批处理 | `.psrecipe`、6 个场景模板、`photo_apply_recipe` / `photo_batch_apply`、`--batch` CLI |
 | MCP | 53 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
+| 自动更新 | 检查 GitHub Releases 最新版本（semver 比较）、按平台 / 架构选包、下载进度、`SHA256SUMS.txt` 校验、macOS / Windows 退出后替换并重启；可“跳过此版本” |
 
 ## 安装 / 运行
 
@@ -134,6 +135,8 @@ cd app && npm run mcp
 - 旧版仍在 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
 > Windows 包是从 macOS 交叉构建的，**尚未在 Windows 实机验证**；首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
+
+打包版内置更新器：启动约 8 秒后自动检查一次（可在“帮助 → 检查更新…”手动检查），发现新版本会弹出更新对话框，显示当前版本 / 最新版本 / 更新说明，下载并校验通过后可“立即安装并重启”。“跳过此版本”会被记住。更新器只在主进程访问 GitHub，渲染层不发起任何网络请求；`npm start` 开发模式下只下载校验并提示，不会替换应用。
 
 ### 从源码运行
 
@@ -162,7 +165,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
-| 应用内 selftest（1440 / 1040） | **366 / 366** · **371 / 371** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake |
+| 应用内 selftest（1440 / 1040） | **369 / 369** · **374 / 374** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake + 更新对话框 |
 | 打包版 selftest | **366 / 366** | packaged macOS app |
 | 打包版 MCP E2E | **18 / 18** · **50 / 50** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
@@ -179,6 +182,8 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
 | **选最佳照片单测** | **44 / 44** | `app/best-photo.js` 纯 Node：清晰 / 模糊、曝光、噪点、色彩、对比、构图、dHash 去重、AI 融合、30 张批量、异常输入 |
 | **选最佳照片 UI E2E** | **31 / 31** | 真实 Electron：多选上传、评分卡片、勾选保留、AI 精排（假 Magpie）、离线降级、打开为文档、另存副本 |
+| **自动更新单测** | **63 / 63** | 纯 Node + mock HTTP：semver、资产选择、校验和、下载进度、跳过版本、暂存安装 / 助手脚本 |
+| **自动更新 UI E2E** | **20 / 20** | 真实 Electron + mock Releases：菜单 / 对话框 / 下载进度 / 开发模式提示 / 校验失败拒绝安装 / 离线提示 / 自动检查与跳过 / 渲染层 0 外网请求 |
 
 ```bash
 # 从仓库根目录
@@ -193,6 +198,8 @@ node tests/test-best-photo.mjs     # 44（纯 Node，评分引擎）
 node tests/e2e_best_photo.mjs      # 31（Playwright Electron，选最佳照片 UI）
 node tests/test-ocr.mjs            # 42
 node tests/test-psd.mjs            # 111
+node tests/test-updater.mjs        # 63（纯 Node，mock HTTP）
+node tests/e2e_ui_updater.mjs      # 20（Playwright Electron + mock Releases）
 node tests/e2e_ai_offline.mjs      # 4
 node tests/e2e_ai.mjs              # 28，需要本机 Magpie
 node tests/e2e_ai_upload.mjs       # 16，需要本机 Magpie
@@ -211,6 +218,7 @@ cd app && npm run selftest && npm run selftest -- --size=1040x615
 ```text
 app/                  Electron 应用
   main.js             main process：窗口、IPC、--mcp / --mcp-http / --batch 入口
+  updater.js          main process：GitHub Releases 检查 / 下载 / SHA256 校验 / 退出后替换助手
   preload.js          contextBridge：window.photoStudio
   index.html          UI（全中文）
   styles.css
@@ -249,13 +257,14 @@ scripts/              仓库检查脚本
 - AI 助手只调用编辑工具，不生成新画面；每轮最多 20 次工具调用。
 - Windows 包为交叉构建、未在 Windows 实机测试；macOS 包为 Intel x64（Apple Silicon 需 Rosetta 2）。
 - MCP HTTP 为 loopback-only、POST-only（不提供 SSE GET 流）；同一时间一个工作区。
+- 自动更新：开发模式（`npm start`）只下载校验并提示，不替换应用；发布缺少 `SHA256SUMS.txt` 时拒绝自动安装；DMG 需手动拖入“应用程序”；Windows 更新助手与 Windows 包一样尚未在 Windows 实机验证。
 - 关闭标签页 / 退出不会弹保存确认，也没有自动保存。
 - 选最佳照片是本地启发式评分（清晰度 / 曝光 / 对比度 / 色彩 / 构图 / 噪点 + dHash 连拍相似），不是人脸识别或审美模型；AI 精排需要本机 Magpie 视觉模型，离线时自动只用本地评分；一次最多 30 张，AI 精排只送本地前 12 张。
 - 所有测试在本机 macOS 13 / Electron 45.8.2 上跑过；CI 覆盖语法、链接 / 卫生、selftest、MCP 与 OCR / PSD 子集，见 `.github/workflows/ci.yml`。
 
 ## 安全与隐私
 
-- 应用自身不联网；只有 AI 助手发消息时会经本机 Magpie 网关把提示词、文档摘要、画布 JPEG（可关）和上传附件发给模型。
+- 渲染层不发起任何外网请求。只有两处由主进程联网：AI 助手发消息时经本机 Magpie 网关发送提示词、文档摘要、画布 JPEG（可关）和上传附件；更新器检查 / 下载 GitHub Releases（`api.github.com` / `github.com`）。
 - MCP 模式不调用模型、不联网；它只会读写调用方传入的本地路径。请只让 Agent 处理可信文件。
 - 没有账号、遥测或云同步。
 - 漏洞报告方式见 [SECURITY.md](SECURITY.md)。

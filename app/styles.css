@@ -1176,3 +1176,26 @@ details.ai-tool[open] .ai-tool-chev { transform:rotate(180deg); }
 .bp-foot { flex-wrap:wrap; align-items:center; gap:8px; }
 .bp-summary { font-size:10.5px; color:#b7c6d6; flex:1 1 220px; min-width:0; }
 .bp-foot-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto; }
+
+/* Software update dialog */
+.update-dialog { width:min(600px, calc(100vw - 32px)); }
+.update-versions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.update-version-card { display:flex; flex-direction:column; gap:3px; padding:9px 11px; border:1px solid #454c55; border-radius:6px; background:#262a2f; }
+.update-label { font-size:10px; letter-spacing:0.2px; color:#93a0ae; }
+.update-version-card strong { font-size:15px; font-weight:600; color:#f3f6fa; font-family:ui-monospace, Menlo, monospace; }
+.update-status { margin:0; font-size:12px; line-height:1.5; color:#d7e1ec; }
+.update-status.error { color:#f0a9a1; }
+.update-progress { display:flex; flex-direction:column; gap:5px; }
+.update-progress-track { height:8px; border-radius:4px; background:#1d2126; border:1px solid #3b434d; overflow:hidden; }
+.update-progress-bar { height:100%; width:0%; border-radius:4px; background:linear-gradient(90deg, #3f7fd6, #5aa7ff); transition:width 0.15s ease; }
+.update-progress-text { font-size:10.5px; color:#9fb4c8; font-family:ui-monospace, Menlo, monospace; }
+.update-notes-wrap { display:flex; flex-direction:column; gap:5px; min-height:0; }
+.update-notes-head { font-size:10.5px; color:#aab7c4; }
+.update-notes {
+  max-height:200px; overflow:auto; padding:9px 10px; border:1px solid #3e444b; border-radius:6px;
+  background:#22262b; color:#d6dee8; font-size:11px; line-height:1.55;
+  white-space:pre-wrap; word-break:break-word; user-select:text; -webkit-user-select:text;
+}
+.update-hint { min-height:15px; }
+.update-foot { flex-wrap:wrap; }
+

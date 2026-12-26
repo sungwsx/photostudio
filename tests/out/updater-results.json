@@ -1,0 +1,323 @@
+{
+  "ok": true,
+  "passed": 63,
+  "failed": 0,
+  "total": 63,
+  "checks": [
+    {
+      "name": "parseSemver parses v-prefixed prerelease + build metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseSemver rejects incomplete versions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "compareSemver: 1.2.0 > 1.1.9",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "compareSemver: 1.10.0 > 1.9.0 (numeric, not lexical)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "compareSemver: v-prefix and build metadata ignored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "compareSemver: prerelease sorts before release",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "compareSemver: prerelease numeric ordering",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "compareSemver: invalid input returns null",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isNewerVersion true for newer, false for same/older/invalid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "darwin/x64 selects the mac zip (preferred over dmg)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "darwin/arm64 selects the arm64 asset when published",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "win32/x64 selects the Windows zip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unsupported platform/arch returns null",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mac dmg is selected as fallback and marked non-installable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "findChecksumAsset finds SHA256SUMS.txt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseChecksums parses plain, starred and path-prefixed lines (lowercased)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "check() reports an available update with notes and asset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "update-available payload carries devMode and autoOpenDialog flags",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "check() emits checking then update-available events",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "check() records release metadata in state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "packaged updater enables autoOpenDialog and disables devMode",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "check() reports up-to-date when current >= latest",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "check() reports up-to-date when local build is ahead",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline check fails gracefully with an offline status and Chinese hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "404 from the release API becomes a readable error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "malformed release JSON becomes a readable error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unsupported platform reports \"unsupported\" instead of crashing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "release without SHA256SUMS.txt disables automatic install",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download without a checksum asset is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipVersion persists to updater.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto check honors the skipped version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manual check still shows a skipped version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download() saves the asset into a temp dir and reports success",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download() writes under the configured temp root",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download() emits progress events and a final 100%",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download() keeps the verified sha256 in state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "verifyFile() confirms the downloaded file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "verifyFile() rejects a wrong checksum",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checksum mismatch refuses the download",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checksum mismatch deletes the downloaded archive",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checksum mismatch is reported in events",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "missing SHA256SUMS entry refuses the download",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dev mode can download and verify an update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dev mode install only prompts and does not spawn a helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "packaged updater downloads the mac zip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "macOS prepareInstall extracts the app bundle into staging",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "macOS prepareInstall targets the running .app bundle",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "macOS helper script exists, is executable and swaps after exit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "install() spawns the detached macOS helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "install re-verifies SHA-256 and refuses a tampered file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "install() never spawns a helper for a tampered file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dmg fallback asset downloads and verifies",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dmg install is refused with a manual-install hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Windows updater downloads the win-x64 zip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Windows prepareInstall writes a .cmd + PowerShell helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Windows helper waits for exit, expands, swaps and restarts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Windows cmd wrapper invokes PowerShell with the script path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "macOS helper script quotes paths with spaces and apostrophes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Windows helper script quotes paths with spaces and apostrophes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resolveAppTarget finds the .app bundle from the mac executable path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resolveAppTarget returns the exe directory on Windows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipVersion writes skippedVersion into updater.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipped version is loaded from disk on the next run",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

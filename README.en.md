@@ -100,6 +100,7 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
 | Recipes / batch | `.psrecipe`, six scene templates, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
 | MCP | 52 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
+| Auto-update | checks GitHub Releases (semver), picks the platform/arch asset, downloads with progress, verifies `SHA256SUMS.txt`, then swaps and relaunches after exit on macOS / Windows; remembers “skip this version” |
 
 ## Install / run
 
@@ -225,7 +226,7 @@ scripts/              repo check scripts
 
 ## Security & privacy
 
-- The app makes no network calls by itself. Only the AI assistant sends prompts, document summaries, a canvas JPEG (toggleable) and uploaded attachments to the local Magpie gateway, which may route to a model provider.
+- The renderer makes no network calls. Only two main-process paths touch the network: the AI assistant sends prompts, document summaries, a canvas JPEG (toggleable) and uploaded attachments to the local Magpie gateway (which may route to a model provider); the updater checks / downloads GitHub Releases (`api.github.com` / `github.com`) and verifies the archive with the release's `SHA256SUMS.txt`. Development runs (`npm start`) only prompt and never replace the app.
 - MCP mode does not call a model or the network; it reads/writes only local paths passed to its tools. Only point it at trusted files.
 - No account, telemetry or cloud sync.
 - Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
