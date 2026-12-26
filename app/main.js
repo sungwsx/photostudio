@@ -151,6 +151,7 @@ function buildMenu() {
       submenu: [
         { label: "新建…", accelerator: 'CmdOrCtrl+N', click: cmd('new-document') },
         { label: "打开…", accelerator: 'CmdOrCtrl+O', click: cmd('open-image') },
+        { label: "选最佳照片…", click: cmd('best-photo-dialog') },
         { type: 'separator' },
         { label: "保存项目", accelerator: 'CmdOrCtrl+S', click: cmd('save-project') },
         { label: "另存项目…", accelerator: 'Shift+CmdOrCtrl+S', click: cmd('save-project-as') },
@@ -363,6 +364,46 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('photos:save-copies', async (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const photos = Array.isArray(p.photos) ? p.photos : [];
+    if (!photos.length) return { canceled: false, error: "没有要保存的照片。" };
+    let dir = p.dir ? String(p.dir) : null;
+    if (!dir) {
+      const result = await dialog.showOpenDialog(win, {
+        title: "选择保存保留照片的文件夹",
+        buttonLabel: "保存到这里",
+        properties: ['openDirectory', 'createDirectory']
+      });
+      if (result.canceled || !result.filePaths.length) return { canceled: true };
+      dir = result.filePaths[0];
+    }
+    try {
+      await fsp.mkdir(dir, { recursive: true });
+      const saved = [];
+      const errors = [];
+      for (const photo of photos) {
+        const dataUrl = String(photo && photo.dataUrl ? photo.dataUrl : '');
+        const comma = dataUrl.indexOf(',');
+        if (comma < 0) { errors.push(String(photo && photo.name ? photo.name : '照片') + "：数据无效"); continue; }
+        let base = path.basename(String(photo.name || 'photo')).replace(/[\\/:*?"<>|]/g, '_') || 'photo';
+        if (!/\.[a-z0-9]+$/i.test(base)) base += '.png';
+        let target = path.join(dir, base);
+        let n = 1;
+        while (fs.existsSync(target)) {
+          const ext = path.extname(base);
+          target = path.join(dir, path.basename(base, ext) + '-' + (++n) + ext);
+        }
+        await fsp.writeFile(target, Buffer.from(dataUrl.slice(comma + 1), 'base64'));
+        saved.push(target);
+      }
+      return { canceled: false, dir, saved, errors };
+    } catch (err) {
+      return { canceled: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
   ipcMain.handle('ocr:recognize', async (event, payload) => {
     try {
       const mod = require('./ocr');
@@ -541,6 +582,20 @@ async function runSelfTest(win) {
   }
 }
 
+let updaterAutoCheckScheduled = false;
+function scheduleUpdaterAutoCheck() {
+  if (updaterAutoCheckScheduled) return;
+  updaterAutoCheckScheduled = true;
+  const interactive = !isScreenshot && !isSelfTest && !isMcp && !isMcpHttp && !isBatch;
+  if (!interactive || process.env.PHOTOSTUDIO_UPDATE_AUTOCHECK === '0') return;
+  const rawDelay = Number(process.env.PHOTOSTUDIO_UPDATE_DELAY_MS);
+  const delayMs = Number.isFinite(rawDelay) ? Math.max(0, rawDelay) : 8000;
+  const timer = setTimeout(() => {
+    if (updater) updater.check({ manual: false }).catch(() => { /* events report errors */ });
+  }, delayMs);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
 function createWindow() {
   // A normal launch must fit inside the display work area (this Mac is 1440×900, work area 1440×818).
   // --screenshot / --selftest keep the requested content size even when it is taller than the screen.
@@ -596,6 +651,9 @@ function createWindow() {
       captureStarted = true;
       runSelfTest(win);
     }
+    // Start the delayed auto-check only after the renderer has loaded, otherwise a
+    // short delay (tests use 600 ms) can fire before the window listens for updater events.
+    scheduleUpdaterAutoCheck();
   });
 
   // Single-parameter listener: Electron 45 passes a details object (the legacy positional
@@ -654,15 +712,6 @@ app.whenReady().then(async () => {
   });
   Menu.setApplicationMenu(buildMenu());
   createWindow();
-  const interactive = !isScreenshot && !isSelfTest && !isMcp && !isMcpHttp && !isBatch;
-  if (interactive && process.env.PHOTOSTUDIO_UPDATE_AUTOCHECK !== '0') {
-    const rawDelay = Number(process.env.PHOTOSTUDIO_UPDATE_DELAY_MS);
-    const delayMs = Number.isFinite(rawDelay) ? Math.max(0, rawDelay) : 8000;
-    const timer = setTimeout(() => {
-      if (updater) updater.check({ manual: false }).catch(() => { /* events report errors */ });
-    }, delayMs);
-    if (timer && typeof timer.unref === 'function') timer.unref();
-  }
   if (isMcp) {
     try {
       const { startMcpServer } = require('./mcp-server');

@@ -1,0 +1,163 @@
+{
+  "at": "2026-12-26T12:42:30.286Z",
+  "passed": 31,
+  "failed": 0,
+  "total": 31,
+  "checks": [
+    {
+      "name": "top bar has a 选最佳 entry with an accessible name",
+      "ok": true,
+      "detail": "{\"label\":\"AI 选最佳照片\",\"title\":\"AI 选最佳照片 — 一次选多张同场景照片，自动评分并选出最佳\",\"text\":\"选最佳\"}"
+    },
+    {
+      "name": "dialog opens with an empty state and disabled actions",
+      "ok": true,
+      "detail": "{\"emptyHidden\":false,\"gridHidden\":true,\"aiDisabled\":true,\"openDisabled\":true,\"saveDisabled\":true}"
+    },
+    {
+      "name": "four photos are analysed and ranked with the sharp one first",
+      "ok": true,
+      "detail": "[[\"sharp.png\",\"#1\",100],[\"corner.png\",\"#2\",85.8],[\"over.png\",\"#3\",63.6],[\"blur.png\",\"#4\",47]]"
+    },
+    {
+      "name": "cards are sorted by total score descending",
+      "ok": true,
+      "detail": "[100,85.8,63.6,47]"
+    },
+    {
+      "name": "every card shows six subscores and at least one reason",
+      "ok": true,
+      "detail": "{\"name\":\"sharp.png\",\"rank\":\"#1\",\"best\":true,\"keep\":true,\"badge\":\"推荐保留\",\"total\":100,\"chips\":[\"清晰 100\",\"曝光 99\",\"构图 94\",\"色彩 100\",\"噪点 99\",\"对比 51\"],\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"],\"warnings\":\"与 #3「over.png」、#4「blur.png」 高度相似（连拍重复）\",\"checked\":true,\"thumbSrc\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAA"
+    },
+    {
+      "name": "thumbnails render as inline data URLs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blurred photo is flagged as blurry",
+      "ok": true,
+      "detail": "偏模糊；对比不足（发灰）；与 #1「sharp.png」、#3「over.png」 高度相似（连拍重复）"
+    },
+    {
+      "name": "over-exposed photo is flagged for highlights",
+      "ok": true,
+      "detail": "偏亮；高光过曝 31.1%；与 #1「sharp.png」、#4「blur.png」 高度相似（连拍重复）"
+    },
+    {
+      "name": "only the recommended best photo is kept by default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "summary reports 1 kept / 3 discarded and names the recommendation",
+      "ok": true,
+      "detail": "推荐保留 #1「sharp.png」（100 分）；已勾选保留 1 张，不保留 3 张 · 检测到 1 组连拍相似"
+    },
+    {
+      "name": "AI ranking and export actions become enabled once photos are analysed",
+      "ok": true,
+      "detail": "{\"aiDisabled\":false,\"openDisabled\":false,\"saveDisabled\":false}"
+    },
+    {
+      "name": "ticking a checkbox updates the kept count and summary",
+      "ok": true,
+      "detail": "{\"checked\":2,\"summary\":\"推荐保留 #1「sharp.png」（100 分）；已勾选保留 2 张，不保留 2 张 · 检测到 1 组连拍相似\",\"blurKeepClass\":true}"
+    },
+    {
+      "name": "AI 精排 calls Magpie /chat/completions with the model and 4 JPEG thumbnails",
+      "ok": true,
+      "detail": "{\"auth\":\"Bearer magpie\",\"model\":\"fake-vision\",\"images\":4}"
+    },
+    {
+      "name": "AI score re-orders the grid and promotes the AI pick to #1",
+      "ok": true,
+      "detail": "{\"name\":\"over.png\",\"total\":83,\"ai\":\"AI 96 · 表情最自然，构图完整\",\"badge\":\"推荐保留\"}"
+    },
+    {
+      "name": "status and summary show the combined local + AI ranking",
+      "ok": true,
+      "detail": "{\"status\":\"已分析 4 张 · 本地评分 + AI 精排（fake-vision）\",\"summary\":\"推荐保留 #1「over.png」（83 分）；已勾选保留 2 张，不保留 2 张 · 检测到 1 组连拍相似\"}"
+    },
+    {
+      "name": "manual keep choices survive the AI re-rank",
+      "ok": true,
+      "detail": "[\"sharp.png\",\"blur.png\"]"
+    },
+    {
+      "name": "打开保留为文档 opens the 3 kept photos as real documents",
+      "ok": true,
+      "detail": "[\"星云演示\",\"sharp\",\"blur\",\"over\"]"
+    },
+    {
+      "name": "opened documents keep the original dimensions",
+      "ok": true,
+      "detail": "[{\"name\":\"星云演示\",\"w\":1600,\"h\":1000,\"layers\":2},{\"name\":\"sharp\",\"w\":240,\"h\":180,\"layers\":1},{\"name\":\"blur\",\"w\":240,\"h\":180,\"layers\":1},{\"name\":\"over\",\"w\":240,\"h\":180,\"layers\":1}]"
+    },
+    {
+      "name": "另存保留照片 writes the 3 kept originals into the chosen folder",
+      "ok": true,
+      "detail": "{\"ok\":true,\"dir\":\"<tmp>\",\"saved\":[\"<tmp>\",\"<tmp>\",\"<tmp>\"],\"errors\":[]}"
+    },
+    {
+      "name": "saved files are byte-identical copies of the originals",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "saving twice does not overwrite: duplicates get a -2 suffix",
+      "ok": true,
+      "detail": "[\"<tmp>\",\"<tmp>\",\"<tmp>\"]"
+    },
+    {
+      "name": "status line reports the save destination",
+      "ok": true,
+      "detail": "已另存 3 张到 <tmp>"
+    },
+    {
+      "name": "non-image files are ignored and the grid is unchanged",
+      "ok": true,
+      "detail": "cards=4"
+    },
+    {
+      "name": "renderer analyze+rank helpers (used by photo_pick_best) rank the sharp photo first and keep paths",
+      "ok": true,
+      "detail": "{\"ok\":true,\"bestId\":\"p1\",\"paths\":[\"/x/sharp.png\",\"/x/blur.png\"],\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"]}"
+    },
+    {
+      "name": "no page errors during the best-photo UI flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors during the best-photo UI flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "renderer made no HTTP(S) requests (AI goes through main process IPC)",
+      "ok": true,
+      "detail": "requests=0"
+    },
+    {
+      "name": "dialog layout has no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline Magpie degrades gracefully: local ranking stays and no AI chips appear",
+      "ok": true,
+      "detail": "{\"top\":\"sharp.png\",\"status\":\"已分析 2 张 · 本地评分 · AI 精排不可用（Magpie 网关未连接（127.0.0.1:9）— 请确认 magpie gateway 在跑）\",\"aiDisabled\":false,\"toast\":\"AI 精排不可用：Magpie 网关未连接（127.0.0.1:9）— 请确认 magpie gateway 在跑 — 已保留本地评分结果。\",\"aiChips\":0}"
+    },
+    {
+      "name": "offline failure is explained in the status line and toast",
+      "ok": true,
+      "detail": "{\"status\":\"已分析 2 张 · 本地评分 · AI 精排不可用（Magpie 网关未连接（127.0.0.1:9）— 请确认 magpie gateway 在跑）\",\"toast\":\"AI 精排不可用：Magpie 网关未连接（127.0.0.1:9）— 请确认 magpie gateway 在跑 — 已保留本地评分结果。\"}"
+    },
+    {
+      "name": "no page errors during the offline fallback flow",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
