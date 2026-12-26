@@ -79,13 +79,24 @@ node tests/e2e_ai_offline.mjs
 
 ```bash
 cd app
-npm run selftest                                  # 366 / 366
-npm run selftest -- --size=1040x615               # 371 / 371
+npm run selftest                                  # 369 / 369
+npm run selftest -- --size=1040x615               # 374 / 374
 # 打包版（先 npm run package）
 ./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 366 / 366
 ```
 
 结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、37 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+
+## 6.1 自动更新 — 63 / 63 + 20 / 20
+
+```bash
+node tests/test-updater.mjs        # 63（纯 Node + mock HTTP，无 Electron）
+node tests/e2e_ui_updater.mjs      # 20（真实 Electron + mock GitHub Releases）
+```
+
+`test-updater.mjs` 用本地 mock HTTP 服务测试：semver 比较（含 prerelease / 数字序）、平台 / 架构资产选择（mac zip / dmg 回退 / win zip / 不支持平台）、`SHA256SUMS.txt` 解析、检查更新 / 离线 / 404 / 坏 JSON、下载进度、校验和匹配与不匹配（拒绝并删除）、缺少校验条目、跳过版本持久化、开发模式只提示、macOS 暂存解压 + helper 脚本、Windows helper 生成、安装前重新校验拒绝被篡改的文件、路径引号转义。
+
+`e2e_ui_updater.mjs` 启动真实 Electron（`PHOTOSTUDIO_E2E_HIDDEN=1` 隐藏窗口、`PHOTOSTUDIO_USER_DATA_DIR` 隔离配置、`PHOTOSTUDIO_UPDATE_API_BASE` 指向 mock Releases）：帮助菜单项、手动检查、版本 / 更新说明 / 下载进度 / 100% 校验通过、开发模式只提示不安装、跳过此版本写入 `updater.json` 并在下次自动检查时生效、校验失败拒绝安装、稍后关闭、离线优雅提示、延迟自动检查弹出对话框；每个场景都断言渲染层 0 个 HTTP(S) 请求、0 console error / pageerror。结果 JSON：`out/updater-results.json`、`out/ui-updater-results.json`。
 
 ## 7. 其它
 
