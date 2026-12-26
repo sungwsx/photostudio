@@ -3735,6 +3735,18 @@
     if (window.photoStudio && window.photoStudio.onUpdaterEvent) {
       window.photoStudio.onUpdaterEvent((ev) => updaterApplyEvent(ev));
     }
+    // The delayed auto-check may finish before this window subscribed (slow load).
+    // Catch up from the main-process state once, and surface the update if configured.
+    setTimeout(async () => {
+      if (!updaterBridge() || state.modal) return;
+      const current = updaterUi.state;
+      if (current && current.status && current.status !== 'idle') return;
+      await refreshUpdaterState();
+      const s = updaterUi.state;
+      if (s && s.status === 'update-available' && s.autoOpenDialog && !s.devMode && !state.modal) {
+        openUpdateDialog({ autoCheck: false });
+      }
+    }, 300);
   }
 
   /* ------------------------------------------------------------------ */
