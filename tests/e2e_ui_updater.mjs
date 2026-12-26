@@ -154,7 +154,11 @@ function launch(extraEnv) {
   delete env.ELECTRON_RUN_AS_NODE;
   Object.assign(env, {
     PHOTOSTUDIO_E2E_HIDDEN: '1',
-    PHOTOSTUDIO_UPDATE_AUTOCHECK: '0'
+    PHOTOSTUDIO_UPDATE_AUTOCHECK: '0',
+    // The mock release carries macOS + Windows assets only; pin the simulated
+    // platform so the same UI flow runs on Linux CI (where no linux asset exists).
+    PHOTOSTUDIO_UPDATE_PLATFORM: 'darwin',
+    PHOTOSTUDIO_UPDATE_ARCH: 'x64'
   }, extraEnv);
   return electron.launch({
     executablePath: electronPath,

@@ -695,8 +695,10 @@ app.whenReady().then(async () => {
   updater = createUpdater({
     currentVersion: app.getVersion(),
     isPackaged: app.isPackaged,
-    platform: process.platform,
-    arch: process.arch,
+    // Test seams: the updater E2E runs on Linux CI but the mock release only ships
+    // macOS / Windows assets, so it pins the simulated platform via env.
+    platform: process.env.PHOTOSTUDIO_UPDATE_PLATFORM || process.platform,
+    arch: process.env.PHOTOSTUDIO_UPDATE_ARCH || process.arch,
     execPath: process.execPath,
     configDir: app.getPath('userData'),
     tempRoot: os.tmpdir(),
