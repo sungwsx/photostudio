@@ -334,7 +334,7 @@ try {
     PHOTOSTUDIO_USER_DATA_DIR: userDataC,
     PHOTOSTUDIO_UPDATE_AUTOCHECK: '1',
     PHOTOSTUDIO_UPDATE_AUTOOPEN: '1',
-    PHOTOSTUDIO_UPDATE_DELAY_MS: '600'
+    PHOTOSTUDIO_UPDATE_DELAY_MS: '1200'
   });
   page = await electronApp.firstWindow();
   const rendererNetC = trackRendererNetwork(page);
@@ -357,7 +357,7 @@ try {
     PHOTOSTUDIO_USER_DATA_DIR: userDataC,
     PHOTOSTUDIO_UPDATE_AUTOCHECK: '1',
     PHOTOSTUDIO_UPDATE_AUTOOPEN: '1',
-    PHOTOSTUDIO_UPDATE_DELAY_MS: '600'
+    PHOTOSTUDIO_UPDATE_DELAY_MS: '1200'
   });
   page = await electronApp.firstWindow();
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
