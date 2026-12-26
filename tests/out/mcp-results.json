@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T15:59:43.222Z",
+  "at": "2026-12-26T12:48:09.879Z",
   "passed": 18,
   "failed": 0,
   "total": 18,
@@ -10,9 +10,9 @@
       "detail": "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"},\"instructions\":\"PhotoStudio 本地图像编辑器 MCP 服务。图片的打开、查看、修改和导出都在本机完成。\\n常用流程：photo_open_image 打开绝对路径图片 → photo_get_document_state / photo_get_preview 查看 → 调用修改工具 → photo_exp"
     },
     {
-      "name": "tools/list returns the 52 PhotoStudio tools",
+      "name": "tools/list returns the 55 PhotoStudio tools",
       "ok": true,
-      "detail": "photo_open_image, photo_list_documents, photo_select_document, photo_get_document_state, photo_get_preview, photo_export_image, photo_undo, photo_redo, photo_replace_region_with_image, photo_replace_red_boxes_with_image, photo_new_document, photo_close_document, photo_save_project, photo_import_psd, photo_export_psd, photo_apply_recipe, photo_list_templates, photo_batch_apply, photo_apply_adjustment, photo_set_layer_properties, photo_select_layer, photo_add_layer, photo_duplicate_layer, photo_de"
+      "detail": "photo_open_image, photo_list_documents, photo_select_document, photo_get_document_state, photo_get_preview, photo_export_image, photo_undo, photo_redo, photo_replace_region_with_image, photo_replace_red_boxes_with_image, photo_new_document, photo_close_document, photo_save_project, photo_import_psd, photo_export_psd, photo_apply_recipe, photo_list_templates, photo_batch_apply, photo_pick_best, photo_apply_adjustment, photo_set_layer_properties, photo_select_layer, photo_add_layer, photo_duplicat"
     },
     {
       "name": "tool input schemas are MCP object schemas; image_path is required for red-box replacement",
@@ -27,17 +27,17 @@
     {
       "name": "photo_open_image opens the 1333×604 screenshot as active document",
       "ok": true,
-      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"zoom\":0.801,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\""
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"zoom\":0.801,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"la"
     },
     {
       "name": "photo_get_document_state returns document id, file path, size, layers and history",
       "ok": true,
-      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"zoom\":0.801,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\""
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"zoom\":0.801,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"la"
     },
     {
       "name": "photo_get_preview returns an MCP image content block and a preview_path",
       "ok": true,
-      "detail": "{\"ok\":true,\"mimeType\":\"image/jpeg\",\"preview_path\":\"<tmp>/photostudio-mcp-preview-87762.jpg\",\"width\":1333,\"height\":604,\"note\":\"预览图已作为 MCP image content 附上；也可用 preview_path 查看。\"}"
+      "detail": "{\"ok\":true,\"mimeType\":\"image/jpeg\",\"preview_path\":\"<tmp>/photostudio-mcp-preview-69597.jpg\",\"width\":1333,\"height\":604,\"note\":\"预览图已作为 MCP image content 附上；也可用 preview_path 查看。\"}"
     },
     {
       "name": "photo_find_red_boxes finds both red boxes (69×69, 41×41 inner)",
@@ -47,7 +47,7 @@
     {
       "name": "photo_replace_red_boxes_with_image replaces both thumbnails from a local image path",
       "ok": true,
-      "detail": "{\"ok\":true,\"replaced\":2,\"layer_id\":\"layer_6\",\"name\":\"替换红框图片 1\",\"attachment_id\":\"att_my0bj855_zq09e0\",\"fit\":\"cover\",\"radius\":0,\"removed_boxes\":true,\"boxes\":[{\"index\":1,\"outer\":{\"x\":58,\"y\":247,\"w\":92,\"h\":102},\"inner\":{\"x\":72,\"y\":259,\"w\":69,\"h\":69}},{\"index\":2,\"outer\":{\"x\":444,\"y\":241,\"w\":96,\"h\":83},\"i"
+      "detail": "{\"ok\":true,\"replaced\":2,\"layer_id\":\"layer_6\",\"name\":\"替换红框图片 1\",\"attachment_id\":\"att_my4f0g82_bxn13o\",\"fit\":\"cover\",\"radius\":0,\"removed_boxes\":true,\"boxes\":[{\"index\":1,\"outer\":{\"x\":58,\"y\":247,\"w\":92,\"h\":102},\"inner\":{\"x\":72,\"y\":259,\"w\":69,\"h\":69}},{\"index\":2,\"outer\":{\"x\":444,\"y\":241,\"w\":96,\"h\":83},\"i"
     },
     {
       "name": "after replacement the document has 2 layers and the AI history step",
@@ -57,7 +57,7 @@
     {
       "name": "photo_get_preview shows a changed image after replacement",
       "ok": true,
-      "detail": "{\"ok\":true,\"mimeType\":\"image/jpeg\",\"preview_path\":\"<tmp>/photostudio-mcp-preview-87762.jpg\",\"width\":1333,\"height\":604,\"note\":\"预览图已作为 MCP image content 附上；也可用"
+      "detail": "{\"ok\":true,\"mimeType\":\"image/jpeg\",\"preview_path\":\"<tmp>/photostudio-mcp-preview-69597.jpg\",\"width\":1333,\"height\":604,\"note\":\"预览图已作为 MCP image content 附上；也可用"
     },
     {
       "name": "photo_export_image writes a valid full-size PNG to an absolute path",
@@ -77,7 +77,7 @@
     {
       "name": "multiple documents can be opened, listed and switched",
       "ok": true,
-      "detail": "{\"ok\":true,\"active_document_id\":\"doc_7\",\"documents\":[{\"id\":\"doc_4\",\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"layers\":2,\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"active\":false},{\"id\":\"doc_7\",\"name\":\"sample_replacement\",\"w"
+      "detail": "{\"ok\":true,\"active_document_id\":\"doc_7\",\"documents\":[{\"id\":\"doc_4\",\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"layers\":2,\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"active\":false},{\"id\":\"doc_7\",\"name\":\"sample_replace"
     },
     {
       "name": "missing files and unknown tools return isError instead of crashing",

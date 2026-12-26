@@ -3,7 +3,7 @@
 2026-12-22 · OpenAI Agents SDK harness + 全中文 UI + 附件上传 + 红框换图
 
 > 2026-12-23 增补：新增独立的 **MCP stdio server**（`--mcp`）供豆包等外部 Agent 调用，并新增 Windows x64 包。它与本文件的 in-app Agents SDK harness 相互独立；详见 [MCP.md](<MCP.md>) 与 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)。  
-> 2026-12-24 · 1.1.0：MCP 增至 **52 tools**（并加 loopback Streamable HTTP）；in-app harness 增至 **37 tools**（snapshot / inspect / assert / diff / update_text / resize、调整图层、蒙版、组、OCR、抠图、PSD、配方 / 批处理）。。
+> 2026-12-24 · 1.1.0：MCP 增至 **55 tools**（1.1.0 的 30 个 + `photo_pick_best` + 滤镜 `photo_list_filters` / `photo_apply_filter`；并加 loopback Streamable HTTP）；in-app harness 增至 **39 tools**（snapshot / inspect / assert / diff / update_text / resize、调整图层、蒙版、组、OCR、抠图、PSD、配方 / 批处理、滤镜 `list_filters` / `apply_filter`）。
 
 ## 结论
 

@@ -1132,6 +1132,42 @@ details.ai-tool[open] .ai-tool-chev { transform:rotate(180deg); }
 .tpl-row .btn { flex:0 0 auto; height:26px; font-size:10.5px; }
 
 
+/* Filter gallery dialog (滤镜 → 滤镜库…) */
+.filters-dialog { width: min(980px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); }
+.filters-body { flex: 1 1 auto; min-height: 0; gap: 10px; padding: 12px 16px; overflow: hidden; }
+.filters-cats { display: flex; flex-wrap: wrap; gap: 5px; flex: 0 0 auto; }
+.filter-cat { height: 26px; padding: 0 12px; border: 1px solid #4a4a4a; border-radius: 13px; background: #383838; color: #c9c9c9; font-size: 11.5px; white-space: nowrap; }
+.filter-cat:hover { background: #454545; color: #fff; }
+.filter-cat.active { background: var(--accent-strong); border-color: var(--accent); color: #fff; font-weight: 600; }
+.filters-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; min-height: 0; flex: 1 1 auto; }
+.filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; align-content: start; overflow-y: auto; padding: 1px 4px 1px 1px; min-height: 0; }
+.filter-card { display: flex; flex-direction: column; padding: 0; border: 1px solid #4a4a4a; border-radius: 6px; background: #262626; overflow: hidden; text-align: left; color: #ddd; cursor: pointer; }
+.filter-card img { display: block; width: 100%; height: 84px; object-fit: cover; background: #1b1b1b; pointer-events: none; }
+.filter-card span { display: block; padding: 5px 8px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.filter-card:hover { border-color: #7d7d7d; }
+.filter-card:hover span { color: #fff; }
+.filter-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.filter-card.selected span { background: var(--accent-strong); color: #fff; font-weight: 600; }
+.filter-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.filters-side { display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+.filters-preview-wrap { display: flex; align-items: center; justify-content: center; min-height: 150px; padding: 6px; background: #1c1c1c; border: 1px solid #444; border-radius: 6px; flex: 0 0 auto; }
+.filters-preview { display: block; max-width: 100%; max-height: 200px; border-radius: 3px; }
+.filters-meta { display: flex; flex-direction: column; gap: 3px; }
+.filters-name { font-size: 12.5px; font-weight: 600; color: #f2f2f2; }
+.filters-desc { margin: 0; min-height: 30px; font-size: 10.5px; line-height: 1.5; color: #9a9a9a; }
+.filters-intensity { display: flex; flex-direction: column; gap: 5px; }
+.filters-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.filters-row-head label { font-size: 11px; color: #cfcfcf; }
+.filters-intensity-val { font-size: 10.5px; color: #a8c8e8; font-variant-numeric: tabular-nums; }
+.filters-intensity input[type="range"] { width: 100%; }
+.filters-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.filters-side .adjust-layer-check { font-size: 10.5px; }
+@media (max-height: 700px) {
+  .filters-preview-wrap { min-height: 110px; }
+  .filters-preview { max-height: 140px; }
+  .filter-card img { height: 66px; }
+}
+
 /* ------------------------------------------------------------------ */
 /* 1.2.0 — AI best-photo picker                                        */
 /* ------------------------------------------------------------------ */

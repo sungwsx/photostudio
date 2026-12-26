@@ -221,10 +221,11 @@ function buildMenu() {
     {
       label: "滤镜",
       submenu: [
+        { label: "滤镜库…", click: cmd('filter-gallery') },
+        { type: 'separator' },
         { label: "高斯模糊…", click: cmd('adjust-blur') },
         { label: "锐化…", click: cmd('adjust-sharpen') },
         { type: 'separator' },
-        { label: "滤镜库…", click: cmd('demo-filter-gallery') },
         { label: "神经网络滤镜…", click: cmd('demo-neural-filters') }
       ]
     },

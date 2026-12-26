@@ -1,0 +1,238 @@
+{
+  "at": "2026-12-26T12:47:49.111Z",
+  "passed": 46,
+  "failed": 0,
+  "total": 46,
+  "checks": [
+    {
+      "name": "filters module + UI are loaded with the app",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "demo document is the baseline (Background + Glow)",
+      "ok": true,
+      "detail": "[{\"id\":\"layer_2\",\"name\":\"背景\",\"type\":\"image\"},{\"id\":\"layer_3\",\"name\":\"辉光\",\"type\":\"effect\"}]"
+    },
+    {
+      "name": "滤镜库 command opens #dialog-filters with title 滤镜库",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "gallery renders 25 filter cards with image thumbnails",
+      "ok": true,
+      "detail": "{\"cards\":25,\"imgs\":25}"
+    },
+    {
+      "name": "category tabs list 全部 + 5 categories",
+      "ok": true,
+      "detail": "[\"全部\",\"经典\",\"胶片\",\"色彩\",\"艺术\",\"特效\"]"
+    },
+    {
+      "name": "apply and intensity are disabled before a filter is chosen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "film category shows the three film filters",
+      "ok": true,
+      "detail": "[\"film\",\"lomo\",\"polaroid\"]"
+    },
+    {
+      "name": "全部 restores all 25 cards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "selecting 复古 marks the card, fills name/description and enables apply",
+      "ok": true,
+      "detail": "{\"selected\":\"vintage\",\"name\":\"复古 · Vintage\",\"desc\":\"暖黄偏色、低饱和与轻微暗角，怀旧老照片质感。（经典 · 默认强度 85%）\",\"intensity\":\"85\",\"intensityVal\":\"85%\",\"applyDisabled\":false,\"sliderDisabled\":false,\"preview\":{\"type\":\"filter\",\"params\":{\"filter\":\"vintage\",\"intensity"
+    },
+    {
+      "name": "vintage default intensity 85 is shown",
+      "ok": true,
+      "detail": "85/85%"
+    },
+    {
+      "name": "dialog preview canvas redraws with the filter",
+      "ok": true,
+      "detail": "3120789159 -> 690834562"
+    },
+    {
+      "name": "live preview is staged as a filter adjustPreview (layer scope) without touching pixels",
+      "ok": true,
+      "detail": "{\"type\":\"filter\",\"params\":{\"filter\":\"vintage\",\"intensity\":85},\"scope\":\"layer\"}"
+    },
+    {
+      "name": "intensity slider updates the readout and live preview",
+      "ok": true,
+      "detail": "{\"val\":\"50%\",\"intensity\":50,\"previewIntensity\":50,\"layerHash\":2290713138}"
+    },
+    {
+      "name": "intensity change still leaves layer pixels untouched",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel clears the preview, keeps pixels and adds no history",
+      "ok": true,
+      "detail": "{\"preview\":null,\"activeHash\":2290713138,\"history\":\"打开演示\",\"historyLen\":1,\"compose\":2094844919,\"open\":false}"
+    },
+    {
+      "name": "apply changes the active layer pixels only",
+      "ok": true,
+      "detail": "{\"preview\":null,\"activeHash\":2583365171,\"otherHash\":880883434,\"history\":\"滤镜 · 复古\",\"compose\":1020350817,\"toast\":\"已应用滤镜「复古」到 1 个图层 · 按 ⌘Z 撤销\",\"layerCount\":2}"
+    },
+    {
+      "name": "apply records history \"滤镜 · 复古\" and clears the preview",
+      "ok": true,
+      "detail": "滤镜 · 复古 / 已应用滤镜「复古」到 1 个图层 · 按 ⌘Z 撤销"
+    },
+    {
+      "name": "undo restores the original pixels and history",
+      "ok": true,
+      "detail": "{\"activeHash\":2290713138,\"compose\":2094844919,\"history\":\"打开演示\"}"
+    },
+    {
+      "name": "choosing 所有图层 switches the live preview scope to all",
+      "ok": true,
+      "detail": "all"
+    },
+    {
+      "name": "所有图层 applies the filter to both layers",
+      "ok": true,
+      "detail": "{\"hashes\":[1498479421,3467097376],\"history\":\"滤镜 · 黑白\"}"
+    },
+    {
+      "name": "undo restores both layers after 所有图层",
+      "ok": true,
+      "detail": "[880883434,2290713138]"
+    },
+    {
+      "name": "创建为滤镜图层 disables the scope radios and previews on the active layer",
+      "ok": true,
+      "detail": "{\"scopeDisabled\":true,\"note\":\"将在当前图层上方新建滤镜调整图层（非破坏，可随时在属性面板点“编辑调整…”修改）。\",\"previewScope\":\"layer\"}"
+    },
+    {
+      "name": "创建为滤镜图层 adds a non-destructive filter adjustment layer above the active layer",
+      "ok": true,
+      "detail": "{\"count\":3,\"index\":2,\"activeId\":\"layer_4\",\"id\":\"layer_4\",\"name\":\"滤镜 · 棕褐\",\"adjustment\":{\"type\":\"filter\",\"params\":{\"filter\":\"sepia\",\"intensity\":90}},\"visible\":true,\"compose\":4045441656,\"history\":\"滤镜 · 棕褐\",\"subtitle\":\"滤镜 · 棕褐 调整 · 滤镜 · 100%\"}"
+    },
+    {
+      "name": "the filter adjustment layer changes the composite and records history \"滤镜 · 棕褐\"",
+      "ok": true,
+      "detail": "滤镜 · 棕褐 / 滤镜 · 棕褐 调整 · 滤镜 · 100%"
+    },
+    {
+      "name": "hiding the filter layer restores the unfiltered composite (non-destructive)",
+      "ok": true,
+      "detail": "2094844919 vs 2094844919"
+    },
+    {
+      "name": "编辑调整… opens the gallery in edit mode with the current filter and intensity",
+      "ok": true,
+      "detail": "{\"selected\":\"sepia\",\"intensity\":\"90\",\"asLayerHidden\":true,\"name\":\"棕褐 · Sepia\"}"
+    },
+    {
+      "name": "edit mode previews live on the layer itself (no adjustPreview)",
+      "ok": true,
+      "detail": "{\"params\":{\"filter\":\"lomo\",\"intensity\":90},\"preview\":null}"
+    },
+    {
+      "name": "cancelling an edit restores the original filter params",
+      "ok": true,
+      "detail": "{\"params\":{\"filter\":\"sepia\",\"intensity\":90},\"compose\":4045441656,\"history\":\"滤镜 · 棕褐\"}"
+    },
+    {
+      "name": "applying an edit updates the layer params and records \"编辑滤镜图层\"",
+      "ok": true,
+      "detail": "{\"params\":{\"filter\":\"lomo\",\"intensity\":90},\"history\":\"编辑滤镜图层\",\"compose\":2532703241}"
+    },
+    {
+      "name": "undo reverts the filter layer edit",
+      "ok": true,
+      "detail": "{\"params\":{\"filter\":\"sepia\",\"intensity\":90},\"compose\":4045441656}"
+    },
+    {
+      "name": "Escape closes the gallery and discards the preview",
+      "ok": true,
+      "detail": "{\"hidden\":true,\"modal\":null,\"preview\":null,\"compose\":4045441656}"
+    },
+    {
+      "name": "undoing the filter layer returns to the baseline document",
+      "ok": true,
+      "detail": "{\"count\":2,\"hashes\":[880883434,2290713138],\"compose\":2094844919}"
+    },
+    {
+      "name": "AI tool registry exposes list_filters and apply_filter",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI list_filters returns 25 filters with categories",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":25,\"categories\":[{\"id\":\"classic\",\"name\":\"经典\"},{\"id\":\"film\",\"name\":\"胶片\"},{\"id\":\"color\",\"name\":\"色彩\"},{\"id\":\"artistic\",\"name\":\"艺术\"},{\"id\":\"fx\",\"name\":\"特效\"}],\"filters\":[{\"id\":\"vintage\","
+    },
+    {
+      "name": "AI apply_filter accepts a Chinese name and applies at the given intensity",
+      "ok": true,
+      "detail": "{\"ok\":true,\"filter\":\"vintage\",\"name\":\"复古\",\"intensity\":60,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · 复古\",\"notes\":[]}"
+    },
+    {
+      "name": "AI apply_filter changes the composite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI apply_filter as_layer creates a clamped, named filter adjustment layer",
+      "ok": true,
+      "detail": "{\"r\":{\"ok\":true,\"filter\":\"teal-orange\",\"name\":\"青橙\",\"intensity\":100,\"as_layer\":true,\"layer_id\":\"layer_5\",\"layer_name\":\"电影感\",\"history\":\"AI: 滤镜 · 青橙\",\"notes\":[\"intensity 已限制为 100\"]},\"layer\":{\"name\":\"电影感\",\"type\":\"adjustment\",\"adjustment\":{\"type\":\"filter\",\"params\":{\"filter\":\"teal-orange\",\"intensity\":100}"
+    },
+    {
+      "name": "AI apply_filter rejects unknown filters, zero intensity, bad numbers and missing filter",
+      "ok": true,
+      "detail": "{\"unknown\":{\"ok\":false,\"error\":\"未知滤镜 \\\"no-such-filter\\\"。可用：vintage（复古）、sepia（棕褐）、noir（黑白）、fade（褪色）、film（胶片）、lomo（LOMO）、polaroid（拍立得）、warm（暖阳）、cool（冷调）、vivid（鲜艳）、teal-orange（青橙）、cyberpunk（赛博朋克）、sketch（素描）、comic（漫画）、oil（油画）、posterize（海报化）、halftone（半色调）、emboss（浮雕）、pixelate（像素化）、mosaic（马赛克）、vignette（暗角）"
+    },
+    {
+      "name": "generic adjustment tools refuse the virtual \"filter\" type and point to apply_filter",
+      "ok": true,
+      "detail": "[\"预设滤镜请使用 apply_filter 工具并传 as_layer: true。\",\"预设滤镜请使用 apply_filter 工具（filter + intensity）。\"]"
+    },
+    {
+      "name": "MCP tool list includes photo_list_filters and photo_apply_filter",
+      "ok": true,
+      "detail": "count=55"
+    },
+    {
+      "name": "MCP photo_list_filters returns the 25-filter catalog",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":25,\"categories\":[{\"id\":\"classic\",\"name\":\"经典\"},{\"id\":\"film\",\"name\":\"胶片\"},{\"id\":\"color\",\"name\":\"色彩\"},{\"id\":\"artistic\",\"name\":\"艺术\"},{\"id\":\"fx\",\""
+    },
+    {
+      "name": "MCP photo_apply_filter applies a filter and records history",
+      "ok": true,
+      "detail": "{\"ok\":true,\"filter\":\"film\",\"name\":\"胶片\",\"intensity\":70,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · 胶片\",\"notes\":[]}"
+    },
+    {
+      "name": "MCP photo_apply_filter reports unknown filters cleanly",
+      "ok": true,
+      "detail": "{\"ok\":false,\"error\":\"未知滤镜 \\\"nope\\\"。可用：vintage（复古）、sepia（棕褐）、noir（黑白）、fade（褪色）、film（胶片）、lomo（LOMO）、polaroid（拍立得）、warm（暖阳）、cool（冷调）、vivid（鲜艳）、teal-orange（青橙）、cybe"
+    },
+    {
+      "name": "document is back to the 2-layer baseline with no modal open",
+      "ok": true,
+      "detail": "{\"count\":2,\"compose\":2094844919,\"modal\":null}"
+    },
+    {
+      "name": "no page errors during the filter flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors during the filter flow",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

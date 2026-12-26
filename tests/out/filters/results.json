@@ -1,0 +1,580 @@
+{
+  "ok": true,
+  "passed": 49,
+  "failed": 0,
+  "total": 49,
+  "filters": [
+    {
+      "id": "vintage",
+      "name": "复古",
+      "category": "classic",
+      "default_intensity": 85,
+      "heavy": false,
+      "sha256": "bb5aa24d3547fd138727c7651915cdb91c5efa2c75cb3933384ddce93dce3f6e",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 101
+      }
+    },
+    {
+      "id": "sepia",
+      "name": "棕褐",
+      "category": "classic",
+      "default_intensity": 90,
+      "heavy": false,
+      "sha256": "973e5c8c0c69fa31c15a28158328f6ec4eeae17766cf5ad7480503894e9b9bdc",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 192
+      }
+    },
+    {
+      "id": "noir",
+      "name": "黑白",
+      "category": "classic",
+      "default_intensity": 90,
+      "heavy": false,
+      "sha256": "53753f20e6b4856e813ad05fdf4aa4b1dc78ef2366a1c66a0fce908331ef44ec",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 234
+      }
+    },
+    {
+      "id": "fade",
+      "name": "褪色",
+      "category": "classic",
+      "default_intensity": 90,
+      "heavy": false,
+      "sha256": "5613c24341348a32aa9de6184a8871036b25a138fe8d726935eaf25a109abbbd",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 79
+      }
+    },
+    {
+      "id": "film",
+      "name": "胶片",
+      "category": "film",
+      "default_intensity": 85,
+      "heavy": false,
+      "sha256": "4bfe5eec7307d098262e7b292045f176af871462a3ff73661fa3d94a99ac3d9e",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 42
+      }
+    },
+    {
+      "id": "lomo",
+      "name": "LOMO",
+      "category": "film",
+      "default_intensity": 90,
+      "heavy": false,
+      "sha256": "e8c5389ec7f36038653b6903321092844712db6c060661020951892252f2e48b",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 123
+      }
+    },
+    {
+      "id": "polaroid",
+      "name": "拍立得",
+      "category": "film",
+      "default_intensity": 90,
+      "heavy": false,
+      "sha256": "45fe182d72c28de17c22519f625ffb506357f73217b39cad60831f87269e331b",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 37
+      }
+    },
+    {
+      "id": "warm",
+      "name": "暖阳",
+      "category": "color",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "15604fb4fbf934ee0b04e3155b198668b10cf82f7a4bfb0492581043350a2f3d",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 51
+      }
+    },
+    {
+      "id": "cool",
+      "name": "冷调",
+      "category": "color",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "3904a58719cf5c1b70e7d9d4734549d40b3d9755b8f568020a21b8126cd30ef8",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 43
+      }
+    },
+    {
+      "id": "vivid",
+      "name": "鲜艳",
+      "category": "color",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "acb970f0882a54dc32623ef3915c39168da1781eec34160610a2f307b4a13925",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 81
+      }
+    },
+    {
+      "id": "teal-orange",
+      "name": "青橙",
+      "category": "color",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "7abf77e4e1598593901bc7464dff11e7e0e89f42d0f1cd456e476eafdf7ecd8f",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 42
+      }
+    },
+    {
+      "id": "cyberpunk",
+      "name": "赛博朋克",
+      "category": "color",
+      "default_intensity": 85,
+      "heavy": false,
+      "sha256": "668c13701a5ff92a12de0d441a66d85bb9d83ff9af5a43c0ae852848475e687d",
+      "stats": {
+        "changed": 6071,
+        "opaque": 6072,
+        "maxDelta": 100
+      }
+    },
+    {
+      "id": "sketch",
+      "name": "素描",
+      "category": "artistic",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "3cb20d13db1a27f9512d565c3f64c9cad5c1bb543c3e4dc2e35cb2c361368264",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 229
+      }
+    },
+    {
+      "id": "comic",
+      "name": "漫画",
+      "category": "artistic",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "96c43f46a13d9c2d963163875f30e022d9d497da6a9f35a402f18f98cb4293d1",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 225
+      }
+    },
+    {
+      "id": "oil",
+      "name": "油画",
+      "category": "artistic",
+      "default_intensity": 100,
+      "heavy": true,
+      "sha256": "0346eb7180e493a2d084cb7f7ac4d147310fdb2c1d10f5bef69eb001c14343e1",
+      "stats": {
+        "changed": 4502,
+        "opaque": 6072,
+        "maxDelta": 120
+      }
+    },
+    {
+      "id": "posterize",
+      "name": "海报化",
+      "category": "artistic",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "ce6291c7ba9083dbc4a6fd4867092d78c01050acd7cb885d9070ce8e2ad1e46b",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 32
+      }
+    },
+    {
+      "id": "halftone",
+      "name": "半色调",
+      "category": "artistic",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "0194ed9c899212e9e153d039d94d832706dbe82a3faee77093fafc5ef562024f",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 239
+      }
+    },
+    {
+      "id": "emboss",
+      "name": "浮雕",
+      "category": "artistic",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "45dc3fcdeb248cb2e35b55ebefb480afb949abbaa016b48abf67d1bcd7ce1ba1",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 250
+      }
+    },
+    {
+      "id": "pixelate",
+      "name": "像素化",
+      "category": "fx",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "d273c44ec707604e2972cad4696b5f8261adf12bf9ccefcf66de55858e280552",
+      "stats": {
+        "changed": 5112,
+        "opaque": 6072,
+        "maxDelta": 162
+      }
+    },
+    {
+      "id": "mosaic",
+      "name": "马赛克",
+      "category": "fx",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "282598a02358d26c2c60cc8a6383b60336afe134d42cb9550943d5774ae463fb",
+      "stats": {
+        "changed": 5261,
+        "opaque": 6072,
+        "maxDelta": 185
+      }
+    },
+    {
+      "id": "vignette",
+      "name": "暗角",
+      "category": "fx",
+      "default_intensity": 80,
+      "heavy": false,
+      "sha256": "71493e265dd732beea8098154b45037a297c66cfd10470721e813a1108517109",
+      "stats": {
+        "changed": 5029,
+        "opaque": 6072,
+        "maxDelta": 156
+      }
+    },
+    {
+      "id": "grain",
+      "name": "颗粒",
+      "category": "fx",
+      "default_intensity": 70,
+      "heavy": false,
+      "sha256": "5af8d084f898214af569bc783e6ae990d2ff7616ba473d9bf38198e3d5f1a434",
+      "stats": {
+        "changed": 6009,
+        "opaque": 6072,
+        "maxDelta": 43
+      }
+    },
+    {
+      "id": "soft-focus",
+      "name": "柔焦",
+      "category": "fx",
+      "default_intensity": 80,
+      "heavy": false,
+      "sha256": "66ec27e3dd1fe3d21cc6d92ed03b7aff947d0a75a1882940b2ff675570e1a671",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 139
+      }
+    },
+    {
+      "id": "sharpen",
+      "name": "锐化",
+      "category": "fx",
+      "default_intensity": 70,
+      "heavy": false,
+      "sha256": "f9253fd37cd1014d63384bbad0f89b068611c9624b50707e03b4fbd712761a63",
+      "stats": {
+        "changed": 3232,
+        "opaque": 6072,
+        "maxDelta": 88
+      }
+    },
+    {
+      "id": "negative",
+      "name": "负片",
+      "category": "fx",
+      "default_intensity": 100,
+      "heavy": false,
+      "sha256": "c42fc310cfde86d3ccd70e4daefb15e8fc9a4622c1fb212381be31ed17714855",
+      "stats": {
+        "changed": 6072,
+        "opaque": 6072,
+        "maxDelta": 245
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "module exposes the expected API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "at least 16 filters are registered (has 25)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "at least 5 categories are registered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "filter ids are unique",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter has complete metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every category has at least 2 filters",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all documented filter ids exist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "get() returns metadata by id and null for unknown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "list() returns fresh copies (mutation does not leak)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resolve() accepts id, Chinese name, English name and loose spellings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter resolves to itself by name and by en",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter changes pixels at intensity 100 (≥5% of opaque pixels, max delta ≥ 4)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter at intensity 0 returns an exact copy of the source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter is deterministic across repeated calls",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter preserves the alpha channel exactly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no filter mutates the input buffer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every filter at intensity 50 blends between source and full effect",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "intensity defaults to 100 when omitted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "intensity above 100 is clamped to 100",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "negative intensity is clamped to 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "numeric strings are accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "NaN / non-numeric intensity throws",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown filter id throws with the available ids listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "malformed image data throws",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "applyToCanvas reports a clear error outside the browser",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "results are identical in a fresh Node process (no hidden state)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all filters handle 1×1, 3×2 and 2×9 images without throwing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a fully transparent image stays transparent for every filter",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "negative inverts RGB exactly (255 - v)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "negative at 50% lands halfway (≈127.5 on every channel)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "noir output is neutral gray (r === g === b)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sepia turns neutral gray warm (r ≥ g ≥ b)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "posterize quantises each channel to 5 levels",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pixelate produces uniform 4×4 blocks on a 96×64 image (RGB)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mosaic blocks are larger than pixelate blocks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "vignette darkens corners more than the centre",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "grain adds noise to flat colour (deterministic, mean ≈ source)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sketch renders bright paper with darker edges",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "emboss turns flat colour into neutral relief (~128)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "warm shifts neutral gray towards red and away from blue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cool shifts neutral gray towards blue and away from red",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "vivid increases saturation (channel spread grows)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sharpen increases local contrast (luminance variance)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "soft-focus reduces high-frequency contrast (luminance variance)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "halftone produces paper and ink dots",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "oil keeps colours inside the source range",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "oil is marked heavy (UI preview throttles it)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all 25 filter outputs were written to tests/out/filters/*.png and decode back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "input.png decodes to the synthetic source",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

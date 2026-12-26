@@ -4,10 +4,10 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 53 tools](https://img.shields.io/badge/MCP-53%20tools-8b5cf6)](MCP.md)
+[![MCP: 55 tools](https://img.shields.io/badge/MCP-55%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **53 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
+PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **55 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
 
 > 不是 Photoshop 的替代品，也不是图像生成器——它是一个**本地优先、可被 Agent 操作的图像工作台**。  
 > 中文主用户界面；本仓库同时提供英文 README 和完整中文[使用手册](USER_MANUAL.html)。
@@ -17,11 +17,12 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 ## 为什么值得看
 
 - **真的能编辑，不是只回一张图。** 图层、选区、画笔 / 橡皮 / 油漆桶、文字、矩形 / 椭圆、6 种调整、40 步历史、PNG / JPG 导出、`.pstudio` 项目格式。
-- **Agent 原生。** `--mcp` 启动 stdio MCP server，**53 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
+- **Agent 原生。** `--mcp` 启动 stdio MCP server，**55 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
 - **可验证的编辑。** 文档状态给出每层 bbox 与完整文字样式；`photo_snapshot` → 修改 → `photo_inspect` / `photo_assert` / `photo_diff`，断言失败可自动回滚。不是「改完说好了」，是「验过才算好」。
 - **本地智能。** 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；本地主体选择、移除 / 替换背景；PSD 导入导出。全部在本机完成。
 - **非破坏编辑。** 调整图层、图层蒙版、图层组；改完随时隐藏、调不透明度或再编辑。
 - **AI 选最佳照片。** 一次选 2–30 张同场景照片，本机逐张分析清晰度 / 曝光 / 构图 / 色彩 / 噪点 / 对比度并给出中文理由与连拍去重；可点「AI 精排」让本机 Magpie 视觉模型复评（离线自动降级为本地评分）；一键保留最佳、打开为文档或另存副本。
+- **25 款离线滤镜。** 滤镜 → 滤镜库…：缩略图实时预览、强度滑杆、应用到当前 / 所有图层，或存成非破坏滤镜调整图层；`photo_list_filters` / `photo_apply_filter`。
 - **配方与批处理。** 6 个场景模板 + `.psrecipe` 配方 + `--batch` CLI：AI 写一次配方，100 张图批量出。
 - **中文用户 / 豆包友好。** 全中文界面与文档，App 内「接入 MCP」向导覆盖豆包 / Claude Desktop / Cursor / Codex / HTTP；也带豆包分步接入指南。
 - **内置 AI 助手。** OpenAI Agents SDK harness + 本机 Magpie 网关；流式、工具调用、破坏性操作审批、整轮撤销、上下文压缩。
@@ -34,6 +35,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **非破坏图层**：调整图层（`photo_add_adjustment_layer` / `photo_update_adjustment_layer`）；蒙版（`photo_add_mask` / `photo_remove_mask`）；图层组（`photo_create_group` / `photo_set_group_properties` / `photo_set_layer_group` / `photo_remove_group`）。
 - **本地智能**：`photo_detect_text` / `photo_replace_text` / `photo_redact_sensitive`；`photo_select_subject` / `photo_remove_background` / `photo_replace_background`；`photo_import_psd` / `photo_export_psd`。
 - **配方 / 批处理 / HTTP**：`photo_apply_recipe` / `photo_list_templates` / `photo_batch_apply`；`PhotoStudio --batch`；`--mcp-http`；App 内「接入 MCP」与「场景模板与批处理…」对话框。
+- **滤镜库**：25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）+ 缩略图 + 实时预览 + 强度滑杆 + 非破坏滤镜调整图层；`photo_list_filters` / `photo_apply_filter`。
 - 详细清单与测试结果见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md)。
 
 ## 新增：AI 选最佳照片
@@ -89,7 +91,7 @@ cd app && npm run mcp
 }
 ```
 
-豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、53 个工具、返回格式见 [MCP.md](MCP.md)。  
+豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、55 个工具、返回格式见 [MCP.md](MCP.md)。  
 也可以用本机 HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅 loopback）。App 右上角 **接入 MCP** 有各客户端向导。
 
 ### 3）配方 / 批处理
@@ -111,17 +113,18 @@ cd app && npm run mcp
 | 选区 | 矩形 / 椭圆 / 套索；新建 / 添加 / 减去 / 交叉；羽化；抗锯齿；反选；清除选中像素；裁剪到选区 |
 | 工具 | 移动、选框、套索、裁剪、吸管、画笔、橡皮擦、油漆桶、文字、矩形/椭圆、抓手、缩放 |
 | 调整 | 亮度/对比度、色相/饱和度、反相、黑白、高斯模糊、锐化；当前图层 / 所有图层 |
+| 滤镜库 | 25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）；强度 0–100；缩略图 + 实时预览；当前图层 / 所有图层 / 滤镜调整图层 |
 | 文字 / 形状 | 独立可编辑文字图层（字体、字号、粗斜体、颜色、对齐）；矩形 / 椭圆形状层 |
 | 文件 | PNG / JPG / WebP 打开；PNG / JPG 导出；`.pstudio` 项目保存 / 另存 / 打开；拖拽打开 |
 | 历史 | 最多 40 步；点击跳转；撤销 / 重做；AI 轮次 checkpoint「撤销本轮」 |
-| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；37 个工具可用 |
+| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；39 个工具可用 |
 | 可验证编辑 | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`；断言失败可回滚；文档状态含 bbox / text_style |
 | 非破坏编辑 | 调整图层；从选区创建图层蒙版；图层组（显隐 / 折叠 / 分组） |
 | 选最佳照片 | 2–30 张同场景照片评分（清晰度 / 曝光 / 对比度 / 色彩 / 构图 / 噪点）、连拍相似分组、AI 精排（本机 Magpie，离线降级）、保留勾选 / 另存副本 / 打开为文档 |
 | 本地智能 | 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；主体选择、移除背景、替换背景 |
 | PSD | 导入 / 导出分层 PSD（RGB 8-bit 普通图层；组展平，文字转栅格） |
 | 配方 / 批处理 | `.psrecipe`、6 个场景模板、`photo_apply_recipe` / `photo_batch_apply`、`--batch` CLI |
-| MCP | 53 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
+| MCP | 55 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
 | 自动更新 | 检查 GitHub Releases 最新版本（semver 比较）、按平台 / 架构选包、下载进度、`SHA256SUMS.txt` 校验、macOS / Windows 退出后替换并重启；可“跳过此版本” |
 
 ## 安装 / 运行
@@ -223,8 +226,10 @@ app/                  Electron 应用
   index.html          UI（全中文）
   styles.css
   js/engine.js        画布 / 图层 / 选区 / 调整 / 历史
+  filters.js          25 款纯 JS 离线滤镜（UMD，可在 Node 里 require 单测）
   best-photo.js       选最佳照片评分引擎（纯 JS、离线、可单测）
-  js/app.js           UI 事件 + 37 个 AI 工具 + MCP bridge
+  js/app.js           UI 事件 + 39 个 AI 工具 + MCP bridge
+  js/feature-filters.js 滤镜库对话框：缩略图 / 实时预览 / 强度 / 应用 / 滤镜调整图层
   js/selftest.js      应用内 selftest
   ai-harness.js       OpenAI Agents SDK harness
   mcp-server.js       MCP JSON-RPC core + stdio transport
@@ -238,7 +243,7 @@ app/                  Electron 应用
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / 手册截图
 USER_MANUAL.*         中文使用手册（MD / HTML / PDF）
-MCP.md                MCP 协议、53 工具、验证
+MCP.md                MCP 协议、55 工具、验证
 RECIPES.md            配方 / 批处理 / 场景模板
 DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
@@ -272,12 +277,12 @@ scripts/              仓库检查脚本
 ## 参与贡献
 
 欢迎 issue / PR：先读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。  
-适合上手的点：Windows 实机验证、Linux 构建、更多形状/滤镜、英文化、文档、截图、MCP 客户端适配。
+适合上手的点：Windows 实机验证、Linux 构建、更多形状、滤镜配方、英文化、文档、截图、MCP 客户端适配。
 
 ## 文档
 
 - [使用手册 · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf)
-- [MCP.md](MCP.md) — 协议、53 个工具、验证
+- [MCP.md](MCP.md) — 协议、55 个工具、验证
 - [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — 豆包 Agent 接入

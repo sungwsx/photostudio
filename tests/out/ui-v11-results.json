@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T16:12:48.276Z",
+  "at": "2026-12-26T12:48:25.338Z",
   "passed": 14,
   "failed": 0,
   "total": 14,
@@ -7,7 +7,7 @@
     {
       "name": "MCP button opens the onboarding dialog with a real command path",
       "ok": true,
-      "detail": "{\"title\":\"接入 MCP\",\"cmd\":\"<repo>/app/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/app --mcp\",\"cfg\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"photostudio\\\""
+      "detail": "{\"title\":\"接入 MCP\",\"cmd\":\"<home> <repo>/app --mcp\",\"cfg\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"photo"
     },
     {
       "name": "MCP dialog switches to the Codex TOML config",
@@ -72,7 +72,7 @@
     {
       "name": "document body has no horizontal overflow",
       "ok": true,
-      "detail": "1436>1436"
+      "detail": "1440>1440"
     }
   ]
 }
