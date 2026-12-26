@@ -81,11 +81,14 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    `995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3`)
    from the Electron mirror and unzip into `PhotoStudio-win-x64/`.
 2. Rename `electron.exe` → `PhotoStudio.exe`, remove `resources/default_app.asar`.
-3. Copy the app payload into `resources/app/`:
-   `main.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js index.html styles.css package.json js assets recipes`.
+3. Copy the app payload into `resources/app/` — same list as `app/scripts/package-mac.sh`:
+   `main.js updater.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js filters.js best-photo.js index.html styles.css package.json js assets recipes`.
+   1.2.0 adds `updater.js`, `filters.js` and `best-photo.js` (and `js/feature-filters.js` via `js/`);
+   a Windows zip without them has no auto-update, filter gallery or best-photo picker.
 4. Copy runtime dependencies (`node_modules`, excluding `electron`, `playwright`,
    `playwright-core`, and `.bin`). 1.1.0 adds tesseract.js, tesseract.js-core,
-   @tesseract.js-data/chi_sim, @tesseract.js-data/eng, ag-psd and pngjs.
+   @tesseract.js-data/chi_sim, @tesseract.js-data/eng, ag-psd and pngjs
+   (1.2.0 adds no new runtime dependencies).
    Verify `resources/app/node_modules/@tesseract.js-data` and `resources/app/assets/ocr`
    exist before zipping.
 5. Optional icon/version patch with `resedit-cli@3.1.1` (the icon is
