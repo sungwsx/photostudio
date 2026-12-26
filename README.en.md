@@ -42,7 +42,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - Layers: adjustment layers, masks from selection, layer groups.
 - Local: OCR detect / replace / redact; subject selection / background removal / replacement; PSD import / export.
 - Automation: recipes, templates, batch CLI, loopback HTTP MCP, in-app MCP onboarding dialog.
-- Tools: 55 MCP tools (39 also available to the in-app agent), including the 25-filter offline filter gallery (`photo_list_filters` / `photo_apply_filter`) and the AI best-photo picker (`photo_pick_best`). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
+- Tools: 52 MCP tools (37 also available to the in-app agent). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 ## Two ways to use it
 
@@ -154,8 +154,8 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | Test | Result | What it covers |
 | --- | --- | --- |
 | In-app selftest (1440 / 1040) | **369 / 369** · **374 / 374** | Electron window, UI, canvas, tools, attachments, fake AI |
-| Packaged selftest | **366 / 366** | packaged macOS app |
-| Packaged MCP E2E | **18 / 18** · **50 / 50** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
+| Packaged selftest | **369 / 369** | packaged macOS app (1440×900) |
+| Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **28 / 28** | needs local Magpie at `127.0.0.1:3425` |
 | Upload + red-box E2E | **16 / 16** | real Magpie; fully synthetic sample board + STARFALL replacement print |

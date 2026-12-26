@@ -96,7 +96,7 @@ h2:hover .anchor { opacity:1; }
     <a href="#sec-13">12. 数据与隐私</a>
     <a href="#sec-14">13. 已知限制</a>
     <a href="#sec-15">14. 相关文档</a>
-    <a href="#sec-16">15. 1.1.0 新功能速查</a>
+    <a href="#sec-16">15. 新功能速查（1.1.0 / 1.2.0）</a>
     <a href="#sec-17">16. 软件更新（自动更新）</a>
     <a href="#sec-18">17. 选最佳照片（AI 选片）</a>
   </aside>
@@ -739,8 +739,8 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 <li><a href="app/README.md">app/README.md</a> — 工程细节</li>
 <li><a href="tests/README.md">tests/README.md</a> — 测试脚本与结果</li>
 </ul>
-<h2 id="sec-16">15. 1.1.0 新功能速查<a class="anchor" href="#sec-16" aria-label="本节链接">#</a></h2>
-<p>1.1.0 新增 30 个 MCP 工具（当时共 52 个；加上选最佳照片 1 个和滤镜库 2 个，现共 55 个）、6 个场景模板和若干界面入口。以下按使用场景速查。</p>
+<h2 id="sec-16">15. 新功能速查（1.1.0 / 1.2.0）<a class="anchor" href="#sec-16" aria-label="本节链接">#</a></h2>
+<p>1.1.0 新增 30 个 MCP 工具（当时共 52 个；加上选最佳照片 1 个和滤镜库 2 个，现共 55 个）、6 个场景模板和若干界面入口；15.7 是 1.2.0 新增的滤镜库，自动更新与选最佳照片见第 16、17 节。以下按使用场景速查。</p>
 <h3>15.1 可验证编辑（MCP）</h3>
 <p><code>photo_snapshot</code> 存快照 → 修改 → <code>photo_inspect</code> 看像素 / <code>photo_assert</code> 断言 / <code>photo_diff</code> 比差异；断言失败可 <code>photo_assert(..., rollback_on_fail:true)</code> 自动回滚。<code>photo_get_document_state</code> 现在每层带 <code>bbox</code>，文字层带完整 <code>text</code> 与 <code>text_style</code>。</p>
 <h3>15.2 调整图层 / 蒙版 / 图层组</h3>
@@ -777,7 +777,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 <li>右上角 <strong>接入 MCP</strong> → 豆包 / Claude Desktop / Cursor / Codex / HTTP 五个标签 → 复制命令 / 配置。</li>
 <li>只接受 URL 的客户端：<code>PhotoStudio --mcp-http --mcp-port 3845</code> → <code>http://127.0.0.1:3845/mcp</code>（仅本机 loopback）。</li>
 </ul>
-<h3>15.7 滤镜库</h3>
+<h3>15.7 滤镜库（1.2.0 新增）</h3>
 <ul>
 <li>菜单 <strong>滤镜 → 滤镜库…</strong>：25 款离线滤镜 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。</li>
 <li>MCP：<code>photo_list_filters</code> → <code>photo_apply_filter</code>（<code>filter</code>、<code>intensity</code>、<code>layer_id</code>、<code>as_layer</code>）。</li>

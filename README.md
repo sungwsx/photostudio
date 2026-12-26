@@ -23,6 +23,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **非破坏编辑。** 调整图层、图层蒙版、图层组；改完随时隐藏、调不透明度或再编辑。
 - **AI 选最佳照片。** 一次选 2–30 张同场景照片，本机逐张分析清晰度 / 曝光 / 构图 / 色彩 / 噪点 / 对比度并给出中文理由与连拍去重；可点「AI 精排」让本机 Magpie 视觉模型复评（离线自动降级为本地评分）；一键保留最佳、打开为文档或另存副本。
 - **25 款离线滤镜。** 滤镜 → 滤镜库…：缩略图实时预览、强度滑杆、应用到当前 / 所有图层，或存成非破坏滤镜调整图层；`photo_list_filters` / `photo_apply_filter`。
+- **自动更新。** 打包版启动约 8 秒后静默检查 GitHub Releases（`sungwsx/photostudio`），也可「帮助 → 检查更新…」；下载进度、`SHA256SUMS.txt` 校验、macOS 退出后替换 `.app` 并重启、Windows 退出后解压替换并重启；支持「跳过此版本」。
 - **配方与批处理。** 6 个场景模板 + `.psrecipe` 配方 + `--batch` CLI：AI 写一次配方，100 张图批量出。
 - **中文用户 / 豆包友好。** 全中文界面与文档，App 内「接入 MCP」向导覆盖豆包 / Claude Desktop / Cursor / Codex / HTTP；也带豆包分步接入指南。
 - **内置 AI 助手。** OpenAI Agents SDK harness + 本机 Magpie 网关；流式、工具调用、破坏性操作审批、整轮撤销、上下文压缩。
@@ -42,10 +43,9 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **非破坏图层**：调整图层（`photo_add_adjustment_layer` / `photo_update_adjustment_layer`）；蒙版（`photo_add_mask` / `photo_remove_mask`）；图层组（`photo_create_group` / `photo_set_group_properties` / `photo_set_layer_group` / `photo_remove_group`）。
 - **本地智能**：`photo_detect_text` / `photo_replace_text` / `photo_redact_sensitive`；`photo_select_subject` / `photo_remove_background` / `photo_replace_background`；`photo_import_psd` / `photo_export_psd`。
 - **配方 / 批处理 / HTTP**：`photo_apply_recipe` / `photo_list_templates` / `photo_batch_apply`；`PhotoStudio --batch`；`--mcp-http`；App 内「接入 MCP」与「场景模板与批处理…」对话框。
-- **滤镜库**：25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）+ 缩略图 + 实时预览 + 强度滑杆 + 非破坏滤镜调整图层；`photo_list_filters` / `photo_apply_filter`。
 - 详细清单与测试结果见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md)。
 
-## 新增：AI 选最佳照片
+## AI 选最佳照片（1.2.0 新增）
 
 连拍 / 多角度拍了十几张，不知道留哪张？
 
@@ -176,20 +176,22 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
 | 应用内 selftest（1440 / 1040） | **369 / 369** · **374 / 374** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake + 更新对话框 |
-| 打包版 selftest | **366 / 366** | packaged macOS app |
-| 打包版 MCP E2E | **18 / 18** · **50 / 50** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
+| 打包版 selftest | **369 / 369** | packaged macOS app（1440×900） |
+| 打包版 MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
 | 真实 Magpie AI E2E | **28 / 28** | 需要本机 Magpie（`127.0.0.1:3425`） |
 | 上传 + 红框换图 E2E | **16 / 16** | 真实 Magpie；全合成样例看板 + STARFALL 替换图 |
 | AI 离线路径 | **4 / 4** | Magpie 不可达时优雅降级 |
 | MCP stdio E2E | **18 / 18** | 原 22 工具流程；无 LLM |
-| **MCP v1.1 新功能 E2E** | **50 / 50** | 文档模型、快照 / 断言 / 差异、调整图层、蒙版、组、OCR、抠图、PSD、配方 / 批处理 |
+| **MCP v1.1 新功能 E2E** | **54 / 54** | 文档模型、快照 / 断言 / 差异、调整图层、蒙版、组、OCR、抠图、PSD、配方 / 批处理、选最佳照片 |
 | **MCP loopback HTTP E2E** | **8 / 8** | 真实 `--mcp-http` 进程：initialize / tools/list / tools/call / health |
 | **UI v1.1 E2E** | **14 / 14** | MCP 向导、模板、调整图层复选框、蒙版 / 组按钮、OCR 改字对话框 |
 | **批处理 CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`，6 个输出尺寸校验 |
 | **OCR 单测** | **42 / 42** | tesseract.js 真实识别中文 / 英文 fixture；坏图 / 超时 / 恢复 |
 | **PSD 单测** | **111 / 111** | ag-psd 往返：图层、混合模式、alpha、组展平、异常输入 |
 | **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
+| **滤镜库单测** | **49 / 49** | `app/filters.js` 纯 Node：25 款滤镜、强度混合、确定性、alpha 保持、异常输入 |
+| **滤镜库 UI E2E** | **48 / 48** | 真实 Electron：滤镜库对话框、卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前 / 所有图层 + 撤销、滤镜调整图层 + 编辑、AI + MCP 工具 |
 | **选最佳照片单测** | **44 / 44** | `app/best-photo.js` 纯 Node：清晰 / 模糊、曝光、噪点、色彩、对比、构图、dHash 去重、AI 融合、30 张批量、异常输入 |
 | **选最佳照片 UI E2E** | **31 / 31** | 真实 Electron：多选上传、评分卡片、勾选保留、AI 精排（假 Magpie）、离线降级、打开为文档、另存副本 |
 | **自动更新单测** | **63 / 63** | 纯 Node + mock HTTP：semver、资产选择、校验和、下载进度、跳过版本、暂存安装 / 助手脚本 |
@@ -199,11 +201,13 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 # 从仓库根目录
 node tests/e2e_photostudio.mjs     # 39
 node tests/e2e_mcp.mjs             # 18
-node tests/e2e_mcp_v11.mjs         # 50
+node tests/e2e_mcp_v11.mjs         # 54
 node tests/e2e_mcp_http.mjs        # 8（真实 Electron --mcp-http）
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14（Playwright Electron）
 node tests/test-mcp-http.mjs       # 13（纯 Node）
+node tests/test-filters.mjs        # 49（纯 Node，滤镜引擎）
+node tests/e2e_filters.mjs         # 48（Playwright Electron，滤镜库 UI）
 node tests/test-best-photo.mjs     # 44（纯 Node，评分引擎）
 node tests/e2e_best_photo.mjs      # 31（Playwright Electron，选最佳照片 UI）
 node tests/test-ocr.mjs            # 42

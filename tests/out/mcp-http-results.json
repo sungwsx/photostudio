@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-26T12:46:54.893Z",
+  "at": "2026-12-26T14:44:35.588Z",
   "passed": 13,
   "failed": 0,
   "total": 13,
@@ -7,12 +7,12 @@
     {
       "name": "GET /health reports the local MCP endpoint",
       "ok": true,
-      "detail": "{\"ok\":true,\"name\":\"photostudio\",\"version\":\"1.1.0\",\"transport\":\"streamable-http\",\"mcp_endpoint\":\"/mcp\"}"
+      "detail": "{\"ok\":true,\"name\":\"photostudio\",\"version\":\"1.2.0\",\"transport\":\"streamable-http\",\"mcp_endpoint\":\"/mcp\"}"
     },
     {
       "name": "POST /mcp initialize returns JSON-RPC result and a session id header",
       "ok": true,
-      "detail": "{\"sid\":\"3a4002b2-32c8-43e2-a70e-b25bc919ee07\",\"d\":{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"}}}}"
+      "detail": "{\"sid\":\"3be3344c-5443-4f8f-bc10-089be4a25fc1\",\"d\":{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"}}}}"
     },
     {
       "name": "tools/list works over HTTP",

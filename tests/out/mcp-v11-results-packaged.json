@@ -1,21 +1,21 @@
 {
-  "at": "2026-12-23T16:17:28.715Z",
-  "passed": 50,
+  "at": "2026-12-26T14:47:52.525Z",
+  "passed": 54,
   "failed": 0,
-  "total": 50,
+  "total": 54,
   "checks": [
     {
-      "name": "initialize reports serverInfo photostudio 1.1.0",
+      "name": "initialize reports serverInfo photostudio 1.2.0",
       "ok": true,
-      "detail": "{\"name\":\"photostudio\",\"version\":\"1.1.0\"}"
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.2.0\"}"
     },
     {
-      "name": "tools/list exposes 52 tools including all 1.1 additions",
+      "name": "tools/list exposes 55 tools including all 1.1 additions, photo_pick_best and the filter tools",
       "ok": true,
-      "detail": "count=52"
+      "detail": "count=55"
     },
     {
-      "name": "all 52 tool schemas are object schemas and names are unique",
+      "name": "all 55 tool schemas are object schemas and names are unique",
       "ok": true,
       "detail": ""
     },
@@ -192,12 +192,12 @@
     {
       "name": "photo_replace_text adds a patch layer and changes pixels",
       "ok": true,
-      "detail": "{\"ok\":true,\"layer_id\":\"layer_17\",\"text\":\"替换成功\",\"source_text\":\"星光修图工作室\",\"bbox\":{\"x\":46,\"y\":44,\"w\":396,\"h\":64},\"text_color\":\"#000000\",\"background\":\"#ffffff\",\"font_size\":43,\"history\":\"AI: 替换文字\"}"
+      "detail": "{\"ok\":true,\"layer_id\":\"layer_17\",\"text\":\"HELLO 123\",\"source_text\":\"星光修图工作室\",\"bbox\":{\"x\":46,\"y\":44,\"w\":396,\"h\":64},\"text_color\":\"#000000\",\"background\":\"#ffffff\",\"font_size\":43,\"history\":\"AI: 替换文字\"}"
     },
     {
       "name": "OCR after in-place text replacement sees the new text",
       "ok": true,
-      "detail": "替换成功\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"
+      "detail": "HELLO 123\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"
     },
     {
       "name": "photo_redact_sensitive pixelates OCR regions on a new 隐私打码 layer",
@@ -243,6 +243,26 @@
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
       "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"outpu"
+    },
+    {
+      "name": "photo_pick_best ranks the sharp photo first with reasons and warnings",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":3,\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":100,\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"]},\"summary\":\"推荐「sharp.png」（100 分）：清晰度高（细节 100"
+    },
+    {
+      "name": "photo_pick_best flags the blurred and over-exposed photos",
+      "ok": true,
+      "detail": "[[\"sharp.png\",100,[\"与 #2「over.png」、#3「blur.png」 高度相似（连拍重复）\"]],[\"over.png\",69.6,[\"偏亮\",\"高光过曝 31.3%\",\"与 #1「sharp.png」、#3「blur.png」 高度相似（连拍重复）\"]],[\"blur.png\",57.3,[\"偏模糊\",\"与 #1「sharp.png」、#2「over.png」 高度相似（连拍重复）\"]]]"
+    },
+    {
+      "name": "photo_pick_best does not open or modify documents",
+      "ok": true,
+      "detail": "{\"before\":6,\"after\":6}"
+    },
+    {
+      "name": "photo_pick_best rejects fewer than 2 paths",
+      "ok": true,
+      "detail": "{\"ok\":false,\"error\":\"photo_pick_best 需要至少 2 个本地图片路径（paths 数组）。\"}"
     },
     {
       "name": "MCP stdout contained only JSON-RPC lines",

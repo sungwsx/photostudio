@@ -51,7 +51,7 @@ PHOTOSTUDIO_MCP_RESULT="$PWD/tests/out/mcp-results-packaged.json" \
 node tests/e2e_mcp.mjs
 ```
 
-## 4.1 1.1.0 新增测试（全部通过）
+## 4.1 1.1.0 / 1.2.0 新增测试（全部通过）
 
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ cd app
 npm run selftest                                  # 369 / 369
 npm run selftest -- --size=1040x615               # 374 / 374
 # 打包版（先 npm run package）
-./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 366 / 366
+./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 369 / 369（1440×900）
 ```
 
 结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、39 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。

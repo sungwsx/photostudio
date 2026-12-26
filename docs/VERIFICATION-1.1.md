@@ -4,7 +4,7 @@
 
 1.1.0 在 1.0 的 22 个 MCP 工具上新增 30 个工具（共 52 个；内置 AI 助手 37 个），并增加调整图层、蒙版、图层组、本地 OCR、本地抠图、PSD 导入导出、配方与批处理、loopback HTTP MCP。
 
-> 选最佳照片、自动更新、滤镜库合入后：MCP 工具 52 → **55**（`photo_pick_best`、`photo_list_filters`、`photo_apply_filter`）、内置 AI 工具 37 → **39**（`list_filters` / `apply_filter`）；selftest **369 / 369**（1440）· **374 / 374**（1040×615）；新增 `tests/test-filters.mjs`（49 / 49）、`tests/e2e_filters.mjs`（48 / 48）、`tests/test-best-photo.mjs`（44 / 44）、`tests/e2e_best_photo.mjs`（31 / 31）、`tests/test-updater.mjs`（63 / 63）、`tests/e2e_ui_updater.mjs`（20 / 20）。
+> 选最佳照片、自动更新、滤镜库合入后：MCP 工具 52 → **55**（`photo_pick_best`、`photo_list_filters`、`photo_apply_filter`）、内置 AI 工具 37 → **39**（`list_filters` / `apply_filter`）；selftest **369 / 369**（1440）· **374 / 374**（1040×615）；新增 `tests/test-filters.mjs`（49 / 49）、`tests/e2e_filters.mjs`（48 / 48）、`tests/test-best-photo.mjs`（44 / 44）、`tests/e2e_best_photo.mjs`（31 / 31）、`tests/test-updater.mjs`（63 / 63）、`tests/e2e_ui_updater.mjs`（20 / 20）。v1.2.0 打包版验证见文末。
 
 ## 开发环境测试结果
 
@@ -78,3 +78,18 @@ cd app && npm run build && npm run selftest && npm run package
 # macOS dmg: hdiutil create -volname PhotoStudio -srcfolder <stage with Applications symlink> -ov -format UDZO PhotoStudio-1.1.0-mac-x64.dmg
 # Windows: copy payload + node_modules into Electron win32-x64 runtime; resedit-cli patch exe to 1.1.0.0; zip
 ```
+
+### v1.2.0 打包版验证（2026-12-26）
+
+`app/dist/PhotoStudio.app`（`package.json` = 1.2.0；含 `updater.js`、`filters.js`、`best-photo.js`、`js/feature-filters.js`）。GitHub Actions CI（commit `03d413f`，run 51959325727）通过：Linux xvfb 上 unit + MCP / v1.1 / HTTP / 批处理 / UI v1.1 / 选最佳照片 / 滤镜库 / 更新 UI E2E。
+
+| 检查 | 结果 | 证据 |
+| --- | --- | --- |
+| 打包版 selftest（1440×900） | **369 / 369** | `PHOTOSTUDIO_E2E_HIDDEN=1 app/dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest`（0 console error、0 网络请求） |
+| 打包版 MCP stdio E2E | **18 / 18** | [tests/out/mcp-results-packaged.json](../tests/out/mcp-results-packaged.json) |
+| 打包版 MCP v1.1 新功能 E2E | **54 / 54** | [tests/out/mcp-v11-results-packaged.json](../tests/out/mcp-v11-results-packaged.json) |
+| 打包版 loopback HTTP E2E | **8 / 8** | [tests/out/mcp-http-e2e-results-packaged.json](../tests/out/mcp-http-e2e-results-packaged.json) |
+| 自动更新真实检查 | 通过 | 未登录 GitHub API：1.1.0 → 发现 v1.2.0、选中 `PhotoStudio-1.2.0-mac-x64.zip`、校验文件可用、可安装；1.2.0 → 已是最新 |
+| Release 资产 | 4 个 | `SHA256SUMS.txt` 与 GitHub API `digest` 一致（见仓库根 [SHA256SUMS.txt](../SHA256SUMS.txt)） |
+
+Windows zip 仍为 macOS 交叉构建，未在 Windows 实机验证（同 v1.1.0）。
