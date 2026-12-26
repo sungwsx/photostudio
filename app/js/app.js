@@ -7304,8 +7304,11 @@
       dom.aiMaxSteps.addEventListener('change', () => {
         state.ai.maxSteps = aiNormalizeSteps(dom.aiMaxSteps.value);
         try { window.localStorage.setItem(AI_STEPS_KEY, String(state.ai.maxSteps)); } catch (_) {}
-        aiSetStatusLine("步数预算：" + state.ai.maxSteps + " 步", '');
-        setTimeout(() => { if (!state.ai.running) aiSetStatusLine(aiIdleStatusLine(), ''); }, 1400);
+        const budgetNote = "步数预算：" + state.ai.maxSteps + " 步";
+        aiSetStatusLine(budgetNote, '');
+        // Only clear the budget note if it is still the visible status — a later
+        // stop / error / run message must not be overwritten by this timer.
+        setTimeout(() => { if (!state.ai.running && dom.aiStatusLine && dom.aiStatusLine.textContent === budgetNote) aiSetStatusLine(aiIdleStatusLine(), ''); }, 1400);
       });
     }
     if (dom.aiAutoCompact) {
