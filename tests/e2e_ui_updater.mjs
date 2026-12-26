@@ -10,6 +10,11 @@ import { createRequire } from 'node:module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
+// The mock release must be newer than the app under test, whatever its version is:
+// app 1.2.0 -> mock v1.2.1, so version bumps never require editing this test.
+const appVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8')).version;
+const nextVersion = appVersion.replace(/(\d+)$/, (n) => String(Number(n) + 1));
+const nextTag = 'v' + nextVersion;
 const require = createRequire(path.join(appDir, 'package.json'));
 const { _electron: electron } = require('playwright');
 const outDir = path.join(root, 'tests', 'out');
@@ -80,14 +85,14 @@ function makeZip(entries) {
 
 /* ---------- mock GitHub Releases server ---------- */
 const zipBuf = makeZip([
-  ['PhotoStudio.app/Contents/Info.plist', '<plist><dict><key>CFBundleShortVersionString</key><string>1.2.0</string></dict></plist>'],
-  ['PhotoStudio.app/Contents/MacOS/PhotoStudio', '#!/bin/sh\necho 1.2.0\n']
+  ['PhotoStudio.app/Contents/Info.plist', `<plist><dict><key>CFBundleShortVersionString</key><string>${nextVersion}</string></dict></plist>`],
+  ['PhotoStudio.app/Contents/MacOS/PhotoStudio', `#!/bin/sh\necho ${nextVersion}\n`]
 ]);
 const winZipBuf = makeZip([
   ['PhotoStudio-win-x64/PhotoStudio.exe', 'MZ fake'],
-  ['PhotoStudio-win-x64/README-Windows.txt', 'PhotoStudio 1.2.0']
+  ['PhotoStudio-win-x64/README-Windows.txt', `PhotoStudio ${nextVersion}`]
 ]);
-const dmgBuf = Buffer.from('fake dmg payload 1.2.0');
+const dmgBuf = Buffer.from(`fake dmg payload ${nextVersion}`);
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const goodZipHash = sha(zipBuf);
 const winZipHash = sha(winZipBuf);
@@ -99,17 +104,17 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/repos/sungwsx/photostudio/releases/latest') {
     let assets = [
       { name: 'SHA256SUMS.txt', size: 200, browser_download_url: `${baseUrl}/download/SHA256SUMS.txt` },
-      { name: 'PhotoStudio-1.2.0-mac-x64.zip', size: zipBuf.length, browser_download_url: `${baseUrl}/download/PhotoStudio-1.2.0-mac-x64.zip` },
-      { name: 'PhotoStudio-1.2.0-mac-x64.dmg', size: dmgBuf.length, browser_download_url: `${baseUrl}/download/PhotoStudio-1.2.0-mac-x64.dmg` },
-      { name: 'PhotoStudio-1.2.0-win-x64.zip', size: winZipBuf.length, browser_download_url: `${baseUrl}/download/PhotoStudio-1.2.0-win-x64.zip` }
+      { name: `PhotoStudio-${nextVersion}-mac-x64.zip`, size: zipBuf.length, browser_download_url: `${baseUrl}/download/PhotoStudio-${nextVersion}-mac-x64.zip` },
+      { name: `PhotoStudio-${nextVersion}-mac-x64.dmg`, size: dmgBuf.length, browser_download_url: `${baseUrl}/download/PhotoStudio-${nextVersion}-mac-x64.dmg` },
+      { name: `PhotoStudio-${nextVersion}-win-x64.zip`, size: winZipBuf.length, browser_download_url: `${baseUrl}/download/PhotoStudio-${nextVersion}-win-x64.zip` }
     ];
     if (mockMode === 'dmg-only') assets = assets.filter((a) => !/mac-x64\.zip$/.test(a.name));
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({
-      tag_name: 'v1.2.0',
-      name: 'PhotoStudio 1.2.0',
-      body: '## 1.2.0\n- 自动更新\n- 修复若干问题',
-      html_url: 'https://github.com/sungwsx/photostudio/releases/tag/v1.2.0',
+      tag_name: nextTag,
+      name: `PhotoStudio ${nextVersion}`,
+      body: `## ${nextVersion}\n- 自动更新\n- 修复若干问题`,
+      html_url: `https://github.com/sungwsx/photostudio/releases/tag/${nextTag}`,
       published_at: '2026-12-26T00:00:00Z',
       assets
     }));
@@ -117,18 +122,18 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/download/SHA256SUMS.txt') {
     const body = mockMode === 'bad-checksum'
-      ? `${'0'.repeat(64)}  PhotoStudio-1.2.0-mac-x64.zip\n${winZipHash}  PhotoStudio-1.2.0-win-x64.zip\n`
-      : `${goodZipHash}  PhotoStudio-1.2.0-mac-x64.zip\n${winZipHash}  PhotoStudio-1.2.0-win-x64.zip\n${dmgHash}  PhotoStudio-1.2.0-mac-x64.dmg\n`;
+      ? `${'0'.repeat(64)}  PhotoStudio-${nextVersion}-mac-x64.zip\n${winZipHash}  PhotoStudio-${nextVersion}-win-x64.zip\n`
+      : `${goodZipHash}  PhotoStudio-${nextVersion}-mac-x64.zip\n${winZipHash}  PhotoStudio-${nextVersion}-win-x64.zip\n${dmgHash}  PhotoStudio-${nextVersion}-mac-x64.dmg\n`;
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end(body);
     return;
   }
-  if (url.pathname === '/download/PhotoStudio-1.2.0-mac-x64.dmg') {
+  if (url.pathname === `/download/PhotoStudio-${nextVersion}-mac-x64.dmg`) {
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': dmgBuf.length });
     res.end(dmgBuf);
     return;
   }
-  if (url.pathname === '/download/PhotoStudio-1.2.0-mac-x64.zip') {
+  if (url.pathname === `/download/PhotoStudio-${nextVersion}-mac-x64.zip`) {
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': zipBuf.length });
     const half = Math.floor(zipBuf.length / 2);
     res.write(zipBuf.subarray(0, half));
@@ -136,7 +141,7 @@ const server = http.createServer(async (req, res) => {
     res.end(zipBuf.subarray(half));
     return;
   }
-  if (url.pathname === '/download/PhotoStudio-1.2.0-win-x64.zip') {
+  if (url.pathname === `/download/PhotoStudio-${nextVersion}-win-x64.zip`) {
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': winZipBuf.length });
     res.end(winZipBuf);
     return;
@@ -222,10 +227,10 @@ try {
     installHidden: document.querySelector('[data-testid="update-install"]').hidden === true,
     modal: window.PhotoStudioDebug.state.modal
   }));
-  check('update dialog shows current and latest versions', /^v\d+\.\d+\.\d+$/.test(initial.current) && initial.latest === 'v1.2.0', JSON.stringify(initial));
+  check('update dialog shows current and latest versions', /^v\d+\.\d+\.\d+$/.test(initial.current) && initial.latest === nextTag, JSON.stringify(initial));
   check('update dialog shows release notes from the release', initial.notesHidden === false && initial.notes.includes('自动更新') && initial.notes.includes('修复若干问题'), initial.notes);
   check('update dialog offers download + skip, and hides install before download', initial.downloadVisible && initial.skipVisible && initial.installHidden && initial.modal === 'dialog-update', JSON.stringify(initial));
-  check('status explains an available update', /发现新版本 v1\.2\.0/.test(initial.status), initial.status);
+  check('status explains an available update', new RegExp('发现新版本 v' + nextVersion.replace(/\./g, '\\.')).test(initial.status), initial.status);
 
   // Download with progress + checksum verification.
   await page.click('[data-testid="update-download"]');
@@ -262,7 +267,7 @@ try {
   await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === true);
   const userDataDirA = await electronApp.evaluate(({ app }) => app.getPath('userData'));
   const skipCfg = JSON.parse(fs.readFileSync(path.join(userDataDirA, 'updater.json'), 'utf8'));
-  check('跳过此版本 closes the dialog and persists skippedVersion', skipCfg.skippedVersion === '1.2.0', JSON.stringify(skipCfg));
+  check('跳过此版本 closes the dialog and persists skippedVersion', skipCfg.skippedVersion === nextVersion, JSON.stringify(skipCfg));
 
   // DMG-only release: download is allowed, install is not (manual drag-to-Applications).
   mockMode = 'dmg-only';
@@ -348,7 +353,7 @@ try {
     latest: document.querySelector('[data-testid="update-latest"]').textContent,
     modal: window.PhotoStudioDebug.state.modal
   }));
-  check('delayed auto check opens the update dialog when a new version exists', auto.latest === 'v1.2.0' && auto.modal === 'dialog-update', JSON.stringify(auto));
+  check('delayed auto check opens the update dialog when a new version exists', auto.latest === nextTag && auto.modal === 'dialog-update', JSON.stringify(auto));
   check('auto-check scenario made 0 renderer HTTP(S) requests', rendererNetC.length === 0, rendererNetC.join(', '));
   await page.click('[data-testid="update-skip"]');
   await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === true);
