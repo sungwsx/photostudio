@@ -1,5 +1,7 @@
 # PhotoStudio
 
+**中文** · [English](README.en.md)
+
 **本地、离线、中文优先、可被 Agent 调用的图像编辑器**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -10,7 +12,7 @@
 PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **55 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
 
 > 不是 Photoshop 的替代品，也不是图像生成器——它是一个**本地优先、可被 Agent 操作的图像工作台**。  
-> 中文主用户界面；本仓库同时提供英文 README 和完整中文[使用手册](USER_MANUAL.html)。
+> 中文主用户界面；本仓库同时提供 [English README](README.en.md) 和完整中文[使用手册](USER_MANUAL.html)。
 
 ![PhotoStudio 主界面](review/photoStudio_1440x900.png)
 

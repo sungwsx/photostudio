@@ -1,5 +1,7 @@
 # PhotoStudio
 
+[中文](README.md) · **English**
+
 **A local-first, Chinese-first image editor that AI agents can actually drive.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
