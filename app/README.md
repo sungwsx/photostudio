@@ -6,7 +6,7 @@ The window UI is **Simplified Chinese** (`<html lang="zh-CN">`): menus, tool opt
 
 The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a **背景** image layer and an editable **辉光** effect layer (滤色, 72%) — so the window is never blank.
 
-> **1.1.0 (2026-12-24)**: 30 new MCP tools (52 total; 37 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
+> **1.1.0 (2026-12-24)**: 30 new MCP tools (54 total with the filter gallery; 39 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. The filter gallery adds 25 offline filters (`filters.js` + `js/feature-filters.js`), non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`). This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
 
 ![PhotoStudio at 1440×900](../review/photoStudio_1440x900.png)
 
@@ -102,10 +102,11 @@ Blend-mode dropdown (Normal, Multiply, Screen, Overlay, Darken, Lighten, Color D
    | Gaussian Blur | Radius 0…60 px, step 0.5 (default 5) |
    | Sharpen | Amount 0…200 % (default 80) |
 
-10. **Quick actions** — local rule-based prompt (section 7), Adjust colors (opens Brightness/Contrast), Remove background and the "More" demo items (section 8).
-11. **Files** — Export PNG / JPG merges all visible layers at full resolution (JPG is flattened onto white); Save Project writes a `.pstudio` file; Open re-loads both images and projects.
-12. **Native menu bar** — File / Edit / Image / Layer / Select / Filter / View / Window / Help in the macOS menu bar with accelerators. Native items and in-app menus send the same command IDs over IPC to the renderer.
-13. **Agent (optional)** — an OpenAI Agents SDK harness that edits the real document through 15 PhotoStudio tools over the local Magpie gateway. It also accepts uploaded images / text files and can replace red-boxed pictures in a screenshot (section 8).
+10. **Filter gallery** — 滤镜 → 滤镜库… opens a dialog with 25 offline preset filters in five categories (classic, film, colour, artistic, fx). Each card shows a live thumbnail of the current composite; selecting one updates the dialog preview and the main canvas, with a 0–100 intensity slider. Apply to the current layer or all layers (one undo step), or tick “创建为滤镜图层” to add a non-destructive filter adjustment layer above the active layer — hide it, fade it, or re-edit it from the Properties panel (“编辑调整…”). Cancel / Esc restores the pixels. The same filters are exposed as `list_filters` / `apply_filter` to the Agent and as `photo_list_filters` / `photo_apply_filter` over MCP.
+11. **Quick actions** — local rule-based prompt (section 7), Adjust colors (opens Brightness/Contrast), Remove background and the "More" demo items (section 8).
+12. **Files** — Export PNG / JPG merges all visible layers at full resolution (JPG is flattened onto white); Save Project writes a `.pstudio` file; Open re-loads both images and projects.
+13. **Native menu bar** — File / Edit / Image / Layer / Select / Filter / View / Window / Help in the macOS menu bar with accelerators. Native items and in-app menus send the same command IDs over IPC to the renderer.
+14. **Agent (optional)** — an OpenAI Agents SDK harness that edits the real document through 39 PhotoStudio tools over the local Magpie gateway. It also accepts uploaded images / text files and can replace red-boxed pictures in a screenshot (section 8).
 
 ### `.pstudio` project format
 
@@ -259,7 +260,7 @@ The supplied order screenshot (1333×604 with two red annotation rectangles) + a
 5. `replace_red_boxes_with_image` creates a new layer that first copies the whole current document (so scaled edges don’t show a pink seam), fills each outer box with the sampled background (default; removes the red outline), then draws the uploaded image into the inner rectangle with `fit: "cover"` (default; `contain` / `stretch` also supported). Optional `indexes`, `remove_boxes: false`, `radius`, `name`.
 6. History entry: `AI: 替换红框图片`; the turn’s **撤销本轮** restores the original screenshot. For arbitrary rectangles use `replace_region_with_image` with `attachment_id` and document-pixel x/y/width/height.
 
-### The 37 tools (1.1.0; the original 15 are documented below)
+### The 39 tools (the original 15 are documented below; the 1.1.0 additions are listed in ../MCP.md)
 
 All tools validate and clamp their arguments, never evaluate strings as code, and return JSON. Unknown tool names and malformed arguments return an error. Every successful edit pushes one History entry labelled `AI: …` (so `Cmd/Ctrl+Z` undoes it), refreshes the canvas, Layers panel, Properties panel and status bar, and updates the context bar.
 
@@ -281,6 +282,8 @@ All tools validate and clamp their arguments, never evaluate strings as code, an
 | `replace_region_with_image` | `attachment_id`, `x`, `y`, `width`, `height`, `fit`? (`cover`/`contain`/`stretch`), `radius`?, `name`? | Creates a new layer and places an uploaded image in the given document-pixel rectangle. History: `AI: 替换区域图片`. |
 | `replace_red_boxes_with_image` | `attachment_id`, `fit`?, `indexes`?, `remove_boxes`? (default true), `radius`?, `name`? | Replaces each red-box thumbnail with an uploaded image and removes the red outline; one undo step. History: `AI: 替换红框图片`. |
 
+The filter gallery adds `list_filters` (read-only: returns the 25 filters with id, Chinese/English name, category, description and default intensity) and `apply_filter` (`filter` id or Chinese name, `intensity` 0–100, `layer_id` or `"all"`, `as_layer: true` to create a filter adjustment layer). History: `AI: 滤镜 · 复古`.
+
 Coordinates are document pixels (origin top-left). The default model handles requests like *“Brighten the image by about 25 and add a large centered title 'AURORA' near the top in white”* in one round with two parallel tool calls (`apply_adjustment` + `add_text`).
 
 ### Privacy and security
@@ -289,7 +292,7 @@ Coordinates are document pixels (origin top-left). The default model handles req
 - **The gateway key never reaches the renderer.** `ai:config` returns only the base URL, default model and host. The self-test asserts zero requests from the renderer session.
 - **SDK tracing is off.** `setTracingDisabled(true)` is called when the harness loads, and the `Runner` is constructed with `tracingDisabled: true`. No OpenAI API key or account is involved.
 - **Your prompt, the document summary, uploaded attachments, and — while Screenshot is on — a JPEG of the canvas are sent to the Magpie gateway, which routes them to the selected model.** Magpie is local, but the model behind it may be a cloud model: if the picture must not leave the machine, turn **截图** off, do not attach files, or leave the Agent view closed. Previous screenshots are stripped from history before each new message; sent attachments stay in the local session store and can be referenced by id.
-- Chat sessions, uploaded attachment data and the chosen model are stored only in this app's `localStorage`. The model can only change the document through the 37 tools above; it cannot run scripts or reach files. Destructive tools (`delete_layer`, `crop_document`) pause for human approval.
+- Chat sessions, uploaded attachment data and the chosen model are stored only in this app's `localStorage`. The model can only change the document through the 39 tools above; it cannot run scripts or reach files. Destructive tools (`delete_layer`, `crop_document`) pause for human approval.
 
 ### Limits
 
@@ -333,12 +336,12 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 
 `mcp-server.js` exposes PhotoStudio as a local **stdio MCP server** for agents such as Doubao Agent, Claude Desktop, Cursor or Codex. Start it with `PhotoStudio.exe --mcp` on Windows or `PhotoStudio --mcp` on macOS (or `npm run mcp` in dev). It opens a hidden window, resets the workspace to zero documents, and speaks newline-delimited JSON-RPC over stdin/stdout. No LLM or network call is made in this mode.
 
-- **52 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id) plus 30 in 1.1.0: snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch. See [../MCP.md](../MCP.md).
+- **54 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id) plus 30 in 1.1.0 (snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch) and 2 for the filter gallery (`photo_list_filters`, `photo_apply_filter`). See [../MCP.md](../MCP.md).
 - **HTTP transport** — `--mcp-http --mcp-port 3845` serves Streamable HTTP on 127.0.0.1 (POST /mcp, GET /health) for clients that only accept a URL.
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
 - Windows build: GitHub Releases `PhotoStudio-1.1.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
-- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (50), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14) — see [../tests/README.md](<../tests/README.md>).
+- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (50), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_filters.mjs` (46) — see [../tests/README.md](<../tests/README.md>). Filter unit tests (pure Node): `node ../tests/test-filters.mjs` (49).
 
 ## 12. Self-test
 
@@ -370,8 +373,10 @@ app/
   styles.css            Dark Photoshop-style theme, compact layout (≤1180px), focus rings, reduced-motion rules
   js/engine.js          Pixel engine (window.PhotoStudioEngine): layers, blend modes, dabs, shapes, text raster,
                         selection masks + outline tracing, adjustments, flood fill, readPixels
+  filters.js            25 offline preset filters (window.PhotoStudioFilters; UMD, require()-able in Node)
   js/app.js             UI + document model: state, history, rendering, tools, panels, dialogs, commands, prompts,
-                        Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 37 tools, attachments + red-box replacement
+                        Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 39 tools, attachments + red-box replacement
+  js/feature-filters.js 滤镜库 dialog: thumbnails, live preview, intensity, apply / filter adjustment layer, AI + MCP glue
   js/selftest.js        In-app automated UI test (only runs with --selftest)
   scripts/              patch-electron-env.js (postinstall), package-mac.sh
   assets/               demo-nebula.jpg, PhotoStudio.icns, PhotoStudio_icon_1024.png

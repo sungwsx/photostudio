@@ -181,7 +181,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 | 抓手 | `H` / 按住空格 | 拖动平移画布 |
 | 缩放 | `Z` | 点击放大；Alt / Option 点击缩小；`0` 适合屏幕，`1` 实际像素 |
 
-选项栏会随当前工具变化。旧菜单项（滤镜库、神经网络滤镜、生成式填充、天空替换、选择并遮住）是**本地演示占位**，不是真 AI。**移除背景** 在 1.1.0 已是真实本地抠图（边界颜色 flood fill）。
+选项栏会随当前工具变化。旧菜单项（神经网络滤镜、生成式填充、天空替换、选择并遮住）是**本地演示占位**，不是真 AI。**移除背景** 在 1.1.0 已是真实本地抠图（边界颜色 flood fill）；**滤镜 → 滤镜库…** 也已改为真实的离线滤镜库（见 6.3）。
 
 ## 6. 图层、选区、调整、历史记录
 
@@ -215,6 +215,16 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 - 锐化
 
 调整对话框会实时预览；「应用于」可选 **当前图层** 或 **所有图层**。点「应用」写入历史，点「取消」恢复原像素。
+
+### 滤镜库
+
+菜单 **滤镜 → 滤镜库…** 打开滤镜库（25 款离线滤镜，纯本地像素计算，不联网）：
+
+- 左侧按分类浏览：经典（复古、棕褐、黑白、褪色）、胶片（胶片、LOMO、拍立得）、色彩（暖阳、冷调、鲜艳、青橙、赛博朋克）、艺术（素描、漫画、油画、海报化、半色调、浮雕）、特效（像素化、马赛克、暗角、颗粒、柔焦、锐化、负片）。每张卡片是当前画面的滤镜缩略图。
+- 选中滤镜后，右侧预览和主画布实时更新；**强度** 滑杆 0–100%（0 不改变像素，默认强度因滤镜而异）。
+- **应用于**：当前图层 / 所有图层。勾选 **创建为滤镜图层** 则不修改像素，而是在当前图层上方新建一个非破坏的滤镜调整图层（可随时隐藏、调不透明度，属性面板点「编辑调整…」重开滤镜库修改）。
+- **应用** 写入历史（`滤镜 · 复古` 等），`⌘Z` 可撤销；**取消** / `Esc` / × 恢复原始像素。
+- 内置 AI 助手可调用 `list_filters` / `apply_filter`；MCP 对应 `photo_list_filters` / `photo_apply_filter`（`as_layer: true` 创建滤镜调整图层）。
 
 ### 历史记录
 
@@ -318,7 +328,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 ## 9. 豆包 Agent × MCP
 
-**MCP** 是「Model Context Protocol」。PhotoStudio 可以启动一个本地 stdio MCP server，把 **52 个**图片编辑工具交给豆包等外部 Agent；也可以用 `--mcp-http` 提供本机 loopback Streamable HTTP。**这个模式不调用大模型、不需要 Magpie、不访问网络**。豆包负责理解你的话，PhotoStudio 负责真正的本地编辑。
+**MCP** 是「Model Context Protocol」。PhotoStudio 可以启动一个本地 stdio MCP server，把 **54 个**图片编辑工具交给豆包等外部 Agent；也可以用 `--mcp-http` 提供本机 loopback Streamable HTTP。**这个模式不调用大模型、不需要 Magpie、不访问网络**。豆包负责理解你的话，PhotoStudio 负责真正的本地编辑。
 
 <figure>
   <img src="review/mcp_preview_after.jpg" alt="MCP 工具调用后的红框换图预览">
@@ -369,7 +379,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 豆包会自动调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。MCP 模式窗口默认隐藏；你只需要去导出路径看结果。图片路径用**绝对路径**。
 
-### 9.3 52 个 MCP 工具
+### 9.3 54 个 MCP 工具
 
 **1.0 原有 22 个**
 
@@ -388,6 +398,10 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 - 非破坏图层：`photo_add_adjustment_layer`、`photo_update_adjustment_layer`、`photo_add_mask`、`photo_remove_mask`、`photo_create_group`、`photo_set_group_properties`、`photo_set_layer_group`、`photo_remove_group`
 - 本地智能：`photo_detect_text`、`photo_replace_text`、`photo_redact_sensitive`、`photo_select_subject`、`photo_remove_background`、`photo_replace_background`
 - PSD / 配方：`photo_import_psd`、`photo_export_psd`、`photo_apply_recipe`、`photo_list_templates`、`photo_batch_apply`
+
+**滤镜库新增 2 个**
+
+- 滤镜：`photo_list_filters`、`photo_apply_filter`
 
 其中 `photo_replace_red_boxes_with_image` 和 `photo_replace_region_with_image` 用 `image_path` 直接传本地图片绝对路径，不需要手动上传。完整参数、返回格式与排错见 [MCP.md](<MCP.md>)，豆包分步指南见 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)，配方见 [RECIPES.md](<RECIPES.md>)。
 
@@ -450,7 +464,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调整、文字、形状、选区、红框换图等工具改当前文档，不接图像生成模型。要生成新画面，请用其它工具。
 
 **Q：为什么有些菜单项点了没效果？**  
-滤镜库、神经网络滤镜、生成式填充、天空替换、选择并遮住是演示占位；会弹出说明 toast，不会真的执行。**移除背景** 在 1.1.0 已改为本地真实抠图。
+神经网络滤镜、生成式填充、天空替换、选择并遮住是演示占位；会弹出说明 toast，不会真的执行。**移除背景** 在 1.1.0 已改为本地真实抠图，**滤镜库** 也已改为真实离线滤镜。
 
 **Q：Windows 版为什么会被 SmartScreen 拦？**  
 应用未做代码签名；点「更多信息 → 仍要运行」。Windows 版也是 macOS 交叉构建，没有实机验证，遇到问题请反馈截图。
@@ -486,7 +500,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 - [README.md](<README.md>) — 项目总览与完整验证记录
 - [AI_HARNESS.md](<AI_HARNESS.md>) — 内置 AI 助手（OpenAI Agents SDK）的架构
-- [MCP.md](<MCP.md>) — MCP server 的协议、52 个工具与验证
+- [MCP.md](<MCP.md>) — MCP server 的协议、54 个工具与验证
 - [RECIPES.md](<RECIPES.md>) — 配方 / 批处理 / 场景模板
 - [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>) — 豆包 Agent 的 Windows 分步接入指南
@@ -495,7 +509,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 ## 15. 1.1.0 新功能速查
 
-1.1.0 新增 30 个 MCP 工具（共 52 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
+1.1.0 新增 30 个 MCP 工具（加滤镜库 2 个共 54 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
 
 ### 15.1 可验证编辑（MCP）
 
@@ -535,6 +549,11 @@ PhotoStudio --batch app/recipes/ecommerce-multi-size.json --in 输入目录 --ou
 
 - 右上角 **接入 MCP** → 豆包 / Claude Desktop / Cursor / Codex / HTTP 五个标签 → 复制命令 / 配置。
 - 只接受 URL 的客户端：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅本机 loopback）。
+
+### 15.7 滤镜库
+
+- 菜单 **滤镜 → 滤镜库…**：25 款离线滤镜 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。
+- MCP：`photo_list_filters` → `photo_apply_filter`（`filter`、`intensity`、`layer_id`、`as_layer`）。
 
 ---
 

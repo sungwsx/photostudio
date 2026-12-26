@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added — filter gallery (滤镜库)
+
+- **25 offline preset filters** in `app/filters.js` (classic: vintage, sepia, noir, fade; film: film, lomo, polaroid; color: warm, cool, vivid, teal-orange, cyberpunk; artistic: sketch, comic, oil, posterize, halftone, emboss; fx: pixelate, mosaic, vignette, grain, soft-focus, sharpen, negative). Pure JS, deterministic, alpha-preserving; usable from Node (`require`) for unit tests.
+- **滤镜 → 滤镜库…** dialog (`app/js/feature-filters.js`): category tabs, thumbnail grid, live dialog + canvas preview, 0–100 intensity slider, 当前图层 / 所有图层 scope, “创建为滤镜图层” non-destructive filter adjustment layer, cancel restores, apply pushes one undo step.
+- Filter adjustment layers (`adjustment: { type: "filter", params: { filter, intensity } }`) render through `PS.applyAdjustment`, can be hidden / faded and re-edited from the properties panel (“编辑调整…”).
+- AI tools `list_filters` / `apply_filter`; MCP tools `photo_list_filters` / `photo_apply_filter` (MCP 52 → 54 tools, in-app 37 → 39).
+- Tests: `tests/test-filters.mjs` (49 pure-Node checks) and `tests/e2e_filters.mjs` (46 Electron checks).
+
 ## [1.1.0] — 2026-12-24
 
 The "verified agent editing" release. MCP grows from 22 to **52 tools**; the in-app

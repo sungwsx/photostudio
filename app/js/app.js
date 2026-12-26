@@ -78,6 +78,12 @@
     'sharpen': {
       title: "锐化", short: "锐化", icon: 'i-sharpen',
       fields: [{ key: 'amount', label: "数量", min: 0, max: 200, step: 1, def: 80, unit: '%' }]
+    },
+    // Preset filters (filters.js) are stored on adjustment layers as { type: 'filter', params: { filter, intensity } };
+    // they are created/edited through the 滤镜库 dialog (js/feature-filters.js), not the generic adjust dialog.
+    'filter': {
+      title: "滤镜", short: "滤镜", icon: 'i-adjust',
+      dialogOnly: true, fields: []
     }
   };
   const ADJUST_CMD = {
@@ -147,10 +153,11 @@
       { label: "反选", shortcut: '⇧⌘I', cmd: 'invert-selection' }
     ],
     filter: [
+      { label: "滤镜库…", cmd: 'filter-gallery' },
+      'sep',
       { label: "高斯模糊…", cmd: 'adjust-blur' },
       { label: "锐化…", cmd: 'adjust-sharpen' },
       'sep',
-      { label: "滤镜库…", cmd: 'demo-filter-gallery', note: "演示" },
       { label: "神经网络滤镜…", cmd: 'demo-neural-filters', note: "演示" }
     ],
     view: [
@@ -1654,6 +1661,7 @@
       renderCanvas();
     }
     if (id === 'dialog-text') state.textDialog = null;
+    if (id === 'dialog-filters' && window.PhotoStudioFiltersUI) window.PhotoStudioFiltersUI.cancel();
     const el = document.getElementById(id);
     if (el) el.hidden = true;
     state.modal = null;
@@ -1924,8 +1932,9 @@
         <li>演示文档：1600 × 1000 px，内置星云照片，并带一个可编辑的<strong>辉光</strong>图层。</li>
         <li>AI 辅助是本地规则工具的入口（更亮、对比度、黑白、模糊、锐化、反相、暖色），不会调用任何云服务。</li>
         <li>只有当你打开 AI 助手并发送消息时，应用才会把提示词、当前画布的 JPEG 截图以及你上传的图片/文本经 127.0.0.1 的本地 Magpie 网关发给你选择的模型；模型只能通过 PhotoStudio 自己的工具编辑文档。除此之外，任何内容都不会离开这台 Mac。</li>
-        <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理；52 个 MCP 工具（含本机 loopback HTTP）。</li>
-        <li>“演示”菜单项（滤镜库、神经网络滤镜、生成式填充、天空替换、选择并遮住）仍是如实的占位功能，不是模拟 AI。</li>
+        <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理；54 个 MCP 工具（含本机 loopback HTTP）。</li>
+        <li>滤镜库：25 种离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），可调强度、实时预览、可撤销，并可存成非破坏的滤镜调整图层；AI 与 MCP 通过 list_filters / apply_filter 调用。</li>
+        <li>“演示”菜单项（神经网络滤镜、生成式填充、天空替换、选择并遮住）仍是如实的占位功能，不是模拟 AI。</li>
       </ul>
     </div>`;
     openModal('dialog-info');
@@ -2244,7 +2253,6 @@
     if (cmd.startsWith('demo-')) {
       const names = {
         'demo-select-mask': "选择并遮住",
-        'demo-filter-gallery': "滤镜库",
         'demo-neural-filters': "神经网络滤镜",
         'demo-generative-fill': "生成式填充",
         'demo-sky-replacement': "天空替换"
@@ -2297,6 +2305,10 @@
       case 'ocr-dialog': openOcrDialog(); break;
       case 'mcp-dialog': openMcpDialog(); break;
       case 'templates-dialog': openTemplatesDialog(); break;
+      case 'filter-gallery':
+        if (window.PhotoStudioFiltersUI) window.PhotoStudioFiltersUI.open();
+        else showToast("滤镜模块未加载。", 'warn');
+        break;
       case 'add-mask': addMaskFromSelection(); break;
       case 'new-group': createGroupFromActive(); break;
       case 'more': togglePopover('more'); break;
@@ -3457,7 +3469,7 @@
     dom.promptChips.innerHTML = PROMPT_CHIPS.map(([value, label]) => `<button type="button" class="chip" data-prompt="${esc(value)}">${esc(label)}</button>`).join('');
     dom.textFont.innerHTML = fontOptions('Helvetica Neue');
     renderPresets();
-    dom.adjustGrid.innerHTML = Object.entries(ADJUSTMENTS).map(([id, a]) => {
+    dom.adjustGrid.innerHTML = Object.entries(ADJUSTMENTS).filter(([, a]) => !a.dialogOnly).map(([id, a]) => {
       const cmd = Object.keys(ADJUST_CMD).find((k) => ADJUST_CMD[k] === id);
       return `<button type="button" class="adjust-btn" data-testid="adjust-${id}" data-command="${cmd}" title="${esc(a.title)}"><svg class="icon" aria-hidden="true"><use href="#${a.icon}"></use></svg><span>${esc(a.short)}</span></button>`;
     }).join('');
@@ -3562,6 +3574,8 @@
   const AI_TOOL_LABELS = {
     get_document_state: "读取文档",
     apply_adjustment: "调整",
+    apply_filter: "滤镜",
+    list_filters: "列出滤镜",
     set_layer_properties: "图层属性",
     select_layer: "选择图层",
     add_layer: "新建图层",
@@ -3610,6 +3624,7 @@
     '- Coordinates are document pixels with (0, 0) at the top-left. Do not crop, resize or delete layers unless the user clearly asked for it. Never delete the last remaining layer.',
     '- add_text: x is an anchor that depends on align — align "center" means x is the horizontal centre of the text block, "right" means x is its right edge, "left" means its left edge. Omit x to centre the text on the document. y is the top of the text block. To put a large centred title near the top, use align "center", x = document width / 2, y around 4-8% of the height, a large bold font_size and a colour that contrasts with the background.',
     '- A warm glow can be made with add_layer (fill e.g. #ffb45a), then set_layer_properties with blend_mode "screen" and opacity around 45-65.',
+    '- Preset looks: call list_filters to see the built-in offline filters (vintage, film, noir, sepia, vivid, teal-orange, sketch, comic, oil, posterize, halftone, emboss, pixelate, mosaic, vignette, grain, soft-focus, sharpen, negative…) and apply one with apply_filter (filter id or Chinese name, intensity 0-100; layer_id "all" for every layer; as_layer true keeps it as a non-destructive filter adjustment layer).',
     '- The user can upload image or text files in chat. Uploaded images appear as input_image and are listed under [本条消息的附件] / [本会话可用附件] with an attachment_id. Pass that exact attachment_id to image tools; never invent one.',
     '- Replacing a picture inside a red annotation box (红框): when the user asks to replace the picture in the red box with an uploaded image, call replace_red_boxes_with_image with the uploaded image attachment_id. It detects red boxes, replaces each inner picture with the uploaded image (fit "cover" by default) and removes the red box outline. Do NOT say you cannot import a desktop image — the user attaches it in chat. If you want to inspect coordinates first, call find_red_boxes.',
     '- For any other rectangular region, use replace_region_with_image with attachment_id and document-pixel x, y, width, height. Prefer fit "cover" and small radii; do not use stretch unless asked. Do not use add_shape to fake an image.',
@@ -3823,7 +3838,15 @@
       all: { type: 'boolean', description: 'Redact every OCR line.' },
       boxes: { type: 'array', items: { type: 'object' } },
       padding: { type: 'number' }, block_size: { type: 'number' }
-    }, [])
+    }, []),
+    aiToolDef('list_filters', 'List the built-in offline photo filters: id, Chinese name, category, description and default_intensity. Call this to discover filter ids for apply_filter. Read-only.', {}, []),
+    aiToolDef('apply_filter', 'Apply a built-in offline photo filter to a layer (layer_id omitted = active layer; layer_id "all" = every non-adjustment layer), or add a non-destructive filter adjustment layer above the active layer (as_layer: true). filter accepts an id ("vintage", "teal-orange") or a Chinese name ("复古", "青橙") — call list_filters for the full list. intensity is 0..100 (default = the filter\'s default_intensity). Adds an undo step "AI: 滤镜 · <name>".', {
+      filter: { type: 'string', description: 'Filter id or Chinese name, e.g. "vintage" or "复古".' },
+      intensity: { type: 'number', description: '0..100; omit to use the filter default.' },
+      layer_id: { type: 'string', description: 'Layer id from the document summary, or "all" for every layer. Omit to use the active layer.' },
+      as_layer: { type: 'boolean', description: 'true = add a non-destructive filter adjustment layer above the active layer instead of changing pixels.' },
+      name: { type: 'string', description: 'Layer name when as_layer is true (default "滤镜 · <name>").' }
+    }, ['filter'])
   ];
 
   /* ---- argument helpers (validate + clamp, never eval) ---- */
@@ -4821,7 +4844,8 @@
     add_adjustment_layer(doc, args) {
       const type = typeof args.type === 'string' ? args.type.trim().toLowerCase() : '';
       const def = ADJUSTMENTS[type];
-      if (!def) return { ok: false, error: '未知的调整类型 ' + JSON.stringify(args.type) + '。可用：' + Object.keys(ADJUSTMENTS).join(', ') + '。' };
+      if (!def) return { ok: false, error: '未知的调整类型 ' + JSON.stringify(args.type) + '。可用：' + Object.keys(ADJUSTMENTS).filter((k) => k !== 'filter').join(', ') + '。' };
+      if (type === 'filter') return { ok: false, error: '预设滤镜请使用 apply_filter 工具并传 as_layer: true。' };
       const params = {}; const notes = [];
       for (const f of def.fields) {
         const r = aiReadNumber(args, f.key, f.key);
@@ -4854,6 +4878,7 @@
       const type = args.type !== undefined ? String(args.type).trim().toLowerCase() : layer.adjustment.type;
       const def = ADJUSTMENTS[type];
       if (!def) return { ok: false, error: '未知的调整类型 ' + JSON.stringify(args.type) + '。' };
+      if (type === 'filter') return { ok: false, error: '预设滤镜图层请用 apply_filter 重新创建（as_layer: true），或在界面里用“编辑调整…”。' };
       const params = { ...layer.adjustment.params };
       for (const f of def.fields) {
         if (args[f.key] === undefined) { if (type !== layer.adjustment.type) params[f.key] = f.def; continue; }
@@ -5010,7 +5035,8 @@
     apply_adjustment(doc, args) {
       const type = typeof args.type === 'string' ? args.type.trim().toLowerCase() : '';
       const def = ADJUSTMENTS[type];
-      if (!def) return { ok: false, error: `未知的调整类型 ${JSON.stringify(args.type == null ? null : args.type)}。可用：${Object.keys(ADJUSTMENTS).join(', ')}。` };
+      if (!def) return { ok: false, error: `未知的调整类型 ${JSON.stringify(args.type == null ? null : args.type)}。可用：${Object.keys(ADJUSTMENTS).filter((k) => k !== 'filter').join(', ')}。` };
+      if (type === 'filter') return { ok: false, error: '预设滤镜请使用 apply_filter 工具（filter + intensity）。' };
       const target = aiResolveLayer(doc, args, true);
       if (target.error) return { ok: false, error: target.error };
       const layers = target.all ? doc.layers.slice() : (target.layer ? [target.layer] : []);
@@ -5533,6 +5559,18 @@
         boxes: boxes.map((b) => ({ index: b.index, outer: b.outer, inner: b.inner })),
         history: 'AI: 替换红框图片', notes
       };
+    },
+
+    list_filters() {
+      const ui = window.PhotoStudioFiltersUI;
+      if (!ui || typeof ui.listTool !== 'function') return { ok: false, error: '滤镜模块未加载。' };
+      return ui.listTool();
+    },
+
+    apply_filter(doc, args) {
+      const ui = window.PhotoStudioFiltersUI;
+      if (!ui || typeof ui.applyTool !== 'function') return { ok: false, error: '滤镜模块未加载。' };
+      return ui.applyTool(doc, args);
     }
   };
 
@@ -7119,6 +7157,17 @@
     selectAll,
     deselect,
     dom,
+    // extra hooks used by optional feature modules (js/feature-filters.js)
+    pushHistory,
+    createLayer,
+    renderLayers,
+    renderProperties,
+    updateStatus,
+    aiAfterToolChange,
+    aiResolveLayer,
+    openModal,
+    closeModal,
+    esc,
     ai: {
       state: state.ai,
       tools: AI_TOOLS,
@@ -7429,6 +7478,11 @@
   function openAdjustLayerDialog(layer) {
     const doc = activeDoc();
     if (!doc || !layer || !layer.adjustment) return;
+    if (layer.adjustment.type === 'filter') {
+      if (window.PhotoStudioFiltersUI) window.PhotoStudioFiltersUI.open({ editLayerId: layer.id });
+      else showToast('滤镜模块未加载。', 'warn');
+      return;
+    }
     const def = ADJUSTMENTS[layer.adjustment.type];
     if (!def) { showToast('这个调整图层的类型未知。', 'warn'); return; }
     const params = { ...(layer.adjustment.params || {}) };
@@ -7556,6 +7610,7 @@
       if (name === 'photo_undo') return mcpUndo();
       if (name === 'photo_redo') return mcpRedo();
       if (name === 'photo_get_preview') return mcpPreview();
+      if (name === 'photo_list_filters' && window.PhotoStudioFiltersUI) return window.PhotoStudioFiltersUI.listTool();
       if (name === 'photo_replace_region_with_image' || name === 'photo_replace_red_boxes_with_image') {
         const att = await mcpAttachmentFromArgs(args);
         if (att) args.attachment_id = att.id;

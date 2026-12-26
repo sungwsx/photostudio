@@ -631,10 +631,52 @@
     </div>
   </div>
 
+  <!-- Filter gallery dialog (滤镜 → 滤镜库…) -->
+  <div class="modal-backdrop" id="dialog-filters" data-testid="dialog-filters" hidden>
+    <div class="modal filters-dialog" role="dialog" aria-modal="true" aria-labelledby="filters-title">
+      <div class="modal-head">
+        <h2 id="filters-title">滤镜库</h2>
+        <button type="button" class="icon-btn modal-x" data-close aria-label="关闭滤镜库"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body filters-body">
+        <div class="filters-cats" id="filters-cats" role="tablist" aria-label="滤镜分类"></div>
+        <div class="filters-main">
+          <div class="filters-grid" id="filters-grid" data-testid="filters-grid" role="listbox" aria-label="滤镜列表"></div>
+          <div class="filters-side">
+            <div class="filters-preview-wrap"><canvas id="filters-preview" class="filters-preview" data-testid="filters-preview" width="320" height="200" aria-label="滤镜预览"></canvas></div>
+            <div class="filters-meta">
+              <div class="filters-name" id="filters-name">未选择滤镜</div>
+              <p class="filters-desc" id="filters-desc">从左侧选择一个滤镜，右侧预览会实时显示效果。</p>
+            </div>
+            <div class="filters-intensity">
+              <div class="filters-row-head"><label for="filters-intensity">强度</label><span class="filters-intensity-val" id="filters-intensity-val">100%</span></div>
+              <input id="filters-intensity" type="range" min="0" max="100" step="1" value="100" aria-label="滤镜强度" disabled>
+            </div>
+            <div class="filters-scope">
+              <span class="field-label">应用于</span>
+              <div class="segmented" role="radiogroup" aria-label="滤镜范围">
+                <label class="seg-radio"><input type="radio" name="filters-scope" value="layer" checked><span>当前图层</span></label>
+                <label class="seg-radio"><input type="radio" name="filters-scope" value="all"><span>所有图层</span></label>
+              </div>
+            </div>
+            <label class="adjust-layer-check" id="filters-as-layer-row"><input type="checkbox" id="filters-as-layer"> <span>创建为滤镜图层（非破坏，可随时修改）</span></label>
+            <p class="field-note" id="filters-note">画布上会实时预览。取消即可恢复原始像素；应用后可随时按 ⌘Z 撤销。</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-close>取消</button>
+        <button type="button" class="btn primary" id="filters-apply" data-testid="filters-apply" disabled>应用</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" data-testid="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="js/engine.js"></script>
+  <script src="filters.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/feature-filters.js"></script>
   <script src="js/selftest.js"></script>
 </body>
 </html>

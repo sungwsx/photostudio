@@ -4,6 +4,8 @@
 
 1.1.0 在 1.0 的 22 个 MCP 工具上新增 30 个工具（共 52 个；内置 AI 助手 37 个），并增加调整图层、蒙版、图层组、本地 OCR、本地抠图、PSD 导入导出、配方与批处理、loopback HTTP MCP。
 
+> 滤镜库合入后：MCP 工具 52 → 54、内置 AI 工具 37 → 39；selftest 366 / 366 保持通过；新增 `tests/test-filters.mjs`（49 / 49）与 `tests/e2e_filters.mjs`（46 / 46）。
+
 ## 开发环境测试结果
 
 | 测试 | 结果 | 命令 | 证据 |
@@ -22,6 +24,8 @@
 | **UI v1.1 E2E** | **14 / 14** | `node tests/e2e_ui_v11.mjs` | [tests/out/ui-v11-results.json](../tests/out/ui-v11-results.json) |
 | **本地 OCR 单测** | **42 / 42** | `node tests/test-ocr.mjs` | [tests/out/ocr-results.json](../tests/out/ocr-results.json) |
 | **PSD 单测** | **111 / 111** | `node tests/test-psd.mjs` | [tests/out/psd-test-results.json](../tests/out/psd-test-results.json) |
+| **滤镜库单测（纯 Node）** | **49 / 49** | `node tests/test-filters.mjs` | [tests/out/filters/results.json](../tests/out/filters/results.json) |
+| **滤镜库 UI E2E** | **46 / 46** | `node tests/e2e_filters.mjs` | [tests/out/filters/e2e-filters-results.json](../tests/out/filters/e2e-filters-results.json) |
 
 ## 新功能覆盖点（e2e_mcp_v11 · 50 项）
 

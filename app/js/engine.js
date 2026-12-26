@@ -397,6 +397,15 @@
   PS.applyAdjustment = function (src, type, params) {
     params = params || {};
     const W = src.width, H = src.height;
+    if (type === 'filter') {
+      // Preset filter from filters.js (global.PhotoStudioFilters). Used by filter adjustment layers.
+      // An unknown/missing filter is a no-op so a bad params object can never break rendering.
+      const F = global.PhotoStudioFilters;
+      const id = F && typeof F.resolve === 'function' ? F.resolve(params.filter != null ? params.filter : params.name) : null;
+      if (!F || !id || typeof F.applyToCanvas !== 'function') return PS.cloneCanvas(src);
+      const intensity = params.intensity == null ? 100 : Number(params.intensity);
+      return F.applyToCanvas(src, id, intensity);
+    }
     if (type === 'blur') {
       const r = Math.max(0, Number(params.radius) || 0);
       return blurCopy(src, r);

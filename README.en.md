@@ -4,10 +4,10 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 52 tools](https://img.shields.io/badge/MCP-52%20tools-8b5cf6)](MCP.md)
+[![MCP: 54 tools](https://img.shields.io/badge/MCP-54%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **52 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
+PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **54 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
 
 > It is **not** a Photoshop replacement and **not** an image generator. It is a local-first image workbench designed to be operated by both humans and agents.
 
@@ -16,7 +16,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 ## Highlights
 
 - **Real editing, not a one-shot image API.** Layers, selections, brush / eraser / bucket, text, rectangle / ellipse, six adjustments, 40-step history, PNG / JPG export and `.pstudio` projects.
-- **Agent-native.** `--mcp` starts a stdio MCP server with 52 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
+- **Agent-native.** `--mcp` starts a stdio MCP server with 54 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
 - **Verified editing.** Document state now carries per-layer bbox and full text styles; `photo_snapshot` → edit → `photo_inspect` / `photo_assert` / `photo_diff`, with optional rollback on a failed assertion.
 - **Local intelligence.** Offline OCR (chi_sim + eng) detection / in-place text replacement / privacy redaction; local subject selection, background removal and replacement; PSD import/export. Everything stays on the machine.
 - **Non-destructive editing.** Adjustment layers, layer masks and layer groups.
@@ -32,7 +32,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - Layers: adjustment layers, masks from selection, layer groups.
 - Local: OCR detect / replace / redact; subject selection / background removal / replacement; PSD import / export.
 - Automation: recipes, templates, batch CLI, loopback HTTP MCP, in-app MCP onboarding dialog.
-- Tools: 52 MCP tools (37 also available to the in-app agent). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
+- Tools: 54 MCP tools (39 also available to the in-app agent), including the 25-filter offline filter gallery (`photo_list_filters` / `photo_apply_filter`). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 ## Two ways to use it
 
@@ -93,13 +93,13 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
-| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget; 37 tools available |
+| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget; 39 tools available |
 | Verified editing | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`; optional rollback; document state with bbox / text_style |
 | Non-destructive | adjustment layers; masks from selection; layer groups |
 | Local intelligence | offline OCR detect / replace / redact; subject selection, background removal / replacement |
 | PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
 | Recipes / batch | `.psrecipe`, six scene templates, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
-| MCP | 52 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
+| MCP | 54 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
 
 ## Install / run
 
@@ -188,7 +188,7 @@ app/                  Electron app
   index.html          UI (Chinese)
   styles.css
   js/engine.js        canvas / layers / selection / adjustments / history
-  js/app.js           UI events + 37 AI tools + MCP bridge
+  js/app.js           UI events + 39 AI tools + MCP bridge
   js/selftest.js      in-app selftest
   ai-harness.js       OpenAI Agents SDK harness
   mcp-server.js       MCP JSON-RPC core + stdio transport
@@ -202,7 +202,7 @@ app/                  Electron app
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / manual screenshots
 USER_MANUAL.*         Chinese user manual (MD / HTML / PDF)
-MCP.md                MCP protocol, 52 tools, verification
+MCP.md                MCP protocol, 54 tools, verification
 RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
@@ -238,7 +238,7 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 ## Docs
 
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
-- [MCP.md](MCP.md) — protocol, 52 tools, verification
+- [MCP.md](MCP.md) — protocol, 54 tools, verification
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 evidence
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — Doubao Agent setup (Chinese)

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-23T16:40:49.086Z",
+  "at": "2026-12-26T12:41:15.402Z",
   "passed": 50,
   "failed": 0,
   "total": 50,
@@ -10,12 +10,12 @@
       "detail": "{\"name\":\"photostudio\",\"version\":\"1.1.0\"}"
     },
     {
-      "name": "tools/list exposes 52 tools including all 1.1 additions",
+      "name": "tools/list exposes 54 tools including all 1.1 additions",
       "ok": true,
-      "detail": "count=52"
+      "detail": "count=54"
     },
     {
-      "name": "all 52 tool schemas are object schemas and names are unique",
+      "name": "all 54 tool schemas are object schemas and names are unique",
       "ok": true,
       "detail": ""
     },
@@ -242,7 +242,7 @@
     {
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
-      "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"outpu"
+      "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/a"
     },
     {
       "name": "MCP stdout contained only JSON-RPC lines",

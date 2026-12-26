@@ -77,8 +77,8 @@ try {
   const tl = await request('tools/list');
   const tools = (tl.result && tl.result.tools) || [];
   const names = tools.map((t) => t.name);
-  check('tools/list exposes 52 tools including all 1.1 additions', tools.length === 52 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project'].every((n) => names.includes(n)), 'count=' + tools.length);
-  check('all 52 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 52);
+  check('tools/list exposes 54 tools including all 1.1 additions', tools.length === 54 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project', 'photo_list_filters', 'photo_apply_filter'].every((n) => names.includes(n)), 'count=' + tools.length);
+  check('all 54 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 54);
 
   // ---------- A. document model, snapshot/diff, update_text ----------
   const shot = path.join(root, 'tests', 'fixtures', 'sample_board_red_boxes.png');
