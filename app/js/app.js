@@ -1951,7 +1951,7 @@
   function openAbout() {
     dom.infoTitle.textContent = "关于 PhotoStudio";
     dom.infoBody.innerHTML = `<div class="about-body">
-      <p><strong>PhotoStudio 1.1.0</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
+      <p><strong>PhotoStudio 1.2.0</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
       <p>所有功能都在本机运行：图层、选区、调整、历史记录、导出与 <code>.pstudio</code> 项目文件。应用自身不发起网络请求，也不加载外部 CDN、字体或脚本 — 本地规则版“文字编辑”从不联网。</p>
       <ul class="about-list">
         <li>演示文档：1600 × 1000 px，内置星云照片，并带一个可编辑的<strong>辉光</strong>图层。</li>

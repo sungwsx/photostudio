@@ -1,4 +1,4 @@
-/* PhotoStudio 1.1.0 — PSD 导入 / 导出模块（Node main-process，CommonJS，无 Electron 依赖）。
+/* PhotoStudio 1.2.0 — PSD 导入 / 导出模块（Node main-process，CommonJS，无 Electron 依赖）。
  *
  * 依赖：ag-psd@34.2.8（PSD 解析/写入）+ pngjs（图层 PNG 编解码）。
  * 不使用 node-canvas：ag-psd 的 useImageData 模式仍会调用内部的 createImageData 工厂，
@@ -724,7 +724,7 @@ async function writePsdFile(filePath, payload) {
     children,
     imageData: { width, height, data: composite },
     imageResources: {
-      versionInfo: { hasRealMergedData: true, writerName: 'PhotoStudio 1.1.0', readerName: 'PhotoStudio 1.1.0', fileVersion: 1 }
+      versionInfo: { hasRealMergedData: true, writerName: 'PhotoStudio 1.2.0', readerName: 'PhotoStudio 1.2.0', fileVersion: 1 }
     }
   };
   if (resolution !== undefined) {

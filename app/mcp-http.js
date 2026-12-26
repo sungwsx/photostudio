@@ -95,7 +95,7 @@ function createMcpHttpServer(options) {
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     if (req.method === 'GET' && path === '/health') {
       res.writeHead(200, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, cors));
-      res.end(JSON.stringify({ ok: true, name: 'photostudio', version: options.version || '1.1.0', transport: 'streamable-http', mcp_endpoint: '/mcp' }));
+      res.end(JSON.stringify({ ok: true, name: 'photostudio', version: options.version || '1.2.0', transport: 'streamable-http', mcp_endpoint: '/mcp' }));
       return;
     }
     if (path !== '/mcp' && path !== '/') {

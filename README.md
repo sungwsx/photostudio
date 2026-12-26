@@ -28,6 +28,13 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **内置 AI 助手。** OpenAI Agents SDK harness + 本机 Magpie 网关；流式、工具调用、破坏性操作审批、整轮撤销、上下文压缩。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
 
+## 1.2.0 新增：自动更新 · AI 选最佳照片 · 滤镜库
+
+- **自动更新**：启动约 8 秒后静默检查 GitHub Releases（`sungwsx/photostudio`），也可「帮助 → 检查更新…」手动检查；下载进度、`SHA256SUMS.txt` 校验，macOS 退出后替换 `.app` 并重启、Windows 退出后解压替换并重启；支持「跳过此版本」。
+- **AI 选最佳照片**：一次选 2–30 张同场景照片，本机六项评分排序 + 中文理由 / 警告 + 连拍相似分组；可选本机 Magpie「AI 精排」（离线自动降级）；MCP `photo_pick_best`。
+- **滤镜库**：25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），实时预览、0–100 强度、当前 / 所有图层，或保存为非破坏滤镜调整图层；MCP `photo_list_filters` / `photo_apply_filter`。
+- 工具总数：MCP **55 个**（`photo_*`）、内置 AI 助手 **39 个**；`docs/VERIFICATION-1.1.md` 与 [CHANGELOG.md](CHANGELOG.md) 记录完整清单与测试结果。
+
 ## 1.1.0 新增：可验证的 Agent 编辑
 
 - **文档模型**：`photo_get_document_state` 现在返回每层 `index` / `bbox`、完整 `text` + `text_style`、`has_mask`、`group_id`、`adjustment`、`layer_count` 与 `groups`。
@@ -131,11 +138,11 @@ cd app && npm run mcp
 
 ### 下载安装包
 
-预编译包在 [GitHub Releases · v1.1.0](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0)（本仓库不提交二进制文件）：
+预编译包在 [GitHub Releases · v1.2.0](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)（本仓库不提交二进制文件）：
 
-- macOS 13+（Intel x64）：`PhotoStudio-1.1.0-mac-x64.dmg` 或 `...zip`
-- Windows 10/11 x64：`PhotoStudio-1.1.0-win-x64.zip`
-- 旧版仍在 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
+- macOS 13+（Intel x64）：`PhotoStudio-1.2.0-mac-x64.dmg` 或 `...zip`
+- Windows 10/11 x64：`PhotoStudio-1.2.0-win-x64.zip`
+- 旧版仍在 [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
 > Windows 包是从 macOS 交叉构建的，**尚未在 Windows 实机验证**；首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
 

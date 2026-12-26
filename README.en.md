@@ -28,6 +28,13 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** Checks GitHub Releases for a newer version, downloads with progress, verifies `SHA256SUMS.txt`, and swaps + relaunches after exit on packaged macOS / Windows builds.
 
+## 1.2.0 highlights
+
+- **Auto-update.** Silent check ~8 s after launch against GitHub Releases (`sungwsx/photostudio`) or Help → Check for Updates…; download progress, `SHA256SUMS.txt` verification, swap-and-relaunch after exit on packaged macOS (`.app`) and Windows (zip), plus “skip this version”.
+- **AI best-photo picker.** Pick 2–30 photos of the same scene; local six-metric scoring with Chinese reasons / warnings and burst grouping; optional local Magpie “AI rank” (falls back offline); MCP `photo_pick_best`.
+- **Filter gallery.** 25 offline filters (classic / film / color / artistic / fx), live preview, 0–100 intensity, current / all layers, or a non-destructive filter adjustment layer; MCP `photo_list_filters` / `photo_apply_filter`.
+- Tool totals: **55 MCP tools** and **39 in-app AI tools**. See [CHANGELOG.md](CHANGELOG.md) for the full list and test evidence.
+
 ## 1.1.0 highlights
 
 - Document model: per-layer `index`, `bbox`, full `text`, `text_style`, `has_mask`, `group_id`, `adjustment`, `layer_count`, `groups`.
@@ -111,11 +118,11 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.1.0](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) (this repo does not commit binaries):
+Prebuilt binaries live on [GitHub Releases · v1.2.0](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.1.0-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.1.0-win-x64.zip`
-- Previous: [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
+- macOS 13+ (Intel x64): `PhotoStudio-1.2.0-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.2.0-win-x64.zip`
+- Previous: [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
 

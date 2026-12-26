@@ -1,13 +1,13 @@
 # PhotoStudio MCP server（stdio + loopback HTTP）
 
-2026-12-24 · 1.1.0 · 给电脑上的外部 Agent（豆包 Agent 等）调用
+2026-12-26 · 1.2.0 · 给电脑上的外部 Agent（豆包 Agent 等）调用
 
 ## 结论
 
 PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，1.1.0 的 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**，以及 **选最佳照片（`photo_pick_best`）**。MCP 模式**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者。
 
 - **55 个 `photo_*` 工具**（1.0 的 22 个 + 1.1.0 的 30 个 + 选最佳照片 `photo_pick_best` + 滤镜库 `photo_list_filters` / `photo_apply_filter`）；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
-- Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.1.0-win-x64.zip`（仓库不提交二进制）
+- Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.2.0-win-x64.zip`（仓库不提交二进制）
 - 豆包接入步骤：[DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)
 - 独立协议 E2E：`tests/e2e_mcp.mjs` → **18 / 18**；`tests/e2e_mcp_v11.mjs` → **54 / 54**；HTTP E2E → **8 / 8**（见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)）
 
@@ -31,7 +31,7 @@ curl http://127.0.0.1:3845/health
 ```
 
 - `POST /mcp`：JSON-RPC 2.0（单条或 batch）；`initialize` 响应带 `Mcp-Session-Id` 头，后续请求可回带。通知返回 202 空 body。
-- `GET /health`：`{ok:true,name:"photostudio",version:"1.1.0",transport:"streamable-http"}`。
+- `GET /health`：`{ok:true,name:"photostudio",version:"1.2.0",transport:"streamable-http"}`。
 - 只监听 127.0.0.1；只接受 loopback 连接与 loopback `Host` / `Origin`（防 DNS rebinding）。CORS 允许 localhost 来源。
 - `GET /mcp` → 405；`DELETE /mcp` → 204 结束会话；无 SSE GET 流。
 - App 右上角 **接入 MCP → HTTP 模式** 会显示可直接复制的命令和 URL。
@@ -53,7 +53,7 @@ curl http://127.0.0.1:3845/health
 
 1. `main.js` 解析 `--mcp` → 创建隐藏窗口（`show:false`、`skipTaskbar:true`），仍是原来的 `index.html` + `js/app.js` + `js/engine.js`。
 2. `mcp-server.js` 监听 stdin：**newline-delimited JSON-RPC 2.0**。stdout 只写 JSON-RPC 响应；诊断写 stderr。
-3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.1.0'}`、`instructions`（中文工作流说明）。
+3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.2.0'}`、`instructions`（中文工作流说明）。
 4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 55 个 MCP 工具（JSON Schema）。
 5. `tools/call` → `window.PhotoStudioMcp.call(name,args)` 在 renderer 中调用原来的 `AI_TOOL_HANDLERS`（同一套像素引擎/历史）；工具调用按队列串行执行。
 6. 文件路径操作在 main：`photo_open_image` 读文件为 data URL → renderer `mcpOpenImage`；`photo_replace_*_with_image` 把 `image_path` 读成 data URL → 临时 attachment → 调 `replace_red_boxes_with_image` / `replace_region_with_image`；`photo_export_image` 从 renderer 取合成 data URL → main 写文件。
@@ -223,7 +223,7 @@ HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/
 ## Windows 构建
 
 - 运行时：Electron 45.8.2 **win32-x64**（`electron-v45.8.2-win32-x64.zip`，sha256 `995589…3b3`）。
-- 包内容：`PhotoStudio-win-x64/PhotoStudio.exe`（PE32+ x64；用 resedit-cli 替换图标 + FileDescription/ProductName/版本 1.1.0.0）、`resources/app/`（main / ai-harness / mcp-server / mcp-http / ocr / psd / preload / html / css / js / recipes / assets / node_modules）、`README-Windows.md/.txt`、`mcp-config.example.json`。
+- 包内容：`PhotoStudio-win-x64/PhotoStudio.exe`（PE32+ x64；用 resedit-cli 替换图标 + FileDescription/ProductName/版本 1.2.0.0）、`resources/app/`（main / ai-harness / mcp-server / mcp-http / ocr / psd / preload / html / css / js / recipes / assets / node_modules）、`README-Windows.md/.txt`、`mcp-config.example.json`。
 - 大小：约 250 MB zip（新增 OCR traineddata 与 PSD 依赖）；解压后约 560 MB。
 - 未做代码签名（与 macOS 的 ad-hoc 一样）；Windows 首次打开可能需要 SmartScreen “更多信息 → 仍要运行”。
 - **未在 Windows 实机运行过**：这台机器是 macOS，没有 Windows 环境。源码只使用了跨平台 API（`process.platform` 分支、path、Electron menu roles）；Windows 包在 macOS 上做过 zip 完整性/内容哈希检查。第一次给朋友用时如果报错，请把截图或 stderr 发回来。

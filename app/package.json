@@ -1,7 +1,7 @@
 {
   "name": "photostudio",
   "productName": "PhotoStudio",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "PhotoStudio — a local, offline, Chinese-first Photoshop-style image editor for macOS and Windows, with a 55-tool MCP server, verified edits, batch recipes, local OCR and PSD import/export.",
   "main": "main.js",
   "private": true,

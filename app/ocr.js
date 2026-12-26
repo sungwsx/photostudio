@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * PhotoStudio 1.1.0 — local, offline OCR module for the Electron main process.
+ * PhotoStudio 1.2.0 — local, offline OCR module for the Electron main process.
  *
  * Public API (CommonJS):
  *   const ocr = require('./ocr');

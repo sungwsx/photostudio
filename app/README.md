@@ -344,7 +344,7 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 - **HTTP transport** — `--mcp-http --mcp-port 3845` serves Streamable HTTP on 127.0.0.1 (POST /mcp, GET /health) for clients that only accept a URL.
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
-- Windows build: GitHub Releases `PhotoStudio-1.1.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
+- Windows build: GitHub Releases `PhotoStudio-1.2.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
 - E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (54), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (31), `node ../tests/e2e_ui_updater.mjs` (20) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (63).
 
 ## 12. Self-test

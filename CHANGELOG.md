@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0] — 2026-12-26
+
+Three new capabilities: in-app auto-update from GitHub Releases, an AI best-photo
+picker for bursts / same-scene shots, and a 25-filter offline filter gallery with
+non-destructive filter adjustment layers. MCP grows to **55 tools** and the in-app
+AI assistant to **39 tools**.
 
 ### Added — filter gallery (滤镜库)
 

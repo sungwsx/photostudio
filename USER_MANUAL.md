@@ -1,6 +1,6 @@
 # PhotoStudio 使用手册
 
-**版本 1.1.0 · 2026-12-24**  
+**版本 1.2.0 · 2026-12-26**  
 适用：macOS 13 及以上（Intel x64）· Windows 10 / 11（x64）
 
 > PhotoStudio 是一个本地、离线、全中文的 Photoshop 风格图像编辑器。你可以手动用图层、选区、画笔、文字和调整来修图；也可以用内置 AI 助手对话式编辑；还可以把它当成一个本地 MCP 工具，让豆包 Agent 在对话里直接改图。
@@ -40,7 +40,7 @@
 
 ### macOS
 
-1. 从 GitHub Releases 下载 `PhotoStudio-1.1.0-mac-x64.dmg`（或解压 `PhotoStudio-1.1.0-mac-x64.zip`）。
+1. 从 GitHub Releases 下载 `PhotoStudio-1.2.0-mac-x64.dmg`（或解压 `PhotoStudio-1.2.0-mac-x64.zip`）。
 2. 把 `PhotoStudio.app` 拖到「应用程序」文件夹。
 3. 双击打开。第一次可能被 Gatekeeper 拦：右键 `PhotoStudio.app` → **打开** → 再确认一次；或在终端运行：
    `xattr -dr com.apple.quarantine /Applications/PhotoStudio.app`
@@ -52,7 +52,7 @@
 
 ### Windows
 
-1. 解压 `PhotoStudio-1.1.0-win-x64.zip` 到一个固定目录，例如：
+1. 解压 `PhotoStudio-1.2.0-win-x64.zip` 到一个固定目录，例如：
    `C:\PhotoStudio\PhotoStudio-win-x64\`
 2. 双击 `PhotoStudio.exe`。**不要只把 exe 单独拖走**——旁边 `resources\` 目录必须一起保留。
 3. 首次运行可能弹 Windows SmartScreen（应用未签名）：点 **更多信息 → 仍要运行**。
@@ -615,7 +615,7 @@ PhotoStudio 打包版可以直接检查并安装 GitHub Releases 上的新版本
 
 ---
 
-*PhotoStudio 1.1.0 · 2026-12-24*
+*PhotoStudio 1.2.0 · 2026-12-26*
 
 ## 17. 选最佳照片（AI 选片）
 

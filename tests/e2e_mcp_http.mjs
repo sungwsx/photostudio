@@ -43,7 +43,7 @@ try {
   r = await fetch(srvUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'http-e2e', version: '1.1' } } }) });
   d = await r.json();
   const sid = r.headers.get('mcp-session-id');
-  check('initialize over HTTP returns serverInfo 1.1.0 and a session id', r.status === 200 && d.result.serverInfo.name === 'photostudio' && d.result.serverInfo.version === '1.1.0' && Boolean(sid), JSON.stringify({ sid, si: d.result && d.result.serverInfo }));
+  check('initialize over HTTP returns serverInfo 1.2.0 and a session id', r.status === 200 && d.result.serverInfo.name === 'photostudio' && d.result.serverInfo.version === '1.2.0' && Boolean(sid), JSON.stringify({ sid, si: d.result && d.result.serverInfo }));
 
   r = await fetch(srvUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sid }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) });
   d = await r.json();

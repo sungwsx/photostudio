@@ -72,7 +72,7 @@ function near(actual, expected, tol = 3) { return Math.abs(actual - expected) <=
 
 try {
   const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'photostudio-v11-e2e', version: '1.1' } });
-  check('initialize reports serverInfo photostudio 1.1.0', init.result && init.result.serverInfo && init.result.serverInfo.name === 'photostudio' && init.result.serverInfo.version === '1.1.0', JSON.stringify(init.result && init.result.serverInfo));
+  check('initialize reports serverInfo photostudio 1.2.0', init.result && init.result.serverInfo && init.result.serverInfo.name === 'photostudio' && init.result.serverInfo.version === '1.2.0', JSON.stringify(init.result && init.result.serverInfo));
   notify('notifications/initialized');
   const tl = await request('tools/list');
   const tools = (tl.result && tl.result.tools) || [];

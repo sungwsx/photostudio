@@ -22,7 +22,7 @@ const path = require('node:path');
 const os = require('node:os');
 
 const PROTOCOL_VERSION = '2025-06-18';
-const SERVER_INFO = { name: 'photostudio', version: '1.1.0' };
+const SERVER_INFO = { name: 'photostudio', version: '1.2.0' };
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
 

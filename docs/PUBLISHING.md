@@ -5,7 +5,7 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0` and `v1.1.0`).
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0` and `v1.2.0`).
 - The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
   scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
   for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`
@@ -32,7 +32,7 @@ Suggested repository description:
 Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
 `photoshop-alternative`, `chinese`, `windows`, `macos`, `local-first`.
 
-## Release checklist (v1.1.0)
+## Release checklist (v1.2.0)
 
 1. `cd app && npm ci && npm run build` — syntax checks (now includes mcp-http / ocr / psd).
 2. `cd app && npm run selftest` — 369 checks at 1440; `npm run selftest -- --size=1040x615` — 374.
@@ -42,11 +42,11 @@ Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
    `PhotoStudio.app`, zip and DMG (see below).
 6. Rebuild the Windows zip (see below) and record SHA-256 for all assets in
    `SHA256SUMS.txt`.
-7. Create GitHub Release `v1.1.0` and upload:
+7. Create GitHub Release `v1.2.0` and upload:
 
-   - `PhotoStudio-1.1.0-mac-x64.dmg`
-   - `PhotoStudio-1.1.0-mac-x64.zip`
-   - `PhotoStudio-1.1.0-win-x64.zip`
+   - `PhotoStudio-1.2.0-mac-x64.dmg`
+   - `PhotoStudio-1.2.0-mac-x64.zip`
+   - `PhotoStudio-1.2.0-win-x64.zip`
    - `SHA256SUMS.txt`
 
 8. Verify the Release page links from README and check repository About / topics.
@@ -59,7 +59,7 @@ cd app
 npm ci
 npm run package          # → app/dist/PhotoStudio.app
 cd ..
-ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.1.0-mac-x64.zip
+ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.2.0-mac-x64.zip
 ```
 
 DMG (staging folder with an `Applications` symlink):
@@ -68,7 +68,7 @@ DMG (staging folder with an `Applications` symlink):
 mkdir -p /tmp/photostudio-dmg-stage
 ditto app/dist/PhotoStudio.app /tmp/photostudio-dmg-stage/PhotoStudio.app
 ln -sfn /Applications /tmp/photostudio-dmg-stage/Applications
-hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.1.0-mac-x64.dmg
+hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.2.0-mac-x64.dmg
 ```
 
 The packaged app is ad-hoc signed (`codesign --force --deep --sign -`).
@@ -95,7 +95,7 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    npx --yes resedit-cli@3.1.1 PhotoStudio.exe --out PhotoStudio-patched.exe \
      --ignore-signed --delete-allicon --icon app/assets/PhotoStudio.ico \
      --file-description PhotoStudio --product-name PhotoStudio \
-     --file-version 1.1.0.0 --product-version 1.1.0.0 \
+     --file-version 1.2.0.0 --product-version 1.2.0.0 \
      --internal-name PhotoStudio --original-filename PhotoStudio.exe
    ```
 

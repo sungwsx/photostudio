@@ -1,13 +1,13 @@
 {
-  "at": "2026-12-26T12:48:17.353Z",
+  "at": "2026-12-26T13:54:14.133Z",
   "passed": 54,
   "failed": 0,
   "total": 54,
   "checks": [
     {
-      "name": "initialize reports serverInfo photostudio 1.1.0",
+      "name": "initialize reports serverInfo photostudio 1.2.0",
       "ok": true,
-      "detail": "{\"name\":\"photostudio\",\"version\":\"1.1.0\"}"
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.2.0\"}"
     },
     {
       "name": "tools/list exposes 55 tools including all 1.1 additions, photo_pick_best and the filter tools",
@@ -242,12 +242,12 @@
     {
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
-      "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/a"
+      "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"outpu"
     },
     {
       "name": "photo_pick_best ranks the sharp photo first with reasons and warnings",
       "ok": true,
-      "detail": "{\"ok\":true,\"count\":3,\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":100,\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"]},\"summary\":\"推荐「sharp.png」（100 分）：清晰度"
+      "detail": "{\"ok\":true,\"count\":3,\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":100,\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"]},\"summary\":\"推荐「sharp.png」（100 分）：清晰度高（细节 100"
     },
     {
       "name": "photo_pick_best flags the blurred and over-exposed photos",
