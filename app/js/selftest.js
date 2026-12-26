@@ -773,6 +773,17 @@
       check('About dialog explains local/offline behaviour and the AI exception', dom.dialogInfo.hidden === false && /本地离线/.test(dom.infoBody.textContent) && /不发起网络请求/.test(dom.infoBody.textContent) && /只有当你打开 AI 助手/.test(dom.infoBody.textContent) && /当前画布的 JPEG 截图/.test(dom.infoBody.textContent) && /Magpie/.test(dom.infoBody.textContent));
       dom.dialogInfo.querySelector('[data-close]').click(); await raf();
       check('Done button closes the info dialog', dom.dialogInfo.hidden === true && D.state.modal === null);
+      // software update dialog (no network in selftest: state-only refresh)
+      await D.openUpdateDialog({ autoCheck: false }); await raf();
+      check('Software update dialog shows the current version and a check button',
+        dom.dialogUpdate.hidden === false && /^v\d+\.\d+\.\d+$/.test(dom.updateCurrent.textContent) && Boolean(dom.updateCheck) && dom.updateCheck.textContent.includes('检查更新'),
+        `${dom.dialogUpdate.hidden} / ${dom.updateCurrent.textContent}`);
+      escape(); await raf();
+      check('Escape closes the software update dialog', dom.dialogUpdate.hidden === true && D.state.modal === null);
+      const helpTrigger = dom.menuTriggers.find((b) => b.dataset.menu === 'help');
+      helpTrigger.click(); await raf();
+      check('Help menu lists 检查更新…', dom.menuDropdown.textContent.includes('检查更新'));
+      escape(); await raf();
       // mode pills
       dom.modePro.click(); await raf();
       check('Pro Editor pill activates and explains workspace', D.state.mode === 'pro' && dom.modePro.classList.contains('active') && /专业编辑/.test(toastText()));

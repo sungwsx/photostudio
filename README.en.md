@@ -4,10 +4,10 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 54 tools](https://img.shields.io/badge/MCP-54%20tools-8b5cf6)](MCP.md)
+[![MCP: 55 tools](https://img.shields.io/badge/MCP-55%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **54 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
+PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **55 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
 
 > It is **not** a Photoshop replacement and **not** an image generator. It is a local-first image workbench designed to be operated by both humans and agents.
 
@@ -16,14 +16,17 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 ## Highlights
 
 - **Real editing, not a one-shot image API.** Layers, selections, brush / eraser / bucket, text, rectangle / ellipse, six adjustments, 40-step history, PNG / JPG export and `.pstudio` projects.
-- **Agent-native.** `--mcp` starts a stdio MCP server with 54 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
+- **Agent-native.** `--mcp` starts a stdio MCP server with 55 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
 - **Verified editing.** Document state now carries per-layer bbox and full text styles; `photo_snapshot` → edit → `photo_inspect` / `photo_assert` / `photo_diff`, with optional rollback on a failed assertion.
 - **Local intelligence.** Offline OCR (chi_sim + eng) detection / in-place text replacement / privacy redaction; local subject selection, background removal and replacement; PSD import/export. Everything stays on the machine.
 - **Non-destructive editing.** Adjustment layers, layer masks and layer groups.
+- **25 offline filters.** Filter → Filter Gallery…: thumbnail grid with live preview, 0–100 intensity, current-layer / all-layers scope, or save as a non-destructive filter adjustment layer; `photo_list_filters` / `photo_apply_filter`.
+- **AI best-photo picker.** Pick 2–30 photos of the same scene; local scoring of sharpness / exposure / contrast / color / composition / noise with Chinese reasons and burst de-duplication; optional “AI rank” via the local Magpie vision model (falls back to local scores offline); keep the best, open it as a document or save copies.
 - **Recipes & batch.** Six scene templates, `.psrecipe` JSON recipes, `photo_batch_apply` and a `--batch` CLI.
 - **Chinese-first.** The UI, manual and most docs are in Chinese; this English README is for the international GitHub audience.
 - **Built-in AI assistant.** OpenAI Agents SDK harness + a local Magpie gateway: streaming, tool calls, approval for destructive edits, per-turn undo and context compaction.
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
+- **Auto-update.** Checks GitHub Releases for a newer version, downloads with progress, verifies `SHA256SUMS.txt`, and swaps + relaunches after exit on packaged macOS / Windows builds.
 
 ## 1.1.0 highlights
 
@@ -32,7 +35,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - Layers: adjustment layers, masks from selection, layer groups.
 - Local: OCR detect / replace / redact; subject selection / background removal / replacement; PSD import / export.
 - Automation: recipes, templates, batch CLI, loopback HTTP MCP, in-app MCP onboarding dialog.
-- Tools: 54 MCP tools (39 also available to the in-app agent), including the 25-filter offline filter gallery (`photo_list_filters` / `photo_apply_filter`). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
+- Tools: 55 MCP tools (39 also available to the in-app agent), including the 25-filter offline filter gallery (`photo_list_filters` / `photo_apply_filter`) and the AI best-photo picker (`photo_pick_best`). See [CHANGELOG.md](CHANGELOG.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 ## Two ways to use it
 
@@ -90,16 +93,19 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Selections | rectangle / ellipse / lasso, new/add/subtract/intersect, feather, anti-alias, invert, clear selected pixels, crop to selection |
 | Tools | move, marquee, lasso, crop, eyedropper, brush, eraser, bucket, text, rectangle/ellipse, hand, zoom |
 | Adjustments | brightness/contrast, hue/saturation, invert, desaturate, Gaussian blur, sharpen; active layer or all layers |
+| Filter gallery | 25 offline filters (classic / film / color / artistic / fx); 0–100 intensity; thumbnails + live preview; current layer / all layers / filter adjustment layer; `photo_list_filters` / `photo_apply_filter` |
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
 | Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget; 39 tools available |
 | Verified editing | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`; optional rollback; document state with bbox / text_style |
 | Non-destructive | adjustment layers; masks from selection; layer groups |
+| AI best photo | score 2–30 same-scene photos (sharpness / exposure / contrast / color / composition / noise), burst-similarity groups, AI ranking (local Magpie, offline fallback), keep-checkboxes / save copies / open as document; `photo_pick_best` |
 | Local intelligence | offline OCR detect / replace / redact; subject selection, background removal / replacement |
 | PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
 | Recipes / batch | `.psrecipe`, six scene templates, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
-| MCP | 54 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
+| MCP | 55 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
+| Auto-update | checks GitHub Releases (semver), picks the platform/arch asset, downloads with progress, verifies `SHA256SUMS.txt`, then swaps and relaunches after exit on macOS / Windows; remembers “skip this version” |
 
 ## Install / run
 
@@ -140,7 +146,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 
 | Test | Result | What it covers |
 | --- | --- | --- |
-| In-app selftest (1440 / 1040) | **366 / 366** · **371 / 371** | Electron window, UI, canvas, tools, attachments, fake AI |
+| In-app selftest (1440 / 1040) | **369 / 369** · **374 / 374** | Electron window, UI, canvas, tools, attachments, fake AI |
 | Packaged selftest | **366 / 366** | packaged macOS app |
 | Packaged MCP E2E | **18 / 18** · **50 / 50** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
@@ -148,24 +154,36 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | Upload + red-box E2E | **16 / 16** | real Magpie; fully synthetic sample board + STARFALL replacement print |
 | AI offline path | **4 / 4** | graceful degradation when Magpie is unreachable |
 | MCP stdio E2E | **18 / 18** | original 22-tool flow; no LLM |
-| **MCP v1.1 feature E2E** | **50 / 50** | document model, snapshots/assert/diff, adjustment layers, masks, groups, OCR, background, PSD, recipes/batch |
+| **MCP v1.1 feature E2E** | **54 / 54** | document model, snapshots/assert/diff, adjustment layers, masks, groups, OCR, background, PSD, recipes/batch, `photo_pick_best` |
 | **MCP loopback HTTP E2E** | **8 / 8** | real `--mcp-http` process: initialize / tools/list / tools/call / health |
 | **UI v1.1 E2E** | **14 / 14** | MCP dialog, templates, adjustment checkbox, mask/group buttons, OCR dialog |
 | **Batch CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`, six output sizes verified |
 | **OCR unit** | **42 / 42** | real tesseract.js Chinese / English fixtures; corrupt / timeout recovery |
 | **PSD unit** | **111 / 111** | ag-psd round-trip: layers, blend modes, alpha, groups, bad input |
 | **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
+| **Filter unit** | **49 / 49** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases |
+| **Filter UI E2E** | **46 / 46** | real Electron: gallery dialog, categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools |
+| **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
+| **Best-photo UI E2E** | **31 / 31** | real Electron: multi-select upload, score cards, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
+| **Updater unit** | **63 / 63** | plain Node + mock HTTP: semver, asset pick, checksum, progress, skip version, staged install / helper script |
+| **Updater UI E2E** | **20 / 20** | real Electron + mock Releases: menu / dialog / progress / dev-mode hint / checksum failure refuses install / offline hint / auto-check & skip / zero renderer network calls |
 
 ```bash
 # from repo root
 node tests/e2e_photostudio.mjs     # 39
 node tests/e2e_mcp.mjs             # 18
-node tests/e2e_mcp_v11.mjs         # 50
+node tests/e2e_mcp_v11.mjs         # 54
 node tests/e2e_mcp_http.mjs        # 8 (real Electron --mcp-http)
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
 node tests/test-mcp-http.mjs       # 13 (plain Node)
 node tests/test-ocr.mjs            # 42
+node tests/test-filters.mjs        # 49 (plain Node, filter engine)
+node tests/e2e_filters.mjs         # 46 (Playwright Electron, filter gallery)
+node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
+node tests/e2e_best_photo.mjs      # 31 (Playwright Electron, best-photo UI)
+node tests/test-updater.mjs        # 63 (plain Node, mock HTTP)
+node tests/e2e_ui_updater.mjs      # 20 (Playwright Electron + mock Releases)
 node tests/test-psd.mjs            # 111
 node tests/e2e_ai_offline.mjs      # 4
 node tests/e2e_ai.mjs              # 28, needs Magpie
@@ -184,11 +202,15 @@ Test fixtures are fully synthetic: the sample board has fictional names, prices 
 ```text
 app/                  Electron app
   main.js             main process: window, IPC, --mcp / --mcp-http / --batch
+  updater.js          main process: GitHub Releases check / download / SHA256 verify / swap helper
   preload.js          contextBridge: window.photoStudio
   index.html          UI (Chinese)
   styles.css
   js/engine.js        canvas / layers / selection / adjustments / history
+  filters.js          25 pure-JS offline filters (UMD, require-able in Node for unit tests)
+  best-photo.js       best-photo scoring engine (plain JS, offline, unit-testable)
   js/app.js           UI events + 39 AI tools + MCP bridge
+  js/feature-filters.js filter gallery dialog: thumbnails / live preview / intensity / apply / filter adjustment layer
   js/selftest.js      in-app selftest
   ai-harness.js       OpenAI Agents SDK harness
   mcp-server.js       MCP JSON-RPC core + stdio transport
@@ -202,7 +224,7 @@ app/                  Electron app
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / manual screenshots
 USER_MANUAL.*         Chinese user manual (MD / HTML / PDF)
-MCP.md                MCP protocol, 54 tools, verification
+MCP.md                MCP protocol, 55 tools, verification
 RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
@@ -225,7 +247,7 @@ scripts/              repo check scripts
 
 ## Security & privacy
 
-- The app makes no network calls by itself. Only the AI assistant sends prompts, document summaries, a canvas JPEG (toggleable) and uploaded attachments to the local Magpie gateway, which may route to a model provider.
+- The renderer makes no network calls. Only two main-process paths touch the network: the AI assistant sends prompts, document summaries, a canvas JPEG (toggleable) and uploaded attachments to the local Magpie gateway (which may route to a model provider); the updater checks / downloads GitHub Releases (`api.github.com` / `github.com`) and verifies the archive with the release's `SHA256SUMS.txt`. Development runs (`npm start`) only prompt and never replace the app.
 - MCP mode does not call a model or the network; it reads/writes only local paths passed to its tools. Only point it at trusted files.
 - No account, telemetry or cloud sync.
 - Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
@@ -238,7 +260,7 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 ## Docs
 
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
-- [MCP.md](MCP.md) — protocol, 54 tools, verification
+- [MCP.md](MCP.md) — protocol, 55 tools, verification
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 evidence
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — Doubao Agent setup (Chinese)

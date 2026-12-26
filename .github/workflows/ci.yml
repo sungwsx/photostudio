@@ -30,10 +30,12 @@ jobs:
         run: |
           node scripts/check-links.mjs
           node scripts/check-hygiene.mjs
-      - name: Pure-Node unit tests (HTTP transport, PSD)
+      - name: Pure-Node unit tests (HTTP transport, PSD, best photo, filters)
         run: |
           node tests/test-mcp-http.mjs
           node tests/test-psd.mjs
+          node tests/test-best-photo.mjs
+          node tests/test-filters.mjs
 
   mcp-e2e:
     name: MCP + v1.1 E2E (Linux xvfb)
@@ -53,7 +55,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: MCP stdio E2E (18 checks, no LLM)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp.mjs
-      - name: MCP v1.1 feature E2E (50 checks)
+      - name: MCP v1.1 feature E2E (54 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_v11.mjs
       - name: MCP loopback HTTP E2E (8 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_http.mjs
@@ -61,3 +63,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_batch_cli.mjs
       - name: UI v1.1 E2E (14 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_v11.mjs
+      - name: Best-photo picker UI E2E (31 checks)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_best_photo.mjs
+      - name: Filter gallery UI E2E (46 checks)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_filters.mjs

@@ -4,12 +4,12 @@
 
 ## 结论
 
-PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，以及 1.1.0 的 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**。MCP 模式**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者。
+PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，1.1.0 的 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**，以及 **选最佳照片（`photo_pick_best`）**。MCP 模式**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者。
 
-- 1.1.0：**52 个 `photo_*` 工具**，滤镜库再加 2 个（共 **54 个**）；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
+- **55 个 `photo_*` 工具**（1.0 的 22 个 + 1.1.0 的 30 个 + 选最佳照片 `photo_pick_best` + 滤镜库 `photo_list_filters` / `photo_apply_filter`）；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
 - Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.1.0-win-x64.zip`（仓库不提交二进制）
 - 豆包接入步骤：[DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)
-- 独立协议 E2E：`tests/e2e_mcp.mjs` → **18 / 18**；`tests/e2e_mcp_v11.mjs` → **50 / 50**；HTTP E2E → **8 / 8**（见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)）
+- 独立协议 E2E：`tests/e2e_mcp.mjs` → **18 / 18**；`tests/e2e_mcp_v11.mjs` → **54 / 54**；HTTP E2E → **8 / 8**（见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)）
 
 ## 启动方式
 
@@ -54,7 +54,7 @@ curl http://127.0.0.1:3845/health
 1. `main.js` 解析 `--mcp` → 创建隐藏窗口（`show:false`、`skipTaskbar:true`），仍是原来的 `index.html` + `js/app.js` + `js/engine.js`。
 2. `mcp-server.js` 监听 stdin：**newline-delimited JSON-RPC 2.0**。stdout 只写 JSON-RPC 响应；诊断写 stderr。
 3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.1.0'}`、`instructions`（中文工作流说明）。
-4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 54 个 MCP 工具（JSON Schema）。
+4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 55 个 MCP 工具（JSON Schema）。
 5. `tools/call` → `window.PhotoStudioMcp.call(name,args)` 在 renderer 中调用原来的 `AI_TOOL_HANDLERS`（同一套像素引擎/历史）；工具调用按队列串行执行。
 6. 文件路径操作在 main：`photo_open_image` 读文件为 data URL → renderer `mcpOpenImage`；`photo_replace_*_with_image` 把 `image_path` 读成 data URL → 临时 attachment → 调 `replace_red_boxes_with_image` / `replace_region_with_image`；`photo_export_image` 从 renderer 取合成 data URL → main 写文件。
 7. 每次工具调用返回 MCP 结果：`{content:[{type:'text', text:JSON.stringify(result)}], isError:boolean}`。`photo_get_preview` 额外返回 `{type:'image', data:base64, mimeType:'image/jpeg'}`，并把预览写到 `%TEMP%/photostudio-mcp-preview-<pid>.jpg`（文本里有 `preview_path`）。
@@ -71,7 +71,7 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 - 请求按顺序串行；同一时刻一个文档窗口。
 - 示例：见 `tests/e2e_mcp.mjs` 的原始 JSON-RPC 客户端。
 
-## 54 个工具（1.0 原有 22 个 + 1.1 新增 30 个 + 滤镜库 2 个）
+## 55 个工具（1.0 原有 22 个 + 1.1 新增 30 个 + 选最佳照片 1 个 + 滤镜库 2 个）
 
 | 工具 | 说明 |
 | --- | --- |
@@ -137,6 +137,30 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 
 > 配方格式、内置模板与 CLI 用法见 [RECIPES.md](<RECIPES.md>)。
 
+### 选最佳照片（1）
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_pick_best` | 对 2–30 张同场景 / 连拍照片做本机离线评分并选出最佳保留：`paths` = 本地图片绝对路径数组；可选 `similar_threshold`（dHash 汉明距离 0–16，默认 6）。**只读**，不打开也不修改任何文档。返回 `best`（路径 / 名称 / 总分 / 理由）、`ranking`（rank、path、name、total、六项 `scores`：sharpness / exposure / contrast / color / composition / noise、`reasons`、`warnings`、`similar_to`）、`groups`（连拍相似分组）与 `weights`。完全离线（清晰度 = 拉普拉斯方差并扣除噪声贡献、曝光、对比度、色彩丰富度、构图、噪点；同批相对清晰度加成；dHash 相似去重）。 |
+
+```json
+{ "name": "photo_pick_best",
+  "arguments": { "paths": ["/Users/me/Pictures/burst-1.jpg", "/Users/me/Pictures/burst-2.jpg", "/Users/me/Pictures/burst-3.jpg"] } }
+```
+
+返回示例（节选）：
+
+```json
+{ "ok": true, "count": 3,
+  "best": { "name": "burst-2.jpg", "total": 88.4, "reasons": ["清晰度高（细节 91 分，组内最清晰）", "曝光均衡（平均亮度 49%，过曝 0.4%）"] },
+  "summary": "推荐「burst-2.jpg」（88.4 分）：…",
+  "ranking": [
+    { "rank": 1, "name": "burst-2.jpg", "total": 88.4, "scores": { "sharpness": 91, "exposure": 86, "composition": 78, "color": 70, "noise": 84, "contrast": 72 }, "reasons": ["…"], "warnings": [], "similar_to": [] },
+    { "rank": 2, "name": "burst-1.jpg", "total": 71.2, "scores": { "…": 0 }, "reasons": ["…"], "warnings": ["与 #1「burst-2.jpg」高度相似（连拍重复）"], "similar_to": [{ "name": "burst-2.jpg", "rank": 1 }] }
+  ],
+  "groups": [{ "ids": ["p2", "p1"], "names": ["burst-2.jpg", "burst-1.jpg"], "bestId": "p2" }] }
+```
+
 ### 滤镜库新增的 2 个工具
 
 | 工具 | 说明 |
@@ -144,9 +168,9 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 | `photo_list_filters` | 只读：列出 25 款内置离线滤镜（id、中文名、英文名、分类、说明、默认强度）；不需要打开文档 |
 | `photo_apply_filter` | 应用预设滤镜：`filter`（id 或中文名，如 `vintage` / `复古`）、`intensity` 0..100（省略 = 滤镜默认强度）、`layer_id`（省略 = 当前图层；`"all"` = 所有非调整图层）、`as_layer: true` 新建非破坏滤镜调整图层（`name` 可命名）；历史步骤 `AI: 滤镜 · <名称>` |
 
-### 完整工具名（54）
+### 完整工具名（55）
 
-`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, `photo_replace_region_with_image`, `photo_replace_red_boxes_with_image`, `photo_new_document`, `photo_close_document`, `photo_save_project`, `photo_import_psd`, `photo_export_psd`, `photo_apply_recipe`, `photo_list_templates`, `photo_batch_apply`, `photo_apply_adjustment`, `photo_set_layer_properties`, `photo_select_layer`, `photo_add_layer`, `photo_duplicate_layer`, `photo_delete_layer`, `photo_add_text`, `photo_add_shape`, `photo_move_layer`, `photo_crop_document`, `photo_set_selection`, `photo_find_red_boxes`, `photo_snapshot`, `photo_list_snapshots`, `photo_restore_snapshot`, `photo_inspect`, `photo_assert`, `photo_diff`, `photo_update_text`, `photo_resize_document`, `photo_add_adjustment_layer`, `photo_update_adjustment_layer`, `photo_add_mask`, `photo_remove_mask`, `photo_create_group`, `photo_set_group_properties`, `photo_set_layer_group`, `photo_remove_group`, `photo_select_subject`, `photo_remove_background`, `photo_replace_background`, `photo_detect_text`, `photo_replace_text`, `photo_redact_sensitive`, `photo_list_filters`, `photo_apply_filter`.
+`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, `photo_replace_region_with_image`, `photo_replace_red_boxes_with_image`, `photo_new_document`, `photo_close_document`, `photo_save_project`, `photo_import_psd`, `photo_export_psd`, `photo_apply_recipe`, `photo_list_templates`, `photo_batch_apply`, `photo_apply_adjustment`, `photo_set_layer_properties`, `photo_select_layer`, `photo_add_layer`, `photo_duplicate_layer`, `photo_delete_layer`, `photo_add_text`, `photo_add_shape`, `photo_move_layer`, `photo_crop_document`, `photo_set_selection`, `photo_find_red_boxes`, `photo_snapshot`, `photo_list_snapshots`, `photo_restore_snapshot`, `photo_inspect`, `photo_assert`, `photo_diff`, `photo_update_text`, `photo_resize_document`, `photo_add_adjustment_layer`, `photo_update_adjustment_layer`, `photo_add_mask`, `photo_remove_mask`, `photo_create_group`, `photo_set_group_properties`, `photo_set_layer_group`, `photo_remove_group`, `photo_select_subject`, `photo_remove_background`, `photo_replace_background`, `photo_detect_text`, `photo_replace_text`, `photo_redact_sensitive`, `photo_pick_best`, `photo_list_filters`, `photo_apply_filter`.
 
 `photo_get_document_state` 的 layers 每项现在包含：`id`, `name`, `type`, `visible`, `opacity`, `blendMode`, `index`, `bbox`, `has_mask`, `group_id`, `adjustment`；text 层还有完整 `text` 与 `text_style`（fontFamily / fontSize / bold / italic / color / align / anchor_x / anchor_y），shape 层有 `shape`。顶层还有 `groups`、`layer_count`。
 
@@ -168,7 +192,7 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 - 图片读取上限 100 MB；`photo_open_image` 不接受非图片/项目文件。
 - 导出/预览路径由调用方给出；建议导出到**新文件**，不要覆盖原图。
 - MCP 模式只做本地编辑，**不访问网络**；能读写调用方给的路径，等同于本机用户权限，请只处理可信文件。
-- 没有 `delete file`、执行命令、任意文件读之类的工具（只有图片/项目读、导出写、预览临时文件写）。
+- 没有 `delete file`、执行命令、任意文件读之类的工具（只有图片/项目读、导出写、预览临时文件写）。`photo_pick_best` 只读取 `paths` 里的图片并返回评分，不写文件、不打开文档。
 
 ## 验证
 
@@ -184,9 +208,11 @@ node tests/e2e_mcp.mjs
 
 结果：**18 / 18**（dev 与 packaged 都过）— `tests/out/mcp-results.json`、`tests/out/mcp-results-packaged.json`。
 
-覆盖：initialize 握手/instructions、54 工具与 schema、空工作区、`photo_open_image`（1333×604 合成样例看板）、`photo_get_document_state`（含 history）、`photo_get_preview`（MCP image content + preview_path）、`photo_find_red_boxes`（2 个红框，69×69/41×41）、`photo_replace_red_boxes_with_image`（image_path → replaced 2）、预览前后变化、`photo_export_image`（PNG 1333×604）、`photo_undo`/`photo_redo`、`photo_apply_adjustment`（黑白）、多文档 open/list/select、缺失文件与未知工具错误、stdout 只有 JSON-RPC、stdin 关闭后 exit 0。
+覆盖：initialize 握手/instructions、55 工具与 schema、空工作区、`photo_open_image`（1333×604 合成样例看板）、`photo_get_document_state`（含 history）、`photo_get_preview`（MCP image content + preview_path）、`photo_find_red_boxes`（2 个红框，69×69/41×41）、`photo_replace_red_boxes_with_image`（image_path → replaced 2）、预览前后变化、`photo_export_image`（PNG 1333×604）、`photo_undo`/`photo_redo`、`photo_apply_adjustment`（黑白）、多文档 open/list/select、缺失文件与未知工具错误、stdout 只有 JSON-RPC、stdin 关闭后 exit 0。
 
-1.1.0 新功能 E2E（`tests/e2e_mcp_v11.mjs`）**50 / 50**：文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply。
+1.1.0 新功能 E2E（`tests/e2e_mcp_v11.mjs`）**54 / 54**：文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、**`photo_pick_best`（3 张合成图排序、模糊 / 过曝警告、不改文档、参数校验）**。
+
+选最佳照片另有两套独立测试：纯 Node 评分引擎单测（`tests/test-best-photo.mjs`）**44 / 44**；真实 Electron UI E2E（`tests/e2e_best_photo.mjs`）**31 / 31**（多选上传、评分卡片、勾选保留、假 Magpie 的 AI 精排、离线降级、打开为文档、另存副本）。
 
 HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/test-mcp-http.mjs`）**13 / 13**；批处理 CLI E2E（`tests/e2e_batch_cli.mjs`）**5 / 5**。证据与产物见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)。
 

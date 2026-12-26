@@ -16,8 +16,9 @@ if (process.env.ELECTRON_RUN_AS_NODE === '1' && !process.env.PHOTOSTUDIO_RELAUNC
   return;
 }
 
-const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen, shell } = require('electron');
 const { registerAiHarness } = require('./ai-harness');
+const { createUpdater } = require('./updater');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -91,6 +92,11 @@ const isMcp = Boolean(args.mcp);
 const isMcpHttp = Boolean(args.mcpHttp);
 const isBatch = Boolean(args.batch);
 
+// Tests can isolate updater settings / localStorage by pointing userData elsewhere.
+if (process.env.PHOTOSTUDIO_USER_DATA_DIR) {
+  try { app.setPath('userData', process.env.PHOTOSTUDIO_USER_DATA_DIR); } catch (_) { /* ignore */ }
+}
+
 if (isScreenshot) {
   // Keep the captured window at 1x so the PNG matches the requested content size.
   app.commandLine.appendSwitch('force-device-scale-factor', '1');
@@ -102,6 +108,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
 let mainWindow = null;
 let aiHarness = null;
+let updater = null;
 let captureStarted = false;
 const runtimeIssues = { console: [], network: [] };
 
@@ -110,6 +117,11 @@ function sendCommand(id, payload) {
   if (win && !win.isDestroyed()) {
     win.webContents.send('menu:command', id, payload || null);
   }
+}
+
+function sendUpdaterEvent(event) {
+  const win = mainWindow;
+  if (win && !win.isDestroyed()) win.webContents.send('updater:event', event);
 }
 
 function buildMenu() {
@@ -123,6 +135,7 @@ function buildMenu() {
       label: app.name || 'PhotoStudio',
       submenu: [
         { label: "关于 PhotoStudio", click: cmd('about') },
+        { label: "检查更新…", click: cmd('check-updates') },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -138,6 +151,7 @@ function buildMenu() {
       submenu: [
         { label: "新建…", accelerator: 'CmdOrCtrl+N', click: cmd('new-document') },
         { label: "打开…", accelerator: 'CmdOrCtrl+O', click: cmd('open-image') },
+        { label: "选最佳照片…", click: cmd('best-photo-dialog') },
         { type: 'separator' },
         { label: "保存项目", accelerator: 'CmdOrCtrl+S', click: cmd('save-project') },
         { label: "另存项目…", accelerator: 'Shift+CmdOrCtrl+S', click: cmd('save-project-as') },
@@ -250,6 +264,7 @@ function buildMenu() {
       label: "帮助",
       submenu: [
         { label: "键盘快捷键", click: cmd('shortcuts') },
+        { label: "检查更新…", click: cmd('check-updates') },
         { label: "关于 PhotoStudio", click: cmd('about') }
       ]
     }
@@ -350,6 +365,46 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('photos:save-copies', async (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const photos = Array.isArray(p.photos) ? p.photos : [];
+    if (!photos.length) return { canceled: false, error: "没有要保存的照片。" };
+    let dir = p.dir ? String(p.dir) : null;
+    if (!dir) {
+      const result = await dialog.showOpenDialog(win, {
+        title: "选择保存保留照片的文件夹",
+        buttonLabel: "保存到这里",
+        properties: ['openDirectory', 'createDirectory']
+      });
+      if (result.canceled || !result.filePaths.length) return { canceled: true };
+      dir = result.filePaths[0];
+    }
+    try {
+      await fsp.mkdir(dir, { recursive: true });
+      const saved = [];
+      const errors = [];
+      for (const photo of photos) {
+        const dataUrl = String(photo && photo.dataUrl ? photo.dataUrl : '');
+        const comma = dataUrl.indexOf(',');
+        if (comma < 0) { errors.push(String(photo && photo.name ? photo.name : '照片') + "：数据无效"); continue; }
+        let base = path.basename(String(photo.name || 'photo')).replace(/[\\/:*?"<>|]/g, '_') || 'photo';
+        if (!/\.[a-z0-9]+$/i.test(base)) base += '.png';
+        let target = path.join(dir, base);
+        let n = 1;
+        while (fs.existsSync(target)) {
+          const ext = path.extname(base);
+          target = path.join(dir, path.basename(base, ext) + '-' + (++n) + ext);
+        }
+        await fsp.writeFile(target, Buffer.from(dataUrl.slice(comma + 1), 'base64'));
+        saved.push(target);
+      }
+      return { canceled: false, dir, saved, errors };
+    } catch (err) {
+      return { canceled: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
   ipcMain.handle('ocr:recognize', async (event, payload) => {
     try {
       const mod = require('./ocr');
@@ -392,6 +447,47 @@ function registerIpc() {
       mcpHttpCommand: process.execPath,
       mcpHttpArgs: devArgs.map((x) => x === '--mcp' ? '--mcp-http' : x)
     };
+  });
+
+  ipcMain.handle('updater:state', async () => {
+    return updater ? updater.getState() : { status: 'error', error: '更新模块未初始化。' };
+  });
+
+  ipcMain.handle('updater:check', async (_event, payload) => {
+    if (!updater) return { ok: false, status: 'error', error: '更新模块未初始化。' };
+    const manual = !payload || payload.manual !== false;
+    return await updater.check({ manual });
+  });
+
+  ipcMain.handle('updater:download', async () => {
+    if (!updater) return { ok: false, status: 'error', error: '更新模块未初始化。' };
+    return await updater.download();
+  });
+
+  ipcMain.handle('updater:install', async () => {
+    if (!updater) return { ok: false, status: 'error', error: '更新模块未初始化。' };
+    const result = await updater.install();
+    if (result && result.ok && result.installing) {
+      setTimeout(() => { try { app.quit(); } catch (_) { /* ignore */ } }, 400);
+    }
+    return result;
+  });
+
+  ipcMain.handle('updater:skip', async (_event, payload) => {
+    if (!updater) return { ok: false, error: '更新模块未初始化。' };
+    return updater.skipVersion(payload && payload.version);
+  });
+
+  ipcMain.handle('updater:open-release', async () => {
+    const state = updater ? updater.getState() : null;
+    const url = state && state.releaseUrl;
+    if (!url || !/^https:\/\//i.test(url)) return { ok: false, error: '没有可打开的发布页。' };
+    try {
+      await shell.openExternal(url);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
   });
 }
 
@@ -487,6 +583,20 @@ async function runSelfTest(win) {
   }
 }
 
+let updaterAutoCheckScheduled = false;
+function scheduleUpdaterAutoCheck() {
+  if (updaterAutoCheckScheduled) return;
+  updaterAutoCheckScheduled = true;
+  const interactive = !isScreenshot && !isSelfTest && !isMcp && !isMcpHttp && !isBatch;
+  if (!interactive || process.env.PHOTOSTUDIO_UPDATE_AUTOCHECK === '0') return;
+  const rawDelay = Number(process.env.PHOTOSTUDIO_UPDATE_DELAY_MS);
+  const delayMs = Number.isFinite(rawDelay) ? Math.max(0, rawDelay) : 8000;
+  const timer = setTimeout(() => {
+    if (updater) updater.check({ manual: false }).catch(() => { /* events report errors */ });
+  }, delayMs);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
 function createWindow() {
   // A normal launch must fit inside the display work area (this Mac is 1440×900, work area 1440×818).
   // --screenshot / --selftest keep the requested content size even when it is taller than the screen.
@@ -528,7 +638,7 @@ function createWindow() {
     if (isMcp || isMcpHttp || isBatch) return;
     if (isScreenshot) {
       win.showInactive();
-    } else {
+    } else if (process.env.PHOTOSTUDIO_E2E_HIDDEN !== '1') {
       if (normal) win.center();
       win.show();
     }
@@ -542,6 +652,9 @@ function createWindow() {
       captureStarted = true;
       runSelfTest(win);
     }
+    // Start the delayed auto-check only after the renderer has loaded, otherwise a
+    // short delay (tests use 600 ms) can fire before the window listens for updater events.
+    scheduleUpdaterAutoCheck();
   });
 
   // Single-parameter listener: Electron 45 passes a details object (the legacy positional
@@ -579,6 +692,19 @@ app.whenReady().then(async () => {
       callback({});
     });
   } catch (_) { /* ignore */ }
+  updater = createUpdater({
+    currentVersion: app.getVersion(),
+    isPackaged: app.isPackaged,
+    platform: process.platform,
+    arch: process.arch,
+    execPath: process.execPath,
+    configDir: app.getPath('userData'),
+    tempRoot: os.tmpdir(),
+    apiBase: process.env.PHOTOSTUDIO_UPDATE_API_BASE || undefined,
+    repo: process.env.PHOTOSTUDIO_UPDATE_REPO || undefined,
+    autoOpenDialog: app.isPackaged || process.env.PHOTOSTUDIO_UPDATE_AUTOOPEN === '1',
+    onEvent: sendUpdaterEvent
+  });
   registerIpc();
   aiHarness = registerAiHarness({
     ipcMain,

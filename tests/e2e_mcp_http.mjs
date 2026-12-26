@@ -47,7 +47,7 @@ try {
 
   r = await fetch(srvUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sid }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) });
   d = await r.json();
-  check('tools/list over HTTP returns the 54 tools', r.status === 200 && d.result.tools.length === 54 && d.result.tools.some((t) => t.name === 'photo_assert'), 'count=' + (d.result && d.result.tools && d.result.tools.length));
+  check('tools/list over HTTP returns the 55 tools', r.status === 200 && d.result.tools.length === 55 && ['photo_assert', 'photo_pick_best', 'photo_list_filters', 'photo_apply_filter'].every((n) => d.result.tools.some((t) => t.name === n)), 'count=' + (d.result && d.result.tools && d.result.tools.length));
 
   r = await fetch(srvUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'photo_new_document', arguments: { name: 'http-doc', width: 123, height: 77, background: 'white' } } }) });
   d = await r.json();

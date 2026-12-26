@@ -6,7 +6,11 @@ The window UI is **Simplified Chinese** (`<html lang="zh-CN">`): menus, tool opt
 
 The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a **背景** image layer and an editable **辉光** effect layer (滤色, 72%) — so the window is never blank.
 
-> **1.1.0 (2026-12-24)**: 30 new MCP tools (54 total with the filter gallery; 39 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. The filter gallery adds 25 offline filters (`filters.js` + `js/feature-filters.js`), non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`). This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
+> **Unreleased — AI best-photo picker**: `best-photo.js` scores 2–30 photos of a burst (sharpness, exposure, contrast, colour, composition, noise + dHash near-duplicate grouping), the **选最佳** dialog (`dialog-best-photo`) shows ranked cards with reasons, optional AI re-ranking through Magpie (`ai:rank-photos`), keep / open / save-copy actions (`photos:save-copies`), and the new MCP tool `photo_pick_best`.
+>
+> **Unreleased — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); 55 MCP tools / 39 in-app tools in total.
+>
+> **1.1.0 (2026-12-24)**: 30 new MCP tools (52 total; 37 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
 
 ![PhotoStudio at 1440×900](../review/photoStudio_1440x900.png)
 
@@ -336,18 +340,18 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 
 `mcp-server.js` exposes PhotoStudio as a local **stdio MCP server** for agents such as Doubao Agent, Claude Desktop, Cursor or Codex. Start it with `PhotoStudio.exe --mcp` on Windows or `PhotoStudio --mcp` on macOS (or `npm run mcp` in dev). It opens a hidden window, resets the workspace to zero documents, and speaks newline-delimited JSON-RPC over stdin/stdout. No LLM or network call is made in this mode.
 
-- **54 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id) plus 30 in 1.1.0 (snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch) and 2 for the filter gallery (`photo_list_filters`, `photo_apply_filter`). See [../MCP.md](../MCP.md).
+- **55 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id) plus 30 in 1.1.0 (snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch) and 2 for the filter gallery (`photo_list_filters`, `photo_apply_filter`). See [../MCP.md](../MCP.md).
 - **HTTP transport** — `--mcp-http --mcp-port 3845` serves Streamable HTTP on 127.0.0.1 (POST /mcp, GET /health) for clients that only accept a URL.
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
 - Windows build: GitHub Releases `PhotoStudio-1.1.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
-- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (50), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_filters.mjs` (46) — see [../tests/README.md](<../tests/README.md>). Filter unit tests (pure Node): `node ../tests/test-filters.mjs` (49).
+- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (54), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_filters.mjs` (46), `node ../tests/e2e_best_photo.mjs` (31), `node ../tests/e2e_ui_updater.mjs` (20) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (63).
 
 ## 12. Self-test
 
 ```bash
-./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 366 checks
-./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 371 checks
+./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 369 checks
+./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 374 checks
 ```
 
 `js/selftest.js` exposes `window.__photoStudioSelfTest()`. It uses the real DOM (clicks, synthetic `PointerEvent` / `KeyboardEvent` drags, range/number inputs) and checks state and pixels through `window.PhotoStudioDebug`. Coverage: startup demo document and required `data-testid`s, layout overflow, new-document dialog and validation, all 14 tool shortcuts and their options, every layer operation, brush/eraser/bucket/eyedropper/shapes/text/move, selection modes and clipping, crop, all six adjustments (preview, cancel, apply, scope), prompt rules and toasts, zoom/pan, history depth (21 strokes → 20 undos → 20 redos), project save/open round-trip, PNG/JPG export, drag-and-drop, menus, info dialogs, the compact Layers drawer, the OpenAI Agents SDK Agent harness (fake client: Agent tab + sidebar layout, models/status, offline + Retry, context chip, suggestions, all 15 tools with pixel checks including `add_text` anchor maths, streamed text + step progress, tool-call → renderer execution → tool-result IPC round-trip, tool summaries/details, per-turn Undo checkpoint, old-screenshot stripping, adjustable step budget + max-turns note, error + Retry, Stop keeping applied edits, real approval Allow/Deny paths, compaction, New chat / History, corrupt-storage tolerance, full screen and shortcut), and the attachment + red-box workflow (file-input upload, text file, pending tray remove, unsupported type, attachment catalog, input_image payload, find_red_boxes, replace_red_boxes_with_image, replace_region_with_image, undo, missing attachment error). The AI checks use a fake client, never the real Magpie gateway.
@@ -358,15 +362,16 @@ Latest results on the build machine:
 
 | Run | Result | Console issues | Network requests |
 | --- | --- | --- | --- |
-| dev, 1440×900 | 366 / 366 passed | 0 | 0 |
-| dev, 1040×615 (compact) | 371 / 371 passed | 0 | 0 |
-| packaged app, 1440×900 | 366 / 366 passed | 0 | 0 |
+| dev, 1440×900 | 369 / 369 passed | 0 | 0 |
+| dev, 1040×615 (compact) | 374 / 374 passed | 0 | 0 |
+| packaged app, 1440×900 | 369 / 369 passed | 0 | 0 |
 
 ## 13. Project layout
 
 ```
 app/
   main.js               Electron main process: window, native menu, IPC, --screenshot, --selftest
+  updater.js            GitHub Releases check / download / SHA256 verify / swap-and-relaunch helper
   ai-harness.js         OpenAI Agents SDK harness: ai:run / ai:abort / ai:approve / ai:tool-result / ai:summarize / ai:list-models
   preload.js            contextBridge API exposed as window.photoStudio (aiRun / aiAbort / aiApprove / aiToolResult / aiSummarize / onAiEvent; no Node in the renderer)
   index.html            All markup: menubar, options bar, tabs, toolbar, stage, panels, dialogs, SVG icon sprite
@@ -374,6 +379,7 @@ app/
   js/engine.js          Pixel engine (window.PhotoStudioEngine): layers, blend modes, dabs, shapes, text raster,
                         selection masks + outline tracing, adjustments, flood fill, readPixels
   filters.js            25 offline preset filters (window.PhotoStudioFilters; UMD, require()-able in Node)
+  best-photo.js         Best-photo scoring engine (window.BestPhoto; UMD, require()-able in Node)
   js/app.js             UI + document model: state, history, rendering, tools, panels, dialogs, commands, prompts,
                         Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 39 tools, attachments + red-box replacement
   js/feature-filters.js 滤镜库 dialog: thumbnails, live preview, intensity, apply / filter adjustment layer, AI + MCP glue

@@ -31,7 +31,7 @@ rm -f "$APP/Contents/Resources/default_app.asar"
 echo "==> Adding PhotoStudio app payload"
 APPDIR="$APP/Contents/Resources/app"
 mkdir -p "$APPDIR"
-cp -R main.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js filters.js index.html styles.css package.json js assets recipes "$APPDIR/"
+cp -R main.js updater.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js filters.js best-photo.js index.html styles.css package.json js assets recipes "$APPDIR/"
 
 echo "==> Staging runtime dependencies (OpenAI Agents SDK)"
 # Electron itself is the outer app bundle; only runtime node_modules belong in Resources/app.

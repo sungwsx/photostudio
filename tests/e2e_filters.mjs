@@ -351,7 +351,7 @@ try {
     const bad = await M.call('photo_apply_filter', { filter: 'nope' });
     return { hasList: names.includes('photo_list_filters'), hasApply: names.includes('photo_apply_filter'), toolCount: names.length, list, applied, before, after, history: window.__topHistory(), bad };
   });
-  check('MCP tool list includes photo_list_filters and photo_apply_filter', mcp.hasList && mcp.hasApply && mcp.toolCount === 54, 'count=' + mcp.toolCount);
+  check('MCP tool list includes photo_list_filters and photo_apply_filter', mcp.hasList && mcp.hasApply && mcp.toolCount === 55, 'count=' + mcp.toolCount);
   check('MCP photo_list_filters returns the 25-filter catalog', mcp.list.ok === true && mcp.list.count === 25, JSON.stringify(mcp.list).slice(0, 160));
   check('MCP photo_apply_filter applies a filter and records history', mcp.applied.ok === true && mcp.applied.filter === 'film' && mcp.applied.intensity === 70 && mcp.after !== mcp.before && mcp.history === 'AI: 滤镜 · 胶片', JSON.stringify(mcp.applied).slice(0, 240));
   check('MCP photo_apply_filter reports unknown filters cleanly', mcp.bad.ok === false && /未知滤镜/.test(mcp.bad.error), JSON.stringify(mcp.bad).slice(0, 160));

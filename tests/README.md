@@ -41,7 +41,7 @@ node tests/e2e_ai_upload.mjs
 node tests/e2e_mcp.mjs
 ```
 
-真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（54 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
+真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（55 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
 
 打包版复测（macOS）：
 
@@ -55,8 +55,8 @@ node tests/e2e_mcp.mjs
 
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
-| `node tests/e2e_mcp_v11.mjs` | **50 / 50** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply |
-| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 54、tools/call、202 通知、GET 405 |
+| `node tests/e2e_mcp_v11.mjs` | **54 / 54** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（4 项） |
+| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 55、tools/call、202 通知、GET 405 |
 | `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
 | `node tests/test-filters.mjs` | **49 / 49** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/` |
 | `node tests/e2e_filters.mjs` | **46 / 46** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`、无 pageerror |
@@ -68,6 +68,17 @@ node tests/e2e_mcp.mjs
 结果 JSON：`out/mcp-v11-results.json`、`out/mcp-http-e2e-results.json`、`out/mcp-http-results.json`、`out/batch-cli-results.json`、`out/ui-v11-results.json`、`out/filters/results.json`、`out/filters/e2e-filters-results.json`、`out/ocr-results.json`、`out/psd-test-results.json`。  
 OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“星光修图工作室 / 本地文字识别测试 / …”，无任何真实数据）。  
 完整验证记录：[../docs/VERIFICATION-1.1.md](../docs/VERIFICATION-1.1.md)。
+
+## 4.2 选最佳照片（AI 选片）
+
+| 脚本 | 结果 | 覆盖 |
+| --- | --- | --- |
+| `node tests/test-best-photo.mjs` | **44 / 44** | `app/best-photo.js` 纯 Node 单测：合成图的清晰 / 模糊、过曝 / 过暗、噪点、灰度、低对比、构图居中 / 角落排序；dHash 近重复分组；AI 分数融合（60% AI + 40% 本地）；30 张批量；1 张 / 纯色 / 3×3 / 非法输入等边界 |
+| `node tests/e2e_best_photo.mjs` | **31 / 31** | 真实 Electron：顶栏「选最佳」入口、多选上传 4 张合成图、卡片分数 / 理由 / 警告、默认只保留最佳、勾选切换、假 Magpie 的 AI 精排（模型、4 张 JPEG 缩略图、排序翻转、保留选择保留）、打开保留为文档、另存副本与同名 `-2` 后缀、忽略非图片、渲染层 0 外网请求、Magpie 不可达时离线降级 |
+
+`tests/e2e_mcp_v11.mjs` 另外覆盖 `photo_pick_best`（4 项检查，54 / 54）：3 张合成图的排序与警告、不改文档、少于 2 个路径报错。
+
+结果 JSON：`out/best-photo-results.json`、`out/best-photo-ui-results.json`。
 
 ## 5. AI 离线 / 错误路径 — 4 / 4 通过
 
@@ -81,13 +92,24 @@ node tests/e2e_ai_offline.mjs
 
 ```bash
 cd app
-npm run selftest                                  # 366 / 366
-npm run selftest -- --size=1040x615               # 371 / 371
+npm run selftest                                  # 369 / 369
+npm run selftest -- --size=1040x615               # 374 / 374
 # 打包版（先 npm run package）
 ./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 366 / 366
 ```
 
-结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、37 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、39 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+
+## 6.1 自动更新 — 63 / 63 + 20 / 20
+
+```bash
+node tests/test-updater.mjs        # 63（纯 Node + mock HTTP，无 Electron）
+node tests/e2e_ui_updater.mjs      # 20（真实 Electron + mock GitHub Releases）
+```
+
+`test-updater.mjs` 用本地 mock HTTP 服务测试：semver 比较（含 prerelease / 数字序）、平台 / 架构资产选择（mac zip / dmg 回退 / win zip / 不支持平台）、`SHA256SUMS.txt` 解析、检查更新 / 离线 / 404 / 坏 JSON、下载进度、校验和匹配与不匹配（拒绝并删除）、缺少校验条目、跳过版本持久化、开发模式只提示、macOS 暂存解压 + helper 脚本、Windows helper 生成、安装前重新校验拒绝被篡改的文件、路径引号转义。
+
+`e2e_ui_updater.mjs` 启动真实 Electron（`PHOTOSTUDIO_E2E_HIDDEN=1` 隐藏窗口、`PHOTOSTUDIO_USER_DATA_DIR` 隔离配置、`PHOTOSTUDIO_UPDATE_API_BASE` 指向 mock Releases）：帮助菜单项、手动检查、版本 / 更新说明 / 下载进度 / 100% 校验通过、开发模式只提示不安装、跳过此版本写入 `updater.json` 并在下次自动检查时生效、校验失败拒绝安装、稍后关闭、离线优雅提示、延迟自动检查弹出对话框；每个场景都断言渲染层 0 个 HTTP(S) 请求、0 console error / pageerror。结果 JSON：`out/updater-results.json`、`out/ui-updater-results.json`。
 
 ## 7. 其它
 

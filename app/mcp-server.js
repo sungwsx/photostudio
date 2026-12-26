@@ -254,6 +254,47 @@ function createMcpCore(options) {
       try { return await mod.writePsdFile(out, payload); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
     }
 
+    if (name === 'photo_pick_best') {
+      const rawPaths = Array.isArray(args.paths) ? args.paths : [];
+      if (rawPaths.length < 2) return { ok: false, error: 'photo_pick_best 需要至少 2 个本地图片路径（paths 数组）。' };
+      if (rawPaths.length > 30) return { ok: false, error: '一次最多比较 30 张照片。' };
+      const photos = [];
+      for (let i = 0; i < rawPaths.length; i++) {
+        let p;
+        try { p = resolveUserPath(rawPaths[i]); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+        const st = await fsp.stat(p).catch(() => null);
+        if (!st || !st.isFile()) return { ok: false, error: '找不到图片文件：' + p };
+        if (st.size > MAX_IMAGE_BYTES) return { ok: false, error: '图片超过 100 MB 上限：' + p };
+        let img;
+        try { img = await fileToDataUrl(p); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+        photos.push({ id: 'p' + (i + 1), name: path.basename(p), path: p, dataUrl: img.dataUrl });
+      }
+      const entries = [];
+      for (const ph of photos) {
+        const r = await execute('window.PhotoStudioMcp.bestPhotoAnalyze(' + JSON.stringify(ph) + ')');
+        if (!r || r.ok === false) return r || { ok: false, error: '无法分析照片：' + ph.name };
+        entries.push(r);
+      }
+      const payload = { entries };
+      if (args.similar_threshold != null) payload.similarThreshold = args.similar_threshold;
+      const ranked = await execute('window.PhotoStudioMcp.bestPhotoRank(' + JSON.stringify(payload) + ')');
+      if (!ranked || ranked.ok === false) return ranked || { ok: false, error: '无法排名照片。' };
+      const best = ranked.ranking[0] || null;
+      return {
+        ok: true,
+        count: ranked.count,
+        best: best ? { id: best.id, path: best.path, name: best.name, total: best.total, reasons: best.reasons } : null,
+        summary: ranked.summary,
+        ranking: ranked.ranking.map((r) => ({
+          rank: r.rank, id: r.id, path: r.path, name: r.name, total: r.total,
+          scores: r.scores, reasons: r.reasons, warnings: r.warnings,
+          similar_to: r.similarTo, width: r.width, height: r.height, tags: r.tags
+        })),
+        groups: ranked.groups,
+        weights: ranked.weights
+      };
+    }
+
     if (name === 'photo_apply_recipe') {
       const loaded = await loadRecipe(args);
       if (loaded.error) return { ok: false, error: loaded.error };

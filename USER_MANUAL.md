@@ -33,6 +33,8 @@
 13. 已知限制
 14. 相关文档
 15. 1.1.0 新功能速查
+16. 软件更新（自动更新）
+17. 选最佳照片（AI 选片）
 
 ## 1. 安装与启动
 
@@ -328,7 +330,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 ## 9. 豆包 Agent × MCP
 
-**MCP** 是「Model Context Protocol」。PhotoStudio 可以启动一个本地 stdio MCP server，把 **54 个**图片编辑工具交给豆包等外部 Agent；也可以用 `--mcp-http` 提供本机 loopback Streamable HTTP。**这个模式不调用大模型、不需要 Magpie、不访问网络**。豆包负责理解你的话，PhotoStudio 负责真正的本地编辑。
+**MCP** 是「Model Context Protocol」。PhotoStudio 可以启动一个本地 stdio MCP server，把 **55 个**图片编辑工具交给豆包等外部 Agent；也可以用 `--mcp-http` 提供本机 loopback Streamable HTTP。**这个模式不调用大模型、不需要 Magpie、不访问网络**。豆包负责理解你的话，PhotoStudio 负责真正的本地编辑。
 
 <figure>
   <img src="review/mcp_preview_after.jpg" alt="MCP 工具调用后的红框换图预览">
@@ -379,7 +381,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 豆包会自动调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。MCP 模式窗口默认隐藏；你只需要去导出路径看结果。图片路径用**绝对路径**。
 
-### 9.3 54 个 MCP 工具
+### 9.3 55 个 MCP 工具
 
 **1.0 原有 22 个**
 
@@ -398,6 +400,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 - 非破坏图层：`photo_add_adjustment_layer`、`photo_update_adjustment_layer`、`photo_add_mask`、`photo_remove_mask`、`photo_create_group`、`photo_set_group_properties`、`photo_set_layer_group`、`photo_remove_group`
 - 本地智能：`photo_detect_text`、`photo_replace_text`、`photo_redact_sensitive`、`photo_select_subject`、`photo_remove_background`、`photo_replace_background`
 - PSD / 配方：`photo_import_psd`、`photo_export_psd`、`photo_apply_recipe`、`photo_list_templates`、`photo_batch_apply`
+- 选最佳照片：`photo_pick_best`（传 2–30 张本地图片的绝对路径，本机离线评分并选出最佳保留；只读，不打开文档）
 
 **滤镜库新增 2 个**
 
@@ -469,6 +472,12 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 **Q：Windows 版为什么会被 SmartScreen 拦？**  
 应用未做代码签名；点「更多信息 → 仍要运行」。Windows 版也是 macOS 交叉构建，没有实机验证，遇到问题请反馈截图。
 
+**Q：怎么检查新版本 / 自动更新？**  
+菜单 **帮助 → 检查更新…**（macOS 也出现在应用菜单里）。启动约 8 秒后会自动检查一次；发现新版本会弹出更新对话框，显示当前版本、最新版本和更新说明。点「下载更新」后应用会下载并用发布里的 `SHA256SUMS.txt` 校验；校验通过后点「立即安装并重启」。不想装可以点「稍后」或「跳过此版本」（跳过的版本会被记住，直到有更新的版本）。详见第 16 节。
+
+**Q：更新时提示“无法连接更新服务器”或“校验失败”？**  
+离线 / GitHub 不可达时只提示，不影响继续修图，稍后重试即可。校验失败说明下载的更新包与 `SHA256SUMS.txt` 不一致，应用会删除它并拒绝安装（不会替换当前版本）；请重新下载，或到 GitHub Releases 手动下载安装包。
+
 **Q：历史记录能保留到下次打开吗？**  
 不能。历史是当前会话内的（最多 40 步）；保存项目后再打开会从「打开项目」状态开始。
 
@@ -477,8 +486,9 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 ## 12. 数据与隐私
 
-- 应用自身默认不联网，不加载外部 CDN、字体或脚本。
+- 渲染层不发起任何外网请求，不加载外部 CDN、字体或脚本。
 - 只有 **AI 助手** 发送消息时，才经 `127.0.0.1:3425` 的 Magpie 网关发送：提示词、文档摘要、画布 JPEG（截图开关开启时）、你上传的附件。
+- **自动更新** 由主进程访问 GitHub（`api.github.com` / `github.com`）检查版本、下载更新包和 `SHA256SUMS.txt`；不发送文档或任何编辑内容。可以在更新对话框里选择“跳过此版本”。
 - Magpie 是本地网关，但可能路由到云端模型；敏感数据请按你的合规要求处理，或关掉截图 / 不加附件。
 - 会话记录、上传的附件、模型选择存在本机浏览器存储（localStorage）里；不会上传到其它地方。
 - **MCP 模式**完全本地：无模型调用、无网络；它只会读写你通过工具传入的本地路径。
@@ -493,6 +503,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 - AI 助手不能生成图片，只能调用现有编辑工具；每轮最多 20 次工具调用。
 - Windows 版是 macOS 交叉构建，**未在 Windows 实机运行验证**；Windows 下未做代码签名。
 - MCP HTTP 为 loopback-only、POST-only（无 SSE GET 流）；同一时间一个工作区。
+- 自动更新：开发模式（`npm start`）只下载校验并提示，不会替换应用；发布缺少 `SHA256SUMS.txt` 时拒绝自动安装；只有 DMG 时需手动拖入“应用程序”；Windows 更新助手尚未在 Windows 实机验证。
 - 关闭标签页不会提醒保存；没有自动保存。
 - macOS 包为 Intel x64；Apple Silicon 需 Rosetta 2。
 
@@ -500,7 +511,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 - [README.md](<README.md>) — 项目总览与完整验证记录
 - [AI_HARNESS.md](<AI_HARNESS.md>) — 内置 AI 助手（OpenAI Agents SDK）的架构
-- [MCP.md](<MCP.md>) — MCP server 的协议、54 个工具与验证
+- [MCP.md](<MCP.md>) — MCP server 的协议、55 个工具与验证
 - [RECIPES.md](<RECIPES.md>) — 配方 / 批处理 / 场景模板
 - [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>) — 1.1.0 验证证据
 - [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>) — 豆包 Agent 的 Windows 分步接入指南
@@ -509,7 +520,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 
 ## 15. 1.1.0 新功能速查
 
-1.1.0 新增 30 个 MCP 工具（加滤镜库 2 个共 54 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
+1.1.0 新增 30 个 MCP 工具（当时共 52 个；加上选最佳照片 1 个和滤镜库 2 个，现共 55 个）、6 个场景模板和若干界面入口。以下按使用场景速查。
 
 ### 15.1 可验证编辑（MCP）
 
@@ -555,6 +566,73 @@ PhotoStudio --batch app/recipes/ecommerce-multi-size.json --in 输入目录 --ou
 - 菜单 **滤镜 → 滤镜库…**：25 款离线滤镜 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。
 - MCP：`photo_list_filters` → `photo_apply_filter`（`filter`、`intensity`、`layer_id`、`as_layer`）。
 
+## 16. 软件更新（自动更新）
+
+PhotoStudio 打包版可以直接检查并安装 GitHub Releases 上的新版本，不需要重新下载整包手动覆盖。
+
+### 16.1 什么时候检查
+
+- **自动**：正常启动约 8 秒后检查一次。发现新版本会弹出「软件更新」对话框；如果正在看其它对话框，会先用 toast 提醒，可从“帮助 → 检查更新…”打开。
+- **手动**：菜单 **帮助 → 检查更新…**（macOS 应用菜单里也有同名项）。
+- 检查只查询 GitHub Releases，不会上传你的文档、图片或编辑记录。
+
+### 16.2 更新对话框
+
+| 区域 / 按钮 | 说明 |
+| --- | --- |
+| 当前版本 / 最新版本 | 当前应用版本与 Release 里最新的 `tag_name`（按 semver 比较） |
+| 更新说明 | 该 Release 的正文（纯文本显示） |
+| 下载更新 | 下载到系统临时目录，显示进度条与已下载 / 总大小 |
+| 立即安装并重启 | 下载并校验通过后出现：退出应用 → 替换应用 → 自动重新启动 |
+| 跳过此版本 | 记住这个版本号；之后自动检查不再提醒，直到出现更新的版本（手动检查仍会显示） |
+| 稍后 | 关闭对话框，不改变任何状态 |
+| 打开发布页 | 在系统浏览器打开该 Release 页面 |
+
+### 16.3 安全校验与安装
+
+1. 更新器先读取该 Release 里的 `SHA256SUMS.txt`，找到对应安装包的 SHA-256。
+2. 下载完成后计算本地文件的 SHA-256 并比对。**不一致会删除下载文件并拒绝安装**，界面显示“更新包校验失败（SHA256 不匹配），已拒绝安装。”。
+3. 校验通过后：
+   - **macOS**：把 `PhotoStudio.app` 解压到临时暂存目录，生成一个退出后运行的 helper：等当前进程退出 → 备份并替换 `/Applications` 下的 `.app` → 重新打开；失败会自动回滚备份。
+   - **Windows**：生成 PowerShell helper：等进程退出 → `Expand-Archive` 解压 → 替换 `PhotoStudio.exe` 所在目录 → 重新启动。
+4. **开发模式**（`npm start`，未打包）：可以下载并校验，但点“立即安装并重启”只提示“当前为开发模式，不会自动替换应用”，不会退出或修改任何文件。开发模式请用 `git pull` 或手动安装更新包。
+
+### 16.4 选包规则
+
+- macOS Intel（x64）：优先 `PhotoStudio-<版本>-mac-x64.zip`（可自动安装）；只有 `.dmg` 时允许下载，但需要手动拖入“应用程序”。
+- Windows x64：`PhotoStudio-<版本>-win-x64.zip`。
+- 其它平台 / 架构或发布缺少对应资产时，会提示“当前平台没有可用的更新包”，不影响应用使用。
+
+### 16.5 常见情况
+
+| 提示 | 原因 / 处理 |
+| --- | --- |
+| 已是最新版本 | 当前版本不低于最新 Release，无需操作 |
+| 无法连接更新服务器 | 离线或 GitHub 不可达；其它功能不受影响，稍后重试 |
+| 发布缺少 SHA256SUMS.txt | 该 Release 未附带校验文件，出于安全不提供自动安装；请到 Release 页手动下载 |
+| 更新包校验失败 | 下载内容与校验值不一致，已删除并拒绝安装；重新下载或手动安装 |
+| 当前为开发模式 | 未打包运行，不替换应用 |
+
 ---
 
 *PhotoStudio 1.1.0 · 2026-12-24*
+
+## 17. 选最佳照片（AI 选片）
+
+连拍十几张挑一张？用 **选最佳**：
+
+1. 点右上角 **选最佳**（或 文件 → 选最佳照片…）。对话框会打开；点 **选择照片…** 一次选 2–30 张同场景照片，也可以把照片直接拖进对话框。
+2. 本机立即逐张分析（不联网），卡片按总分从高到低排列：
+   - **清晰度**：拉普拉斯方差（已扣除噪点贡献），模糊 / 手抖得分低；
+   - **曝光**：平均亮度接近中间调、过曝 / 死黑占比低；
+   - **对比度**：亮度分布是否够开；
+   - **色彩**：色彩丰富度（灰图接近 0）；
+   - **构图**：主体（显著性质心 / 人像肤色区域）是否靠近中心或三分线、是否贴边；
+   - **噪点**：平坦区域残差估计。
+   每张卡片显示六项分数、中文理由与警告（偏模糊 / 偏亮 / 偏暗 / 噪点多 / 对比不足 / 连拍相似…）；第一名标 **推荐保留**。
+3. 可选点 **AI 精排（Magpie）**：把本地前 12 张候选的缩略图经本机 Magpie 视觉模型复评（只经主进程 IPC，不上传云端），与本地评分合并（AI 60% + 本地 40%）。Magpie 不在线时会提示「AI 精排不可用」并保留本地评分结果，不影响使用。
+4. 默认只勾选最佳一张；勾选你想保留的照片 → **打开保留为文档**（在 PhotoStudio 里打开成标签页继续修图）或 **另存保留照片…**（把原图复制到所选文件夹，同名文件自动加 `-2` 后缀，不会覆盖）。关闭对话框后照片列表仍保留，再次打开可继续操作。
+
+外部 Agent（豆包等）也可以通过 MCP 工具 **`photo_pick_best`** 调用同样的本地评分：传 `paths`（2–30 张图片绝对路径），返回 `best`、`ranking` 与连拍分组；详见 [MCP.md](<MCP.md>)。
+
+> 说明：本地评分是启发式图像质量指标，不是人脸识别 / 审美模型；构图判断对纯色背景商品图最准，复杂照片建议结合 AI 精排或自己看一眼。

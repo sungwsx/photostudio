@@ -3,6 +3,7 @@
   'use strict';
 
   const PS = window.PhotoStudioEngine;
+  const BestPhoto = window.BestPhoto;
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const clamp = PS.clamp;
@@ -104,6 +105,7 @@
       { label: "另存项目…", shortcut: '⇧⌘S', cmd: 'save-project-as' },
       'sep',
       { label: "场景模板与批处理…", cmd: 'templates-dialog' },
+      { label: "选最佳照片…", cmd: 'best-photo-dialog' },
       'sep',
       { label: "导出为 PNG…", shortcut: '⇧⌘E', cmd: 'export-png' },
       { label: "导出为 JPG…", cmd: 'export-jpg' },
@@ -171,6 +173,7 @@
     help: [
       { label: "键盘快捷键", cmd: 'shortcuts' },
       { label: "接入 MCP…", cmd: 'mcp-dialog' },
+      { label: "检查更新…", cmd: 'check-updates' },
       { label: "关于 PhotoStudio", cmd: 'about' }
     ]
   };
@@ -195,6 +198,10 @@
   ];
 
   const ZOOM_STEPS = [0.25, 0.333, 0.5, 0.667, 0.8, 1, 1.25, 1.5, 2, 3, 4];
+  const BEST_PHOTO_MAX = 30;
+  const BEST_PHOTO_ANALYSIS_EDGE = 512;
+  const BEST_PHOTO_AI_MAX = 12;
+  const BEST_PHOTO_AI_EDGE = 448;
   const COMPACT_QUERY = '(max-width: 1180px)';
   const DEDUPE_COMMANDS = new Set([
     'undo', 'redo', 'new-document', 'open-image', 'save-project', 'save-project-as', 'export-png', 'export-jpg',
@@ -257,6 +264,18 @@
     adjustDialog: null,
     textDialog: null,
     ocrLast: null,
+    bestPhoto: {
+      items: [],
+      busy: false,
+      aiBusy: false,
+      aiError: null,
+      aiApplied: false,
+      aiModel: null,
+      aiScores: null,
+      userTouched: false,
+      nextId: 1,
+      result: null
+    },
     mcpInfo: null,
     mcpTab: 'doubao',
     mcpCurrent: null,
@@ -316,13 +335,19 @@
       'adjust-title', 'adjust-fields', 'adjust-apply', 'adjust-note', 'adjust-as-layer', 'dialog-info', 'info-title', 'info-body', 'toast',
       'btn-open', 'btn-save', 'btn-export-png', 'btn-mcp', 'dialog-mcp', 'mcp-tab-body', 'mcp-command', 'mcp-config', 'mcp-config-label',
       'dialog-ocr', 'ocr-run', 'ocr-status', 'ocr-lines', 'layer-mask', 'layer-group',
+      'dialog-best-photo', 'best-photo-input', 'best-photo-pick', 'best-photo-ai', 'best-photo-status',
+      'best-photo-empty', 'best-photo-grid', 'best-photo-summary', 'best-photo-open', 'best-photo-save',
       'btn-ai-open', 'rtab-panels', 'ai-panel', 'ai-close', 'ai-status', 'ai-model', 'ai-refresh-models', 'ai-model-meta',
       'ai-offline', 'ai-offline-msg', 'ai-retry', 'ai-new-chat', 'ai-history', 'ai-history-count',
       'ai-history-menu', 'ai-context', 'ai-chat-log', 'ai-input', 'ai-send', 'ai-stop',
       'ai-attach-screenshot', 'ai-status-line', 'ai-chat-title', 'ai-chat-title-text', 'ai-expand',
       'ai-settings', 'ai-settings-menu', 'ai-max-steps', 'ai-auto-compact', 'ai-compact-now', 'ai-context-usage',
       'dialog-ai-approval', 'ai-approval-desc', 'ai-approval-tool', 'ai-approval-args', 'ai-approval-allow',
-      'ai-approval-deny', 'ai-approval-x', 'ai-upload', 'ai-file-input', 'ai-attachments', 'ai-drop-overlay'
+      'ai-approval-deny', 'ai-approval-x', 'ai-upload', 'ai-file-input', 'ai-attachments', 'ai-drop-overlay',
+      'dialog-update', 'update-current', 'update-latest', 'update-status', 'update-progress',
+      'update-progress-track', 'update-progress-bar', 'update-progress-text', 'update-notes-wrap',
+      'update-notes', 'update-hint', 'update-skip', 'update-release', 'update-check', 'update-later',
+      'update-install', 'update-download'
     ];
     ids.forEach((id) => { dom[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id); });
     dom.canvas = dom.docCanvas;
@@ -1932,12 +1957,288 @@
         <li>演示文档：1600 × 1000 px，内置星云照片，并带一个可编辑的<strong>辉光</strong>图层。</li>
         <li>AI 辅助是本地规则工具的入口（更亮、对比度、黑白、模糊、锐化、反相、暖色），不会调用任何云服务。</li>
         <li>只有当你打开 AI 助手并发送消息时，应用才会把提示词、当前画布的 JPEG 截图以及你上传的图片/文本经 127.0.0.1 的本地 Magpie 网关发给你选择的模型；模型只能通过 PhotoStudio 自己的工具编辑文档。除此之外，任何内容都不会离开这台 Mac。</li>
-        <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理；54 个 MCP 工具（含本机 loopback HTTP）。</li>
+        <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理；55 个 MCP 工具（含本机 loopback HTTP）。</li>
         <li>滤镜库：25 种离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），可调强度、实时预览、可撤销，并可存成非破坏的滤镜调整图层；AI 与 MCP 通过 list_filters / apply_filter 调用。</li>
+        <li>新增：AI 选最佳照片 — 一次选 2–30 张同场景照片，本机评分排序，可选 Magpie AI 精排，并作为 MCP 工具 <code>photo_pick_best</code>（共 55 个 MCP 工具）。</li>
         <li>“演示”菜单项（神经网络滤镜、生成式填充、天空替换、选择并遮住）仍是如实的占位功能，不是模拟 AI。</li>
       </ul>
     </div>`;
     openModal('dialog-info');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Software update (main process does all networking)                  */
+  /* ------------------------------------------------------------------ */
+
+  const updaterUi = { state: null, busy: null };
+
+  function updaterBridge() {
+    return window.photoStudio && window.photoStudio.updater ? window.photoStudio.updater : null;
+  }
+
+  function formatBytes(n) {
+    const v = Number(n) || 0;
+    if (v < 1024) return v + ' B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + ' KB';
+    return (v / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function updaterStatusText(s) {
+    if (!s) return '正在读取更新状态…';
+    switch (s.status) {
+      case 'checking': return '正在检查更新…';
+      case 'up-to-date': return `已是最新版本（v${s.currentVersion}）。`;
+      case 'update-available': return `发现新版本 v${s.latestVersion}，可以下载更新。`;
+      case 'skipped': return `已跳过 v${s.latestVersion || s.skippedVersion || ''}。`;
+      case 'downloading': return '正在下载更新包…';
+      case 'downloaded': return `v${s.latestVersion} 下载完成，SHA256 校验通过。`;
+      case 'checksum-failed': return s.error || '更新包校验失败，已拒绝安装。';
+      case 'offline': return s.error || '无法连接更新服务器，请检查网络连接后重试。';
+      case 'dev-mode': return s.error || '当前为开发模式，不会自动替换应用。';
+      case 'installing': return '正在退出并安装更新…';
+      case 'unsupported': return s.error || '当前平台没有可用的更新包。';
+      case 'error': return s.error || '检查更新失败。';
+      default: return '点击“检查更新”获取最新版本。';
+    }
+  }
+
+  function renderUpdaterDialog() {
+    if (!dom.dialogUpdate) return;
+    const s = updaterUi.state;
+    dom.updateCurrent.textContent = 'v' + ((s && s.currentVersion) || '—');
+    dom.updateLatest.textContent = (s && s.latestVersion) ? 'v' + s.latestVersion : '—';
+    dom.updateStatus.textContent = updaterStatusText(s);
+    dom.updateStatus.classList.toggle('error', Boolean(s && ['error', 'offline', 'checksum-failed', 'unsupported'].includes(s.status)));
+    const progress = s && s.progress;
+    const showProgress = Boolean(s && (s.status === 'downloading' || (s.status === 'downloaded' && progress && progress.total > 0)));
+    dom.updateProgress.hidden = !showProgress;
+    if (showProgress && progress) {
+      const pct = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+      dom.updateProgressBar.style.width = pct + '%';
+      if (dom.updateProgressTrack) dom.updateProgressTrack.setAttribute('aria-valuenow', String(pct));
+      dom.updateProgressText.textContent = progress.total > 0
+        ? `${formatBytes(progress.received)} / ${formatBytes(progress.total)} · ${pct}%`
+        : `${formatBytes(progress.received)} · ${pct}%`;
+    }
+    const notes = s && s.releaseNotes ? String(s.releaseNotes).trim() : '';
+    const showNotes = Boolean(notes && s.latestVersion && s.latestVersion !== s.currentVersion && s.status !== 'up-to-date');
+    dom.updateNotesWrap.hidden = !showNotes;
+    if (showNotes) dom.updateNotes.textContent = notes.slice(0, 8000);
+
+    const st = s && s.status;
+    dom.updateSkip.hidden = !(s && s.status === 'update-available' && s.latestVersion);
+    dom.updateRelease.hidden = !(s && s.releaseUrl);
+    dom.updateCheck.hidden = Boolean(st === 'downloading' || st === 'installing');
+    dom.updateCheck.disabled = Boolean(updaterUi.busy === 'check');
+    dom.updateDownload.hidden = !(st === 'update-available' && s.asset && s.checksumAvailable !== false);
+    dom.updateDownload.disabled = Boolean(updaterUi.busy);
+    dom.updateDownload.textContent = (s && s.asset && s.asset.size) ? `下载更新（${formatBytes(s.asset.size)}）` : '下载更新';
+    dom.updateInstall.hidden = !(st === 'downloaded' && s.downloaded && s.downloaded.installable !== false);
+    dom.updateInstall.disabled = Boolean(updaterUi.busy === 'install');
+    dom.updateInstall.textContent = s && s.devMode ? '立即安装并重启（开发模式仅提示）' : '立即安装并重启';
+
+    let hint = '';
+    if (st === 'update-available') {
+      if (!s.checksumAvailable) hint = '该发布缺少 SHA256SUMS.txt，无法校验更新包，已禁用自动安装。';
+      else if (s.asset && s.asset.installable === false) hint = '该发布只提供 DMG 安装包：下载后请手动拖入“应用程序”安装。';
+      else if (s.devMode) hint = '开发模式下可以下载并校验更新包，但不会自动替换应用。';
+      else if (s.platform === 'darwin') hint = '下载并通过校验后，应用会退出、替换 .app 并自动重启。';
+      else if (s.platform === 'win32') hint = '下载并通过校验后，应用会退出、解压替换并自动重启。';
+    } else if (st === 'downloaded' && s.downloaded && s.downloaded.installable === false) {
+      hint = 'DMG 安装包已下载并通过校验，请手动打开并拖入“应用程序”安装。';
+    } else if (st === 'downloaded' && s.devMode) {
+      hint = '开发模式：已下载并通过校验，不会替换当前应用。';
+    } else if (st === 'offline') {
+      hint = 'PhotoStudio 的其他功能不受影响，可以稍后重试。';
+    } else if (st === 'up-to-date') {
+      hint = 'PhotoStudio 会在启动后定期检查 GitHub Releases。';
+    } else if (st === 'checksum-failed') {
+      hint = '为了安全，校验不通过的更新包不会被安装。';
+    }
+    dom.updateHint.textContent = hint;
+  }
+
+  function updaterApplyEvent(ev) {
+    if (!ev || typeof ev !== 'object') return;
+    const base = updaterUi.state || { currentVersion: '—', devMode: false };
+    const next = Object.assign({}, base);
+    switch (ev.type) {
+      case 'checking':
+        // A manual check already set 'checking' before invoking IPC; ignore late events
+        // so they can never regress a completed (offline/error/available) state.
+        if (updaterUi.busy === 'check') return;
+        next.status = 'checking'; next.error = null;
+        break;
+      case 'update-available':
+        Object.assign(next, {
+          status: 'update-available', latestVersion: ev.latestVersion, releaseNotes: ev.releaseNotes,
+          releaseUrl: ev.releaseUrl, publishedAt: ev.publishedAt, asset: ev.asset,
+          checksumAvailable: ev.checksumAvailable, canInstall: ev.canInstall,
+          devMode: ev.devMode !== undefined ? ev.devMode : next.devMode,
+          platform: ev.platform || next.platform,
+          autoOpenDialog: ev.autoOpenDialog !== undefined ? ev.autoOpenDialog : next.autoOpenDialog,
+          error: null, progress: null, downloaded: null
+        });
+        break;
+      case 'up-to-date':
+        Object.assign(next, { status: 'up-to-date', latestVersion: ev.latestVersion, error: null, progress: null });
+        break;
+      case 'skipped':
+        Object.assign(next, { status: 'skipped', skippedVersion: ev.latestVersion, error: null });
+        break;
+      case 'downloading':
+        Object.assign(next, { status: 'downloading', error: null, progress: { received: 0, total: (ev.asset && ev.asset.size) || 0, percent: 0 } });
+        break;
+      case 'progress':
+        next.status = 'downloading';
+        next.progress = { received: ev.received, total: ev.total, percent: ev.percent };
+        break;
+      case 'downloaded':
+        Object.assign(next, {
+          status: 'downloaded', error: null,
+          progress: { received: ev.bytes, total: ev.bytes, percent: 100 },
+          downloaded: { fileName: ev.fileName, bytes: ev.bytes, sha256: ev.sha256, version: ev.version, installable: ev.installable !== false }
+        });
+        break;
+      case 'checksum-failed':
+        Object.assign(next, { status: 'checksum-failed', error: ev.error, progress: null });
+        break;
+      case 'offline':
+        Object.assign(next, { status: 'offline', error: ev.error, progress: null });
+        break;
+      case 'dev-mode':
+        Object.assign(next, { status: 'dev-mode', error: ev.message, devMode: true });
+        break;
+      case 'installing':
+        Object.assign(next, { status: 'installing', error: null });
+        break;
+      case 'error':
+        Object.assign(next, { status: ev.status || 'error', error: ev.error, progress: null });
+        break;
+      default:
+        return;
+    }
+    updaterUi.state = next;
+    if (state.modal === 'dialog-update') renderUpdaterDialog();
+    if (ev.type === 'update-available' && !ev.manual && state.modal !== 'dialog-update') {
+      if (state.modal) {
+        showToast(`发现新版本 v${ev.latestVersion} — 可在“帮助 → 检查更新…”中查看`);
+      } else if ((ev.autoOpenDialog !== undefined ? ev.autoOpenDialog : !next.devMode) === false) {
+        showToast(`发现新版本 v${ev.latestVersion} — 可在“帮助 → 检查更新…”中查看`);
+      } else {
+        openUpdateDialog({ autoCheck: false });
+      }
+    }
+  }
+
+  async function refreshUpdaterState() {
+    const bridge = updaterBridge();
+    if (!bridge) {
+      updaterUi.state = { status: 'error', currentVersion: '—', error: '当前环境不支持自动更新。' };
+      renderUpdaterDialog();
+      return;
+    }
+    try {
+      const s = await bridge.state();
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, s);
+    } catch (err) {
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', error: err && err.message ? err.message : String(err) });
+    }
+    renderUpdaterDialog();
+  }
+
+  async function checkForUpdates(opts) {
+    const manual = !opts || opts.manual !== false;
+    const bridge = updaterBridge();
+    if (!bridge) {
+      updaterUi.state = { status: 'error', currentVersion: '—', error: '当前环境不支持自动更新。' };
+      renderUpdaterDialog();
+      return;
+    }
+    updaterUi.busy = 'check';
+    updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'checking', error: null });
+    renderUpdaterDialog();
+    try {
+      const res = await bridge.check({ manual });
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, res || {}, { status: (res && res.status) || 'error' });
+    } catch (err) {
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', error: '检查更新失败：' + (err && err.message ? err.message : String(err)) });
+    }
+    updaterUi.busy = null;
+    renderUpdaterDialog();
+  }
+
+  async function downloadUpdate() {
+    const bridge = updaterBridge();
+    if (!bridge || updaterUi.busy) return;
+    updaterUi.busy = 'download';
+    updaterUi.state = Object.assign({}, updaterUi.state || {}, {
+      status: 'downloading', error: null,
+      progress: { received: 0, total: (updaterUi.state && updaterUi.state.asset && updaterUi.state.asset.size) || 0, percent: 0 }
+    });
+    renderUpdaterDialog();
+    try {
+      const res = await bridge.download();
+      if (res && res.ok) {
+        updaterUi.state = Object.assign({}, updaterUi.state || {}, res, { status: 'downloaded' });
+      } else if (res) {
+        updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: res.status || 'error', error: res.error || '下载失败。', progress: null });
+        showToast(res.error || '下载失败。', 'error');
+      }
+    } catch (err) {
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', error: '下载失败：' + (err && err.message ? err.message : String(err)), progress: null });
+    }
+    updaterUi.busy = null;
+    renderUpdaterDialog();
+  }
+
+  async function installUpdate() {
+    const bridge = updaterBridge();
+    if (!bridge || updaterUi.busy) return;
+    updaterUi.busy = 'install';
+    renderUpdaterDialog();
+    try {
+      const res = await bridge.install();
+      if (res && res.devMode) {
+        updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'dev-mode', devMode: true, error: res.message || '当前为开发模式，不会自动替换应用。' });
+        showToast('开发模式：不会自动替换应用。', 'warn');
+      } else if (res && res.ok && res.installing) {
+        updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'installing', error: null });
+        showToast('正在退出并安装更新…');
+      } else if (res) {
+        updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', error: res.error || '安装失败。' });
+        showToast(res.error || '安装失败。', 'error');
+      }
+    } catch (err) {
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', error: '安装失败：' + (err && err.message ? err.message : String(err)) });
+    }
+    updaterUi.busy = null;
+    renderUpdaterDialog();
+  }
+
+  async function skipUpdateVersion() {
+    const bridge = updaterBridge();
+    const version = updaterUi.state && updaterUi.state.latestVersion;
+    if (!bridge || !version) return;
+    try { await bridge.skip({ version }); } catch (_) { /* ignore */ }
+    updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'skipped', skippedVersion: version });
+    renderUpdaterDialog();
+    showToast(`已跳过 v${version}，有新版本时会再提醒。`);
+    closeModal();
+  }
+
+  async function openUpdateReleasePage() {
+    const bridge = updaterBridge();
+    if (!bridge) return;
+    try { await bridge.openRelease(); } catch (_) { /* ignore */ }
+  }
+
+  async function openUpdateDialog(opts) {
+    const options = opts || {};
+    renderUpdaterDialog();
+    openModal('dialog-update');
+    await refreshUpdaterState();
+    if (options.autoCheck !== false) await checkForUpdates({ manual: true });
   }
 
   /* ------------------------------------------------------------------ */
@@ -2234,7 +2535,7 @@
 
   function isCommandEnabled(cmd) {
     const doc = activeDoc();
-    if (cmd === 'new-document' || cmd === 'open-image' || cmd === 'shortcuts' || cmd === 'about' || cmd === 'toggle-panels' || cmd === 'mcp-dialog' || cmd === 'templates-dialog') return true;
+    if (cmd === 'new-document' || cmd === 'open-image' || cmd === 'shortcuts' || cmd === 'about' || cmd === 'toggle-panels' || cmd === 'mcp-dialog' || cmd === 'templates-dialog' || cmd === 'best-photo-dialog' || cmd === 'check-updates') return true;
     if (!doc) return false;
     if (cmd === 'undo') return doc.historyIndex > 0;
     if (cmd === 'redo') return doc.historyIndex < doc.history.length - 1;
@@ -2298,6 +2599,7 @@
       case 'trim-transparent': trimTransparent(); break;
       case 'shortcuts': openShortcuts(); break;
       case 'about': openAbout(); break;
+      case 'check-updates': openUpdateDialog(); break;
       case 'prompt-edit': togglePopover('prompt'); break;
       case 'adjust-colors': openAdjustDialog('brightness-contrast'); break;
       case 'remove-bg': runRemoveBackground(); break;
@@ -2309,6 +2611,7 @@
         if (window.PhotoStudioFiltersUI) window.PhotoStudioFiltersUI.open();
         else showToast("滤镜模块未加载。", 'warn');
         break;
+      case 'best-photo-dialog': openBestPhotoDialog(); break;
       case 'add-mask': addMaskFromSelection(); break;
       case 'new-group': createGroupFromActive(); break;
       case 'more': togglePopover('more'); break;
@@ -3341,6 +3644,11 @@
 
     // Dialogs
     dom.newForm.addEventListener('submit', handleNewSubmit);
+    if (dom.updateCheck) dom.updateCheck.addEventListener('click', () => checkForUpdates({ manual: true }));
+    if (dom.updateDownload) dom.updateDownload.addEventListener('click', downloadUpdate);
+    if (dom.updateInstall) dom.updateInstall.addEventListener('click', installUpdate);
+    if (dom.updateSkip) dom.updateSkip.addEventListener('click', skipUpdateVersion);
+    if (dom.updateRelease) dom.updateRelease.addEventListener('click', openUpdateReleasePage);
     dom.newPresets.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-preset]');
       if (!btn) return;
@@ -3431,6 +3739,7 @@
     window.addEventListener('drop', (e) => {
       e.preventDefault();
       const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+      if (state.modal === 'dialog-best-photo') { if (files.length) bestPhotoAddFiles(files); return; }
       files.forEach((file) => { handleDroppedFile(file); });
     });
 
@@ -3458,6 +3767,21 @@
         if (typeof cmd === 'string') dispatchCommand(cmd, payload);
       });
     }
+    if (window.photoStudio && window.photoStudio.onUpdaterEvent) {
+      window.photoStudio.onUpdaterEvent((ev) => updaterApplyEvent(ev));
+    }
+    // The delayed auto-check may finish before this window subscribed (slow load).
+    // Catch up from the main-process state once, and surface the update if configured.
+    setTimeout(async () => {
+      if (!updaterBridge() || state.modal) return;
+      const current = updaterUi.state;
+      if (current && current.status && current.status !== 'idle') return;
+      await refreshUpdaterState();
+      const s = updaterUi.state;
+      if (s && s.status === 'update-available' && s.autoOpenDialog && !s.devMode && !state.modal) {
+        openUpdateDialog({ autoCheck: false });
+      }
+    }, 300);
   }
 
   /* ------------------------------------------------------------------ */
@@ -7080,6 +7404,8 @@
     cacheDom();
     buildStaticUI();
     bindEvents();
+    bestPhotoBindEvents();
+    refreshUpdaterState();
     setupCompactMode();
     aiInit();
     updateViewportToolClass();
@@ -7156,6 +7482,11 @@
     gotoHistory,
     selectAll,
     deselect,
+    openUpdateDialog,
+    checkForUpdates,
+    refreshUpdaterState,
+    renderUpdaterDialog,
+    updaterUi,
     dom,
     // extra hooks used by optional feature modules (js/feature-filters.js)
     pushHistory,
@@ -7168,6 +7499,18 @@
     openModal,
     closeModal,
     esc,
+    bestPhoto: {
+      state: () => state.bestPhoto,
+      open: openBestPhotoDialog,
+      addFiles: bestPhotoAddFiles,
+      addDataUrls: bestPhotoAddDataUrlItems,
+      analyze: bestPhotoAnalyzeItem,
+      rank: bestPhotoRankEntries,
+      runAi: runBestPhotoAi,
+      openKept: openBestPhotoKept,
+      saveKept: saveBestPhotoKept,
+      reset: bestPhotoReset
+    },
     ai: {
       state: state.ai,
       tools: AI_TOOLS,
@@ -7473,6 +7816,414 @@
       '<button type="button" class="btn primary" data-action="ocr-apply" data-index="' + i + '">替换</button></div></div>').join('');
   }
 
+  /* ---- AI best-photo picker ---- */
+
+  function bestPhotoReset() {
+    state.bestPhoto = {
+      items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false,
+      aiModel: null, aiScores: null, userTouched: false, nextId: 1, result: null
+    };
+    renderBestPhotoDialog();
+    return { ok: true };
+  }
+
+  function bestPhotoImageData(img, maxEdge) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxEdge / Math.max(w, h));
+    const tw = Math.max(1, Math.round(w * scale));
+    const th = Math.max(1, Math.round(h * scale));
+    const canvas = PS.createCanvas(tw, th);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, tw, th);
+    return { data: ctx.getImageData(0, 0, tw, th).data, width: tw, height: th };
+  }
+
+  function bestPhotoAnalyzeImage(img) {
+    const px = bestPhotoImageData(img, BEST_PHOTO_ANALYSIS_EDGE);
+    return BestPhoto.analyzeImageData({ width: px.width, height: px.height, data: px.data });
+  }
+
+  function bestPhotoThumbUrl(img, maxEdge, mime, quality) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxEdge / Math.max(w, h));
+    const tw = Math.max(1, Math.round(w * scale));
+    const th = Math.max(1, Math.round(h * scale));
+    const canvas = PS.createCanvas(tw, th);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, tw, th);
+    return canvas.toDataURL(mime || 'image/jpeg', quality == null ? 0.82 : quality);
+  }
+
+  function openBestPhotoDialog() {
+    if (!BestPhoto) { showToast('选最佳照片引擎未加载。', 'warn'); return; }
+    openModal('dialog-best-photo');
+    if (dom.bestPhotoInput) dom.bestPhotoInput.value = '';
+    renderBestPhotoDialog();
+  }
+
+  async function bestPhotoLoadFile(file) {
+    const bp = state.bestPhoto;
+    if (Number(file.size) > 60 * 1024 * 1024) throw new Error('图片超过 60 MB 上限');
+    const dataUrl = await aiReadFileDataUrl(file);
+    const img = await loadImage(dataUrl);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error('图片没有有效像素');
+    return {
+      id: 'bp_' + (bp.nextId++),
+      name: String(file.name || '照片'),
+      size: Number(file.size) || 0,
+      dataUrl,
+      thumbUrl: bestPhotoThumbUrl(img, 360, 'image/jpeg', 0.82),
+      aiUrl: bestPhotoThumbUrl(img, BEST_PHOTO_AI_EDGE, 'image/jpeg', 0.72),
+      width: w,
+      height: h,
+      analysis: bestPhotoAnalyzeImage(img),
+      entry: null,
+      keep: false
+    };
+  }
+
+  async function bestPhotoAddFiles(fileList) {
+    const bp = state.bestPhoto;
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return { ok: false, added: 0 };
+    const room = BEST_PHOTO_MAX - bp.items.length;
+    if (room <= 0) { showToast('最多分析 ' + BEST_PHOTO_MAX + ' 张照片。', 'warn'); return { ok: false, added: 0 }; }
+    const imageFiles = files.filter((f) => /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || ''));
+    const errors = [];
+    if (imageFiles.length < files.length) errors.push('已忽略非图片文件');
+    if (imageFiles.length > room) errors.push('最多分析 ' + BEST_PHOTO_MAX + ' 张照片，已忽略多余的');
+    bp.busy = true;
+    bp.aiError = null;
+    if (state.modal !== 'dialog-best-photo') openModal('dialog-best-photo');
+    renderBestPhotoDialog();
+    let added = 0;
+    for (const file of imageFiles.slice(0, room)) {
+      try {
+        const item = await bestPhotoLoadFile(file);
+        bp.items.push(item);
+        added++;
+      } catch (err) {
+        errors.push((file.name || '文件') + '：' + (err && err.message ? err.message : String(err)));
+      }
+    }
+    if (added) {
+      bp.aiApplied = false;
+      bp.aiScores = null;
+      bp.aiModel = null;
+      bp.userTouched = false;
+      bestPhotoRank();
+    }
+    bp.busy = false;
+    renderBestPhotoDialog();
+    if (errors.length) showToast(errors.join('；'), 'warn');
+    return { ok: added > 0, added, errors };
+  }
+
+  async function bestPhotoAddDataUrlItems(list) {
+    const bp = state.bestPhoto;
+    const items = Array.isArray(list) ? list : [];
+    bp.busy = true;
+    bp.aiError = null;
+    if (state.modal !== 'dialog-best-photo') openModal('dialog-best-photo');
+    renderBestPhotoDialog();
+    let added = 0;
+    for (const raw of items) {
+      if (bp.items.length >= BEST_PHOTO_MAX) break;
+      try {
+        const dataUrl = String(raw && raw.dataUrl ? raw.dataUrl : '');
+        const img = await loadImage(dataUrl);
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('图片没有有效像素');
+        bp.items.push({
+          id: 'bp_' + (bp.nextId++),
+          name: String(raw.name || '照片'),
+          size: 0,
+          dataUrl,
+          thumbUrl: bestPhotoThumbUrl(img, 360, 'image/jpeg', 0.82),
+          aiUrl: bestPhotoThumbUrl(img, BEST_PHOTO_AI_EDGE, 'image/jpeg', 0.72),
+          width: w,
+          height: h,
+          analysis: bestPhotoAnalyzeImage(img),
+          entry: null,
+          keep: false
+        });
+        added++;
+      } catch (err) {
+        showToast((raw && raw.name ? raw.name : '照片') + '：' + (err && err.message ? err.message : String(err)), 'warn');
+      }
+    }
+    if (added) {
+      bp.aiApplied = false;
+      bp.aiScores = null;
+      bp.aiModel = null;
+      bp.userTouched = false;
+      bestPhotoRank();
+    }
+    bp.busy = false;
+    renderBestPhotoDialog();
+    return { ok: added > 0, added };
+  }
+
+  function bestPhotoRank() {
+    const bp = state.bestPhoto;
+    const analyzed = bp.items.filter((it) => it && it.analysis);
+    if (!analyzed.length) { bp.result = null; return null; }
+    const entries = analyzed.map((it) => ({ id: it.id, name: it.name, analysis: it.analysis }));
+    const opts = {};
+    if (bp.aiScores && Object.keys(bp.aiScores).length) opts.aiScores = bp.aiScores;
+    const res = BestPhoto.rankAnalyses(entries, opts);
+    bp.result = res;
+    const byId = new Map(res.ranking.map((r) => [r.id, r]));
+    for (const it of bp.items) {
+      it.entry = byId.get(it.id) || null;
+      if (!it.entry) it.keep = false;
+    }
+    if (!bp.userTouched) {
+      for (const it of bp.items) it.keep = Boolean(it.entry) && it.id === res.bestId;
+    }
+    return res;
+  }
+
+  function bestPhotoKeptItems() {
+    return state.bestPhoto.items.filter((it) => it.keep && it.entry);
+  }
+
+  function bestPhotoStatusText() {
+    const bp = state.bestPhoto;
+    if (bp.busy) return '正在分析照片…';
+    if (bp.aiBusy) return 'AI 正在精排（Magpie）…';
+    if (!bp.items.length) return '';
+    const okCount = bp.items.filter((it) => it.entry).length;
+    let s = '已分析 ' + okCount + ' 张 · 本地评分';
+    if (bp.aiApplied) s += ' + AI 精排' + (bp.aiModel ? '（' + bp.aiModel + '）' : '');
+    else if (bp.aiError) s += ' · AI 精排不可用（' + bp.aiError + '）';
+    return s;
+  }
+
+  function bestPhotoSummaryText() {
+    const bp = state.bestPhoto;
+    if (!bp.result) return '';
+    const ranked = bp.items.filter((it) => it.entry);
+    const kept = ranked.filter((it) => it.keep).length;
+    const best = bp.result.ranking[0];
+    let s = '推荐保留 #1「' + best.name + '」（' + best.total + ' 分）；已勾选保留 ' + kept + ' 张，不保留 ' + Math.max(0, ranked.length - kept) + ' 张';
+    if (bp.result.groups.length) s += ' · 检测到 ' + bp.result.groups.length + ' 组连拍相似';
+    return s;
+  }
+
+  function bestPhotoCardHtml(it) {
+    const e = it.entry;
+    if (!e) {
+      return '<article class="bp-card" data-bp-id="' + esc(it.id) + '" data-testid="best-photo-card">' +
+        '<div class="bp-thumb-wrap"><img class="bp-thumb" src="' + it.thumbUrl + '" alt="' + esc(it.name) + '" draggable="false"></div>' +
+        '<div class="bp-card-body"><div class="bp-name" title="' + esc(it.name) + '">' + esc(it.name) + '</div>' +
+        '<div class="bp-warnings">无法分析这张照片。</div></div></article>';
+    }
+    const s = e.scores;
+    const chip = (label, value) => {
+      const cls = value >= 70 ? ' good' : value < 40 ? ' bad' : '';
+      return '<span class="bp-chip' + cls + '">' + label + ' ' + Math.round(value) + '</span>';
+    };
+    return '<article class="bp-card' + (e.rank === 1 ? ' best' : '') + (it.keep ? ' keep' : '') + '" data-bp-id="' + esc(it.id) + '" data-testid="best-photo-card">' +
+      '<div class="bp-thumb-wrap"><img class="bp-thumb" src="' + it.thumbUrl + '" alt="' + esc(it.name) + '" draggable="false">' +
+      '<span class="bp-rank">#' + e.rank + '</span>' + (e.rank === 1 ? '<span class="bp-best-badge">推荐保留</span>' : '') + '</div>' +
+      '<div class="bp-card-body">' +
+      '<div class="bp-name" title="' + esc(it.name) + '">' + esc(it.name) + '</div>' +
+      '<div class="bp-total-row"><span class="bp-total">' + e.total + '</span><span class="bp-total-unit">分</span><span class="bp-dims">' + it.width + '×' + it.height + '</span></div>' +
+      '<div class="bp-bar"><span style="width:' + Math.max(0, Math.min(100, e.total)) + '%"></span></div>' +
+      '<div class="bp-chips">' + chip('清晰', s.sharpness) + chip('曝光', s.exposure) + chip('构图', s.composition) + chip('色彩', s.color) + chip('噪点', s.noise) + chip('对比', s.contrast) + '</div>' +
+      '<ul class="bp-reasons">' + e.reasons.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+      (e.warnings.length ? '<div class="bp-warnings">' + esc(e.warnings.join('；')) + '</div>' : '') +
+      (e.ai ? '<div class="bp-ai"><strong>AI ' + e.ai.score + '</strong>' + (e.ai.reason ? ' · ' + esc(e.ai.reason) : '') + '</div>' : '') +
+      '<label class="bp-keep"><input type="checkbox" data-bp-keep="' + esc(it.id) + '" data-testid="best-photo-keep"' + (it.keep ? ' checked' : '') + '><span>' + (it.keep ? '保留' : '不保留') + '</span></label>' +
+      '</div></article>';
+  }
+
+  function updateBestPhotoControls() {
+    const bp = state.bestPhoto;
+    if (dom.bestPhotoStatus) dom.bestPhotoStatus.textContent = bestPhotoStatusText();
+    if (dom.bestPhotoPick) dom.bestPhotoPick.disabled = bp.busy || bp.aiBusy;
+    if (dom.bestPhotoAi) dom.bestPhotoAi.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy;
+    const kept = bestPhotoKeptItems().length;
+    if (dom.bestPhotoOpen) dom.bestPhotoOpen.disabled = kept === 0;
+    if (dom.bestPhotoSave) dom.bestPhotoSave.disabled = kept === 0;
+    if (dom.bestPhotoSummary) dom.bestPhotoSummary.textContent = bestPhotoSummaryText();
+  }
+
+  function renderBestPhotoDialog() {
+    const bp = state.bestPhoto;
+    if (!dom.dialogBestPhoto) return;
+    const items = bp.items;
+    if (dom.bestPhotoEmpty) dom.bestPhotoEmpty.hidden = items.length > 0;
+    if (dom.bestPhotoGrid) dom.bestPhotoGrid.hidden = items.length === 0;
+    updateBestPhotoControls();
+    if (!dom.bestPhotoGrid) return;
+    if (!items.length) { dom.bestPhotoGrid.innerHTML = ''; return; }
+    const ordered = items.slice().sort((a, b) => {
+      const ra = a.entry ? a.entry.rank : 999;
+      const rb = b.entry ? b.entry.rank : 999;
+      return ra - rb;
+    });
+    dom.bestPhotoGrid.innerHTML = ordered.map((it) => bestPhotoCardHtml(it)).join('');
+  }
+
+  async function runBestPhotoAi() {
+    const bp = state.bestPhoto;
+    const items = bp.items.filter((it) => it.entry);
+    if (items.length < 2) { showToast('请先选择至少 2 张照片。', 'warn'); return { ok: false, error: '至少需要 2 张照片。' }; }
+    if (!window.photoStudio || typeof window.photoStudio.aiRankPhotos !== 'function') {
+      bp.aiError = '当前环境不支持 AI 精排';
+      renderBestPhotoDialog();
+      showToast('当前环境不支持 AI 精排 — 已保留本地评分。', 'warn');
+      return { ok: false, error: bp.aiError };
+    }
+    const candidates = items.slice().sort((a, b) => b.entry.localTotal - a.entry.localTotal).slice(0, BEST_PHOTO_AI_MAX);
+    bp.aiBusy = true;
+    bp.aiError = null;
+    renderBestPhotoDialog();
+    try {
+      const res = await window.photoStudio.aiRankPhotos({
+        photos: candidates.map((it) => ({ id: it.id, name: it.name, dataUrl: it.aiUrl }))
+      });
+      bp.aiBusy = false;
+      if (!res || res.ok === false) {
+        bp.aiError = (res && res.error) || 'AI 精排不可用';
+        renderBestPhotoDialog();
+        showToast('AI 精排不可用：' + bp.aiError + ' — 已保留本地评分结果。', 'warn');
+        return { ok: false, error: bp.aiError };
+      }
+      const scores = {};
+      for (const r of (res.ranking || [])) {
+        if (r && r.id != null) scores[String(r.id)] = { score: Number(r.score), reason: String(r.reason || '') };
+      }
+      if (!Object.keys(scores).length) {
+        bp.aiError = 'AI 没有返回可用的排名';
+        renderBestPhotoDialog();
+        showToast('AI 精排没有返回可用的排名 — 已保留本地评分结果。', 'warn');
+        return { ok: false, error: bp.aiError };
+      }
+      bp.aiScores = scores;
+      bp.aiApplied = true;
+      bp.aiModel = res.model || null;
+      bestPhotoRank();
+      renderBestPhotoDialog();
+      showToast('AI 精排完成 · 已与本地评分合并（' + Object.keys(scores).length + ' 张）');
+      return { ok: true, count: Object.keys(scores).length };
+    } catch (err) {
+      bp.aiBusy = false;
+      bp.aiError = err && err.message ? err.message : String(err);
+      renderBestPhotoDialog();
+      showToast('AI 精排失败：' + bp.aiError + ' — 已保留本地评分结果。', 'warn');
+      return { ok: false, error: bp.aiError };
+    }
+  }
+
+  async function openBestPhotoKept() {
+    const kept = bestPhotoKeptItems();
+    if (!kept.length) { showToast('请至少勾选一张要保留的照片。', 'warn'); return { ok: false, opened: 0 }; }
+    closeModal();
+    let opened = 0;
+    for (const it of kept) {
+      try { await openImageDataUrl(it.dataUrl, it.name, null); opened++; }
+      catch (err) { showToast('无法打开“' + it.name + '”：' + (err && err.message ? err.message : err), 'error'); }
+    }
+    showToast('已把 ' + opened + ' 张保留照片打开为文档');
+    return { ok: opened > 0, opened };
+  }
+
+  async function saveBestPhotoKept(dir) {
+    const kept = bestPhotoKeptItems();
+    if (!kept.length) { showToast('请至少勾选一张要保留的照片。', 'warn'); return { ok: false, kept: 0 }; }
+    if (!window.photoStudio || typeof window.photoStudio.savePhotoCopies !== 'function') {
+      showToast('当前环境不支持另存照片。', 'warn');
+      return { ok: false, error: '当前环境不支持另存照片。' };
+    }
+    const payload = { photos: kept.map((it) => ({ name: it.name, dataUrl: it.dataUrl })) };
+    if (dir) payload.dir = String(dir);
+    try {
+      const res = await window.photoStudio.savePhotoCopies(payload);
+      if (!res || res.canceled) return { ok: false, canceled: true };
+      if (res.error) { showToast('另存失败：' + res.error, 'error'); return { ok: false, error: res.error }; }
+      const saved = Array.isArray(res.saved) ? res.saved : [];
+      if (dom.bestPhotoStatus) dom.bestPhotoStatus.textContent = '已另存 ' + saved.length + ' 张到 ' + res.dir;
+      showToast('已另存 ' + saved.length + ' 张保留照片到 ' + res.dir);
+      return { ok: true, dir: res.dir, saved, errors: res.errors || [] };
+    } catch (err) {
+      showToast('另存失败：' + (err && err.message ? err.message : String(err)), 'error');
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  async function bestPhotoAnalyzeItem(payload) {
+    try {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      const img = await loadImage(String(p.dataUrl || ''));
+      const analysis = bestPhotoAnalyzeImage(img);
+      return {
+        ok: true,
+        id: String(p.id != null ? p.id : 'photo-1'),
+        name: String(p.name || 'photo'),
+        path: p.path || null,
+        analysis
+      };
+    } catch (err) {
+      return { ok: false, error: '无法分析照片：' + (err && err.message ? err.message : String(err)) };
+    }
+  }
+
+  function bestPhotoRankEntries(payload) {
+    try {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      const entries = Array.isArray(p.entries) ? p.entries : [];
+      const opts = {};
+      if (p.similarThreshold != null) opts.similarThreshold = Number(p.similarThreshold);
+      if (p.aiScores) opts.aiScores = p.aiScores;
+      return BestPhoto.rankAnalyses(entries, opts);
+    } catch (err) {
+      return { ok: false, error: '无法排名：' + (err && err.message ? err.message : String(err)) };
+    }
+  }
+
+  function bestPhotoBindEvents() {
+    if (dom.bestPhotoPick && dom.bestPhotoInput) {
+      dom.bestPhotoPick.addEventListener('click', () => dom.bestPhotoInput.click());
+    }
+    if (dom.bestPhotoInput) {
+      dom.bestPhotoInput.addEventListener('change', async () => {
+        const files = Array.from(dom.bestPhotoInput.files || []);
+        dom.bestPhotoInput.value = '';
+        if (files.length) await bestPhotoAddFiles(files);
+      });
+    }
+    if (dom.bestPhotoAi) dom.bestPhotoAi.addEventListener('click', () => { runBestPhotoAi(); });
+    if (dom.bestPhotoOpen) dom.bestPhotoOpen.addEventListener('click', () => { openBestPhotoKept(); });
+    if (dom.bestPhotoSave) dom.bestPhotoSave.addEventListener('click', () => { saveBestPhotoKept(); });
+    if (dom.bestPhotoGrid) {
+      dom.bestPhotoGrid.addEventListener('change', (e) => {
+        const box = e.target.closest('[data-bp-keep]');
+        if (!box) return;
+        const item = state.bestPhoto.items.find((it) => it.id === box.dataset.bpKeep);
+        if (!item) return;
+        item.keep = Boolean(box.checked);
+        state.bestPhoto.userTouched = true;
+        const card = box.closest('.bp-card');
+        if (card) card.classList.toggle('keep', item.keep);
+        const label = box.parentElement ? box.parentElement.querySelector('span') : null;
+        if (label) label.textContent = item.keep ? '保留' : '不保留';
+        updateBestPhotoControls();
+      });
+    }
+  }
+
   /* ---- adjustment layers ---- */
 
   function openAdjustLayerDialog(layer) {
@@ -7643,6 +8394,7 @@
     state.modal = null;
     state.adjustDialog = null;
     state.textDialog = null;
+    state.bestPhoto = { items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false, aiModel: null, aiScores: null, userTouched: false, nextId: 1, result: null };
     state.ai.pendingAttachments = [];
     state.ai.sessions = [];
     state.ai.sessionId = null;
@@ -7680,7 +8432,8 @@
       { name: 'photo_export_psd', title: '导出 PSD', description: 'Export the active document as a layered PSD file at an absolute path (ag-psd). Each raster/text/shape layer becomes a PSD layer with its pixel content; adjustment layers are skipped and reported in warnings.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
       { name: 'photo_apply_recipe', title: '应用配方', description: 'Apply a recipe to the active document. recipe is an object or a .psrecipe/.json path, or pass template_id. steps = [{tool:"photo_add_text", args:{...}}, ...] (photo_ prefix optional). Supports {{var}} substitution from vars. Stops on first error unless stop_on_error=false. Returns per-step results.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' } } } },
       { name: 'photo_list_templates', title: '列出场景模板', description: 'List the built-in scene templates in app/recipes: template_id, name, description, step count and outputs. Use template_id with photo_apply_recipe or photo_batch_apply.', inputSchema: empty },
-      { name: 'photo_batch_apply', title: '批处理配方', description: 'Apply a recipe to many images and export results. Provide recipe (object/path) or template_id, plus inputs (absolute paths) or input_dir; output_dir required. Recipe outputs = [{suffix, width, height, fit}] makes one export per size; otherwise one export per input. name_template defaults "{{stem}}{{suffix}}"; format png or jpeg. Returns per-output results.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, inputs: { type: 'array', items: { type: 'string' } }, input_dir: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['png', 'jpeg'] }, name_template: { type: 'string' }, outputs: { type: 'array', items: { type: 'object' } }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' } }, required: ['output_dir'] } }
+      { name: 'photo_batch_apply', title: '批处理配方', description: 'Apply a recipe to many images and export results. Provide recipe (object/path) or template_id, plus inputs (absolute paths) or input_dir; output_dir required. Recipe outputs = [{suffix, width, height, fit}] makes one export per size; otherwise one export per input. name_template defaults "{{stem}}{{suffix}}"; format png or jpeg. Returns per-output results.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, inputs: { type: 'array', items: { type: 'string' } }, input_dir: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['png', 'jpeg'] }, name_template: { type: 'string' }, outputs: { type: 'array', items: { type: 'object' } }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' } }, required: ['output_dir'] } },
+      { name: 'photo_pick_best', title: 'AI 选最佳照片', description: 'Rank 2–30 local photos of the same scene or burst and say which one is best to keep. Fully local/offline analysis: sharpness (Laplacian variance), exposure, contrast, colourfulness, composition, noise, plus near-duplicate burst grouping (dHash). paths = absolute local image paths (PNG/JPG/WebP/GIF/BMP). Read-only: opens or changes no document. Returns best, ranking with per-photo scores, Chinese reasons/warnings, and similar groups.', inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: '2–30 absolute paths of local photos to compare.' }, similar_threshold: { type: 'number', description: 'Optional dHash Hamming distance 0..16 for near-duplicate grouping (default 6).' } }, required: ['paths'] } }
     ];
     const skip = new Set(['get_document_state', 'replace_region_with_image', 'replace_red_boxes_with_image']);
     const fromAi = AI_TOOLS.filter((t) => !skip.has(t.function.name)).map((t) => ({
@@ -7796,7 +8549,9 @@
     serializeActiveProject: mcpSerializeActiveProject,
     noteProjectSaved: mcpNoteProjectSaved,
     openPsdDocument: mcpOpenPsdDocument,
-    exportPsdPayload: mcpExportPsdPayload
+    exportPsdPayload: mcpExportPsdPayload,
+    bestPhotoAnalyze: bestPhotoAnalyzeItem,
+    bestPhotoRank: bestPhotoRankEntries
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

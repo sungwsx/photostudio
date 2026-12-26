@@ -13,6 +13,8 @@ const AI_DEFAULTS = {
 };
 const AI_MODELS_TIMEOUT_MS = 15000;
 const AI_SUMMARIZE_TIMEOUT_MS = 60000;
+const AI_RANK_TIMEOUT_MS = 90000;
+const AI_RANK_MAX_PHOTOS = 12;
 const AI_TOOL_TIMEOUT_MS = 120000;
 const AI_DEFAULT_MAX_TURNS = 8;
 const AI_DEFAULT_MAX_TOOL_CALLS = 20;
@@ -99,6 +101,71 @@ function aiParseArgs(raw) {
     const v = JSON.parse(raw);
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   } catch (_) { return {}; }
+}
+
+/* ---- best-photo AI ranking ---- */
+
+function aiExtractJsonValue(text) {
+  const s = String(text || '').trim();
+  if (!s) return null;
+  const candidates = [s];
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) candidates.push(fence[1].trim());
+  const firstBrace = s.indexOf('{'), lastBrace = s.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) candidates.push(s.slice(firstBrace, lastBrace + 1));
+  const firstBracket = s.indexOf('['), lastBracket = s.lastIndexOf(']');
+  if (firstBracket >= 0 && lastBracket > firstBracket) candidates.push(s.slice(firstBracket, lastBracket + 1));
+  for (const c of candidates) {
+    try { const v = JSON.parse(c); if (v != null) return v; } catch (_) { /* try next candidate */ }
+  }
+  return null;
+}
+
+/* Parse a model's ranking reply into [{id, name, score 0..100, reason}], tolerant of
+ * fenced JSON, prose around the JSON, {ranking:[...]} / [...] / {id: score} shapes,
+ * 0..10 scales, and ids given as index / name / photo_id. Exported for unit tests. */
+function aiParseRanking(text, photos) {
+  const list = Array.isArray(photos) ? photos : [];
+  const byId = new Map(list.map((p) => [String(p.id), p]));
+  const byName = new Map(list.map((p) => [String(p.name || '').toLowerCase(), p]));
+  const parsed = aiExtractJsonValue(text);
+  let arr = null;
+  if (Array.isArray(parsed)) arr = parsed;
+  else if (parsed && typeof parsed === 'object') {
+    arr = parsed.ranking || parsed.photos || parsed.results || parsed.scores || parsed.items || null;
+    if (!Array.isArray(arr)) {
+      const keys = Object.keys(parsed).filter((k) => byId.has(k));
+      if (keys.length) arr = keys.map((k) => (parsed[k] && typeof parsed[k] === 'object' ? Object.assign({ id: k }, parsed[k]) : { id: k, score: parsed[k] }));
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  const seen = new Set();
+  arr.forEach((raw, idx) => {
+    if (!raw || typeof raw !== 'object') return;
+    let photo = null;
+    const rawId = raw.id != null ? String(raw.id) : (raw.photo_id != null ? String(raw.photo_id) : '');
+    if (rawId && byId.has(rawId)) photo = byId.get(rawId);
+    if (!photo && raw.name && byName.has(String(raw.name).toLowerCase())) photo = byName.get(String(raw.name).toLowerCase());
+    if (!photo && raw.index != null) {
+      const n = Number(raw.index);
+      if (Number.isFinite(n) && n >= 1 && n <= list.length) photo = list[n - 1];
+    }
+    if (!photo && rawId && /^\d+$/.test(rawId)) {
+      const n = Number(rawId);
+      if (n >= 1 && n <= list.length) photo = list[n - 1];
+    }
+    if (!photo && !rawId && raw.index == null && idx < list.length) photo = list[idx];
+    if (!photo || seen.has(photo.id)) return;
+    let score = Number(raw.score != null ? raw.score : (raw.rating != null ? raw.rating : raw.value));
+    if (!Number.isFinite(score)) return;
+    if (score <= 10) score *= 10;
+    score = Math.max(0, Math.min(100, Math.round(score * 10) / 10));
+    seen.add(photo.id);
+    out.push({ id: String(photo.id), name: photo.name || '', score, reason: String(raw.reason || raw.comment || raw.why || '').slice(0, 240) });
+  });
+  out.sort((a, b) => b.score - a.score);
+  return out;
 }
 
 function aiSafeHistory(stream) {
@@ -445,6 +512,60 @@ function registerAiHarness(options) {
     }
   });
 
+  ipcMain.handle('ai:rank-photos', async (_event, payload) => {
+    const cfg = aiResolveConfig();
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const photos = (Array.isArray(p.photos) ? p.photos : [])
+      .filter((x) => x && x.id != null && typeof x.dataUrl === 'string' && /^data:image\//i.test(x.dataUrl))
+      .slice(0, AI_RANK_MAX_PHOTOS)
+      .map((x, i) => ({ id: String(x.id), name: String(x.name || ('照片 ' + (i + 1))).slice(0, 120), dataUrl: x.dataUrl }));
+    if (photos.length < 2) return { ok: false, error: 'AI 精排至少需要 2 张有效照片。' };
+    const model = String(p.model || cfg.defaultModel);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AI_RANK_TIMEOUT_MS);
+    try {
+      const content = [
+        { type: 'text', text: '你是摄影选片师。下面是同一组连拍/同场景照片，每张都带一个 id 和缩略图。请综合清晰度（对焦/运动模糊）、曝光、构图、表情/姿态、主体完整性，选出最适合保留的一张并给每张打分。只输出 JSON：{"ranking":[{"id":"照片 id","score":0-100,"reason":"中文，不超过40字"}]}。score 必须体现相对优劣（最佳接近 90-100，最差明显更低），reason 写具体原因（例如“面部清晰、曝光准确”“轻微运动模糊”“背景过曝”）。' },
+        ...photos.flatMap((ph) => ([
+          { type: 'text', text: '照片 id=' + ph.id + '，文件名=' + ph.name },
+          { type: 'image_url', image_url: { url: ph.dataUrl } }
+        ]))
+      ];
+      const res = await fetch(cfg.baseUrl + '/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json', Accept: 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: aiInt(p.maxTokens, 1600, 200, 4000),
+          messages: [
+            { role: 'system', content: 'You are a careful photo editor ranking a burst of photos. Reply with strict JSON only — no markdown and no prose outside the JSON.' },
+            { role: 'user', content }
+          ]
+        })
+      });
+      const raw = await res.text();
+      let json = null;
+      try { json = raw ? JSON.parse(raw) : null; } catch (_) { json = null; }
+      if (!res.ok) {
+        const detail = json && json.error ? (typeof json.error === 'string' ? json.error : json.error.message || JSON.stringify(json.error)) : raw;
+        return { ok: false, status: res.status, error: 'Magpie 返回 HTTP ' + res.status + (detail ? '：' + String(detail).slice(0, 300) : '') };
+      }
+      const choice = json && Array.isArray(json.choices) ? json.choices[0] : null;
+      let contentText = choice && choice.message ? choice.message.content : '';
+      if (Array.isArray(contentText)) contentText = contentText.map((c) => (typeof c === 'string' ? c : (c && (c.text || c.content)) || '')).join('');
+      const ranking = aiParseRanking(String(contentText || ''), photos);
+      if (!ranking.length) return { ok: false, error: 'AI 没有返回可解析的排名（模型可能不支持图片或输出格式异常）。' };
+      return { ok: true, ranking, model, count: ranking.length };
+    } catch (err) {
+      if (controller.signal.aborted) return { ok: false, timeout: true, error: 'Magpie 精排请求超时（' + aiHostOf(cfg.baseUrl) + '，' + Math.round(AI_RANK_TIMEOUT_MS / 1000) + 's）' };
+      return aiErrorFromException(err, cfg, AI_RANK_TIMEOUT_MS);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
   return {
     abortAll() {
       for (const run of Array.from(runs.values())) abortRun(run);
@@ -452,4 +573,4 @@ function registerAiHarness(options) {
   };
 }
 
-module.exports = { registerAiHarness, aiResolveConfig };
+module.exports = { registerAiHarness, aiResolveConfig, aiParseRanking };

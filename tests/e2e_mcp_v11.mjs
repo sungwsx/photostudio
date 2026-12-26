@@ -77,8 +77,8 @@ try {
   const tl = await request('tools/list');
   const tools = (tl.result && tl.result.tools) || [];
   const names = tools.map((t) => t.name);
-  check('tools/list exposes 54 tools including all 1.1 additions', tools.length === 54 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project', 'photo_list_filters', 'photo_apply_filter'].every((n) => names.includes(n)), 'count=' + tools.length);
-  check('all 54 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 54);
+  check('tools/list exposes 55 tools including all 1.1 additions, photo_pick_best and the filter tools', tools.length === 55 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project', 'photo_list_filters', 'photo_apply_filter', 'photo_pick_best'].every((n) => names.includes(n)), 'count=' + tools.length);
+  check('all 55 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 55);
 
   // ---------- A. document model, snapshot/diff, update_text ----------
   const shot = path.join(root, 'tests', 'fixtures', 'sample_board_red_boxes.png');
@@ -248,6 +248,50 @@ try {
   });
   const b1 = path.join(boutDir, 'alpha_sq.png'), b2 = path.join(boutDir, 'beta_sq.png');
   check('photo_batch_apply processes both inputs and writes 32×32 outputs', batch.out.ok === true && batch.out.succeeded === 2 && batch.out.failed === 0 && fs.existsSync(b1) && fs.existsSync(b2) && pngSize(b1).w === 32 && pngSize(b1).h === 32 && pngSize(b2).w === 32, JSON.stringify(batch.out).slice(0, 250));
+
+  // ---------- I. photo_pick_best (local best-photo selection) ----------
+  const pickDir = path.join(outDir, 'pick-best');
+  fs.rmSync(pickDir, { recursive: true, force: true });
+  fs.mkdirSync(pickDir, { recursive: true });
+  const PW = 200, PH = 150;
+  const sceneFn = (x, y) => {
+    const u = x / PW, v = y / PH;
+    let r = 70 + 90 * u, g = 100 + 80 * v, b = 150 + 60 * (1 - v);
+    if (Math.abs(x - PW * 0.5) < PW * 0.22 && Math.abs(y - PH * 0.48) < PH * 0.22) {
+      const s = ((x + y) % 12 < 6) ? 235 : 35;
+      r = s; g = Math.round(s * 0.65); b = 255 - s;
+    }
+    return [r, g, b, 255];
+  };
+  const sharpPath = path.join(pickDir, 'sharp.png');
+  const blurPath = path.join(pickDir, 'blur.png');
+  const overPath = path.join(pickDir, 'over.png');
+  writePng(sharpPath, PW, PH, sceneFn);
+  {
+    // 3×3 box blur written as its own PNG
+    const W = PW, H = PH;
+    const src = new PNG({ width: W, height: H });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = sceneFn(x, y); const i = (y * W + x) * 4; src.data[i] = c[0]; src.data[i + 1] = c[1]; src.data[i + 2] = c[2]; src.data[i + 3] = 255; }
+    const out = new PNG({ width: W, height: H });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      for (let k = 0; k < 3; k++) {
+        let sum = 0, n = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; sum += src.data[(yy * W + xx) * 4 + k]; n++; }
+        out.data[(y * W + x) * 4 + k] = Math.round(sum / n);
+      }
+      out.data[(y * W + x) * 4 + 3] = 255;
+    }
+    fs.writeFileSync(blurPath, PNG.sync.write(out));
+  }
+  writePng(overPath, PW, PH, (x, y) => { const c = sceneFn(x, y); return [Math.min(255, c[0] + 130), Math.min(255, c[1] + 130), Math.min(255, c[2] + 130), 255]; });
+  const docsBeforePick = await call('photo_list_documents');
+  const pick = await call('photo_pick_best', { paths: [blurPath, overPath, sharpPath] });
+  const docsAfterPick = await call('photo_list_documents');
+  check('photo_pick_best ranks the sharp photo first with reasons and warnings', pick.out.ok === true && pick.out.count === 3 && pick.out.best && pick.out.best.path === sharpPath && pick.out.ranking[0].rank === 1 && pick.out.ranking[0].reasons.length > 0 && pick.out.ranking.every((r) => typeof r.total === 'number' && r.scores && r.scores.sharpness >= 0), JSON.stringify(pick.out).slice(0, 300));
+  check('photo_pick_best flags the blurred and over-exposed photos', (pick.out.ranking.find((r) => r.name === 'blur.png') || {}).warnings && pick.out.ranking.find((r) => r.name === 'blur.png').warnings.some((w) => /模糊/.test(w)) && pick.out.ranking.find((r) => r.name === 'over.png').warnings.some((w) => /过曝|偏亮/.test(w)), JSON.stringify(pick.out.ranking.map((r) => [r.name, r.total, r.warnings])).slice(0, 300));
+  check('photo_pick_best does not open or modify documents', Array.isArray(docsBeforePick.out.documents) && docsBeforePick.out.documents.length === docsAfterPick.out.documents.length && docsBeforePick.out.active_document_id === docsAfterPick.out.active_document_id && JSON.stringify(docsBeforePick.out.documents.map((d) => d.id)) === JSON.stringify(docsAfterPick.out.documents.map((d) => d.id)), JSON.stringify({ before: docsBeforePick.out.documents.length, after: docsAfterPick.out.documents.length }));
+  const pickBad = await call('photo_pick_best', { paths: [sharpPath] });
+  check('photo_pick_best rejects fewer than 2 paths', pickBad.out.ok === false && pickBad.isError === true && /至少 2/.test(pickBad.out.error || ''), JSON.stringify(pickBad.out).slice(0, 200));
 
   check('MCP stdout contained only JSON-RPC lines', stdoutJunk.length === 0, stdoutJunk.slice(0, 3).join(' | '));
   child.stdin.end();

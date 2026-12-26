@@ -4,20 +4,20 @@
 
 1.1.0 在 1.0 的 22 个 MCP 工具上新增 30 个工具（共 52 个；内置 AI 助手 37 个），并增加调整图层、蒙版、图层组、本地 OCR、本地抠图、PSD 导入导出、配方与批处理、loopback HTTP MCP。
 
-> 滤镜库合入后：MCP 工具 52 → 54、内置 AI 工具 37 → 39；selftest 366 / 366 保持通过；新增 `tests/test-filters.mjs`（49 / 49）与 `tests/e2e_filters.mjs`（46 / 46）。
+> 选最佳照片、自动更新、滤镜库合入后：MCP 工具 52 → **55**（`photo_pick_best`、`photo_list_filters`、`photo_apply_filter`）、内置 AI 工具 37 → **39**（`list_filters` / `apply_filter`）；selftest **369 / 369**（1440）· **374 / 374**（1040×615）；新增 `tests/test-filters.mjs`（49 / 49）、`tests/e2e_filters.mjs`（46 / 46）、`tests/test-best-photo.mjs`（44 / 44）、`tests/e2e_best_photo.mjs`（31 / 31）、`tests/test-updater.mjs`（63 / 63）、`tests/e2e_ui_updater.mjs`（20 / 20）。
 
 ## 开发环境测试结果
 
 | 测试 | 结果 | 命令 | 证据 |
 | --- | --- | --- | --- |
-| 应用内 selftest · 1440 | **366 / 366** | `cd app && npm run selftest` | stdout `PHOTOSTUDIO_SELFTEST {...}` |
-| 应用内 selftest · 1040×615 | **371 / 371** | `cd app && npm run selftest -- --size=1040x615` | 同上 |
+| 应用内 selftest · 1440 | **369 / 369** | `cd app && npm run selftest` | stdout `PHOTOSTUDIO_SELFTEST {...}` |
+| 应用内 selftest · 1040×615 | **374 / 374** | `cd app && npm run selftest -- --size=1040x615` | 同上 |
 | QA E2E | **39 / 39** | `node tests/e2e_photostudio.mjs` | [tests/out/qa-results.json](../tests/out/qa-results.json) |
 | 真实 Magpie AI E2E | **28 / 28** | `node tests/e2e_ai.mjs` | [tests/out/ai-e2e-results.json](../tests/out/ai-e2e-results.json) |
 | 上传 + 红框换图 E2E | **16 / 16** | `node tests/e2e_ai_upload.mjs` | [tests/out/ai-upload-results.json](../tests/out/ai-upload-results.json) |
 | AI 离线路径 | **4 / 4** | `node tests/e2e_ai_offline.mjs` | [tests/out/ai-offline-results.json](../tests/out/ai-offline-results.json) |
 | MCP stdio E2E（原 22 工具流程） | **18 / 18** | `node tests/e2e_mcp.mjs` | [tests/out/mcp-results.json](../tests/out/mcp-results.json) |
-| **MCP v1.1 新功能 E2E** | **50 / 50** | `node tests/e2e_mcp_v11.mjs` | [tests/out/mcp-v11-results.json](../tests/out/mcp-v11-results.json) |
+| **MCP v1.1 新功能 E2E** | **54 / 54** | `node tests/e2e_mcp_v11.mjs` | [tests/out/mcp-v11-results.json](../tests/out/mcp-v11-results.json) |
 | **MCP loopback HTTP E2E** | **8 / 8** | `node tests/e2e_mcp_http.mjs` | [tests/out/mcp-http-e2e-results.json](../tests/out/mcp-http-e2e-results.json) |
 | **MCP HTTP 单测（纯 Node）** | **13 / 13** | `node tests/test-mcp-http.mjs` | [tests/out/mcp-http-results.json](../tests/out/mcp-http-results.json) |
 | **批处理 CLI E2E** | **5 / 5** | `node tests/e2e_batch_cli.mjs` | [tests/out/batch-cli-results.json](../tests/out/batch-cli-results.json) |
@@ -26,8 +26,12 @@
 | **PSD 单测** | **111 / 111** | `node tests/test-psd.mjs` | [tests/out/psd-test-results.json](../tests/out/psd-test-results.json) |
 | **滤镜库单测（纯 Node）** | **49 / 49** | `node tests/test-filters.mjs` | [tests/out/filters/results.json](../tests/out/filters/results.json) |
 | **滤镜库 UI E2E** | **46 / 46** | `node tests/e2e_filters.mjs` | [tests/out/filters/e2e-filters-results.json](../tests/out/filters/e2e-filters-results.json) |
+| **选最佳照片单测（纯 Node）** | **44 / 44** | `node tests/test-best-photo.mjs` | [tests/out/best-photo-results.json](../tests/out/best-photo-results.json) |
+| **选最佳照片 UI E2E** | **31 / 31** | `node tests/e2e_best_photo.mjs` | [tests/out/best-photo-ui-results.json](../tests/out/best-photo-ui-results.json) |
+| **自动更新单测（纯 Node）** | **63 / 63** | `node tests/test-updater.mjs` | [tests/out/updater-results.json](../tests/out/updater-results.json) |
+| **自动更新 UI E2E** | **20 / 20** | `node tests/e2e_ui_updater.mjs` | [tests/out/ui-updater-results.json](../tests/out/ui-updater-results.json) |
 
-## 新功能覆盖点（e2e_mcp_v11 · 50 项）
+## 新功能覆盖点（e2e_mcp_v11 · 54 项）
 
 - 文档模型：`index` / `bbox` / 完整 `text` / `text_style` / `layer_count` / `groups`；`photo_update_text`。
 - 可验证：`photo_snapshot` → `photo_diff`（0 变化 / 有变化）、`photo_inspect`（采样点 / 直方图 / top_colors）、`photo_assert`（size / pixel / region_color / no_red_boxes / layer_count / layer_exists / history_contains / text_contains）、失败回滚、`photo_restore_snapshot`。
@@ -37,8 +41,11 @@
 - 抠图：`photo_select_subject` 60×60 bbox → `photo_remove_background` alpha=0 → `photo_replace_background` 绿色底。
 - PSD：`photo_export_psd` → `photo_import_psd` 读回 120×120、≥2 层。
 - 配方 / 模板：6 个模板；`photo_apply_recipe`（`screenshot-title-bar`，`{{doc_width}}` 变量）；`photo_batch_apply`（2 输入 × 1 输出 32×32）。
+- 选最佳照片：`photo_pick_best`（3 张合成图排序、模糊 / 过曝警告、不改文档、参数校验）。
 
 ## 构建与发布验证
+
+> 下表为 v1.1.0 发布包的验证记录（早于选最佳照片 / 自动更新 / 滤镜库合入；合入后的 dev 结果见上表）。
 
 构建环境：macOS 13.7.8 Intel x64；Electron 45.8.2；`app/dist/PhotoStudio.app` 468 MB。
 
