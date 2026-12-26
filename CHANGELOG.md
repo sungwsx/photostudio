@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### Added — 自动更新
+
+- New main-process updater module (`app/updater.js`): queries the latest GitHub Release for
+  `sungwsx/photostudio`, compares versions with semver, selects the asset for the current
+  platform / architecture (`mac-x64` zip or dmg, `win-x64` zip), downloads it into a temp
+  directory with progress events, and verifies the archive against the release's
+  `SHA256SUMS.txt`. A checksum mismatch deletes the file and refuses installation.
+- Packaged macOS installs stage the `.app` and spawn a detached helper that waits for the
+  app to exit, swaps the bundle and relaunches it. Windows writes a PowerShell helper that
+  waits, expands the zip, replaces the app folder and restarts. Development runs
+  (`npm start`) only report “dev mode” and never replace the app.
+- Delayed auto-check after launch (8 s, disabled in screenshot / selftest / MCP / batch
+  modes), persisted “跳过此版本” (`updater.json` in `userData`), and manual
+  “帮助 → 检查更新…” in both the native menu and the in-app Help menu.
+- Update dialog (`#dialog-update`): current / latest version, release notes, download
+  progress, 下载更新 / 立即安装并重启 / 跳过此版本 / 稍后 / 打开发布页. Offline and
+  checksum failures show readable Chinese messages instead of throwing.
+- IPC bridge (`updater:state` / `check` / `download` / `install` / `skip` /
+  `open-release` plus the `updater:event` stream) in `main.js` and `preload.js`. The
+  renderer makes 0 network requests — all GitHub access happens in the main process.
+- Tests: `tests/test-updater.mjs` (63 pure-Node checks against a mock HTTP server) and
+  `tests/e2e_ui_updater.mjs` (20 Playwright Electron checks with a mock Releases server);
+  the in-app selftest grows to 369 / 374 checks (wide / compact) with update-dialog checks.
+
 ## [1.1.0] — 2026-12-24
 
 The "verified agent editing" release. MCP grows from 22 to **52 tools**; the in-app

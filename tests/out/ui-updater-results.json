@@ -1,0 +1,108 @@
+{
+  "ok": true,
+  "passed": 20,
+  "failed": 0,
+  "total": 20,
+  "checks": [
+    {
+      "name": "Help menu lists 检查更新…",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "update dialog shows current and latest versions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "update dialog shows release notes from the release",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "update dialog offers download + skip, and hides install before download",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "status explains an available update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download completes with 100% progress and a verified checksum",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after download the install button replaces the download button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "development mode only prompts and never installs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "跳过此版本 closes the dialog and persists skippedVersion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "DMG-only release downloads but keeps install hidden with a manual hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checksum mismatch shows an error and keeps install hidden",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "稍后 closes the update dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "renderer made 0 external HTTP(S) requests during updater flows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no renderer console errors or page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline check shows a graceful Chinese message",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline check leaves the dialog usable (check button enabled)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline scenario made 0 renderer HTTP(S) requests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delayed auto check opens the update dialog when a new version exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto-check scenario made 0 renderer HTTP(S) requests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remembered 跳过此版本 suppresses the auto-check dialog on the next launch",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

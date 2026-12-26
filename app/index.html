@@ -631,6 +631,48 @@
     </div>
   </div>
 
+  <!-- Software update dialog -->
+  <div class="modal-backdrop" id="dialog-update" data-testid="dialog-update" hidden>
+    <div class="modal update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-title">
+      <div class="modal-head">
+        <h2 id="update-title">软件更新</h2>
+        <button type="button" class="icon-btn modal-x" data-close aria-label="关闭软件更新对话框"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="update-versions">
+          <div class="update-version-card">
+            <span class="update-label">当前版本</span>
+            <strong id="update-current" data-testid="update-current">—</strong>
+          </div>
+          <div class="update-version-card">
+            <span class="update-label">最新版本</span>
+            <strong id="update-latest" data-testid="update-latest">—</strong>
+          </div>
+        </div>
+        <p id="update-status" class="update-status" data-testid="update-status" role="status" aria-live="polite">正在检查更新…</p>
+        <div id="update-progress" class="update-progress" data-testid="update-progress" hidden>
+          <div class="update-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="update-progress-track">
+            <div id="update-progress-bar" class="update-progress-bar"></div>
+          </div>
+          <span id="update-progress-text" class="update-progress-text"></span>
+        </div>
+        <div id="update-notes-wrap" class="update-notes-wrap" hidden>
+          <div class="update-notes-head">更新说明</div>
+          <div id="update-notes" class="update-notes" data-testid="update-notes"></div>
+        </div>
+        <p id="update-hint" class="field-note update-hint"></p>
+      </div>
+      <div class="modal-foot update-foot">
+        <button type="button" class="btn ghost" id="update-skip" data-testid="update-skip" hidden>跳过此版本</button>
+        <button type="button" class="btn ghost" id="update-release" data-testid="update-release" hidden>打开发布页</button>
+        <button type="button" class="btn" id="update-check" data-testid="update-check">检查更新</button>
+        <button type="button" class="btn" id="update-later" data-close>稍后</button>
+        <button type="button" class="btn" id="update-download" data-testid="update-download" hidden>下载更新</button>
+        <button type="button" class="btn primary" id="update-install" data-testid="update-install" hidden>立即安装并重启</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" data-testid="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="js/engine.js"></script>
