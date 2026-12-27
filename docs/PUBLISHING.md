@@ -5,7 +5,7 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0` and `v1.3.0`).
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0` and `v1.3.0`; `v1.3.1` publication is in progress — update this line after upload).
 - The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
   scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
   for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`
@@ -32,25 +32,36 @@ Suggested repository description:
 Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
 `photoshop-alternative`, `chinese`, `windows`, `macos`, `local-first`.
 
-## Release checklist (v1.3.0)
+## Release checklist (v1.3.1)
 
 1. `cd app && npm ci && npm run build` — syntax checks (now includes mcp-http / ocr / psd).
 2. `cd app && npm run selftest` — 397 checks at 1440; `npm run selftest -- --size=1040x615` — 402.
-3. `node tests/e2e_photostudio.mjs` (39), `node tests/e2e_mcp.mjs` (18), `node tests/e2e_mcp_v11.mjs` (54), `node tests/e2e_mcp_http.mjs` (8), `node tests/e2e_batch_cli.mjs` (5), `node tests/e2e_ui_v11.mjs` (14), `node tests/e2e_filters.mjs` (48), `node tests/e2e_best_photo.mjs` (31), `node tests/e2e_ui_updater.mjs` (20), `node tests/e2e_ai_offline.mjs` (4), `node tests/test-mcp-http.mjs` (13), `node tests/test-ocr.mjs` (42), `node tests/test-psd.mjs` (111), `node tests/test-filters.mjs` (49), `node tests/test-best-photo.mjs` (44), `node tests/test-updater.mjs` (63), `node tests/test-tutorials.mjs` (13), `node tests/test-ai-reasoning.mjs` (19), `node tests/e2e_ui_modes.mjs` (25), `node tests/e2e_ui_workspace_tutorials.mjs` (21).
+3. `node tests/e2e_photostudio.mjs` (39), `node tests/e2e_mcp.mjs` (18), `node tests/e2e_mcp_v11.mjs` (54), `node tests/e2e_mcp_http.mjs` (8), `node tests/e2e_batch_cli.mjs` (5), `node tests/e2e_ui_v11.mjs` (14), `node tests/e2e_filters.mjs` (48), `node tests/e2e_best_photo.mjs` (31), `node tests/e2e_ui_updater.mjs` (29), `node tests/e2e_ai_offline.mjs` (4), `node tests/test-mcp-http.mjs` (13), `node tests/test-ocr.mjs` (42), `node tests/test-psd.mjs` (111), `node tests/test-filters.mjs` (49), `node tests/test-best-photo.mjs` (44), `node tests/test-updater.mjs` (99), `node tests/test-tutorials.mjs` (13), `node tests/test-ai-reasoning.mjs` (19), `node tests/e2e_ui_modes.mjs` (25), `node tests/e2e_ui_workspace_tutorials.mjs` (21).
 4. With Magpie running: `node tests/e2e_ai.mjs` (31) and `node tests/e2e_ai_upload.mjs` (16).
 5. `cd app && npm run package` → `app/dist/PhotoStudio.app`; copy to repo-level
    `PhotoStudio.app`, zip and DMG (see below).
 6. Rebuild the Windows zip (see below) and record SHA-256 for all assets in
    `SHA256SUMS.txt`.
-7. Create GitHub Release `v1.3.0` and upload:
+7. Create GitHub Release `v1.3.1` and upload:
 
-   - `PhotoStudio-1.3.0-mac-x64.dmg`
-   - `PhotoStudio-1.3.0-mac-x64.zip`
-   - `PhotoStudio-1.3.0-win-x64.zip`
+   - `PhotoStudio-1.3.1-mac-x64.dmg`
+   - `PhotoStudio-1.3.1-mac-x64.zip`
+   - `PhotoStudio-1.3.1-win-x64.zip`
    - `SHA256SUMS.txt`
 
 8. Verify the Release page links from README and check repository About / topics.
 9. Run `node scripts/check-links.mjs` and `node scripts/check-hygiene.mjs`.
+
+## 1.3.1 preflight additions
+
+- `node tests/test-updater.mjs` — **99 / 99**.
+- `node tests/e2e_ui_updater.mjs` — **29 / 29**.
+- New coverage: response-body timeout/cancel, spawn timeout, install-preparation failure recovery, discard of an in-flight download on skip, and concurrent check/download races.
+- Run the real Electron `net.request` download against GitHub and record the
+  result in `docs/VERIFICATION-UPDATER.md` / `docs/VERIFICATION-1.3.1.md`.
+- Verify `app/updater.js`, `app/main.js` and `app/js/app.js` in both macOS and
+  Windows payloads. Record the compatibility note that v1.3.0 and earlier must
+  install v1.3.1 manually once when the old updater's TLS path is affected.
 
 ## 1.3.0 preflight additions
 
@@ -72,7 +83,7 @@ cd app
 npm ci
 npm run package          # → app/dist/PhotoStudio.app
 cd ..
-ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.3.0-mac-x64.zip
+ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.3.1-mac-x64.zip
 ```
 
 DMG (staging folder with an `Applications` symlink):
@@ -81,7 +92,7 @@ DMG (staging folder with an `Applications` symlink):
 mkdir -p /tmp/photostudio-dmg-stage
 ditto app/dist/PhotoStudio.app /tmp/photostudio-dmg-stage/PhotoStudio.app
 ln -sfn /Applications /tmp/photostudio-dmg-stage/Applications
-hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.3.0-mac-x64.dmg
+hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.3.1-mac-x64.dmg
 ```
 
 The packaged app is ad-hoc signed (`codesign --force --deep --sign -`).
@@ -100,6 +111,8 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    a Windows zip without them has no auto-update, filter gallery or best-photo picker.
    1.3.0 adds `tutorials.js` (plus `js/feature-workspace.js` and
    `js/feature-tutorials.js`, already under `js/`).
+   1.3.1 updates `updater.js`, `main.js` and `js/app.js` for the proxy-aware
+   downloader and restart-confirmation flow.
 4. Copy runtime dependencies (`node_modules`, excluding `electron`, `playwright`,
    `playwright-core`, and `.bin`). 1.1.0 adds tesseract.js, tesseract.js-core,
    @tesseract.js-data/chi_sim, @tesseract.js-data/eng, ag-psd and pngjs
@@ -113,7 +126,7 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    npx --yes resedit-cli@3.1.1 PhotoStudio.exe --out PhotoStudio-patched.exe \
      --ignore-signed --delete-allicon --icon app/assets/PhotoStudio.ico \
      --file-description PhotoStudio --product-name PhotoStudio \
-     --file-version 1.3.0.0 --product-version 1.3.0.0 \
+     --file-version 1.3.1.0 --product-version 1.3.1.0 \
      --internal-name PhotoStudio --original-filename PhotoStudio.exe
    ```
 

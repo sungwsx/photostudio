@@ -100,16 +100,18 @@ npm run selftest -- --size=1040x615               # 402 / 402
 
 结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、39 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
 
-## 6.1 自动更新 — 63 / 63 + 20 / 20
+## 6.1 自动更新 — 99 / 99 + 29 / 29
 
 ```bash
-node tests/test-updater.mjs        # 63（纯 Node + mock HTTP，无 Electron）
-node tests/e2e_ui_updater.mjs      # 20（真实 Electron + mock GitHub Releases）
+node tests/test-updater.mjs        # 99（纯 Node + mock HTTP，无 Electron）
+node tests/e2e_ui_updater.mjs      # 29（真实 Electron + mock GitHub Releases）
 ```
 
-`test-updater.mjs` 用本地 mock HTTP 服务测试：semver 比较（含 prerelease / 数字序）、平台 / 架构资产选择（mac zip / dmg 回退 / win zip / 不支持平台）、`SHA256SUMS.txt` 解析、检查更新 / 离线 / 404 / 坏 JSON、下载进度、校验和匹配与不匹配（拒绝并删除）、缺少校验条目、跳过版本持久化、开发模式只提示、macOS 暂存解压 + helper 脚本、Windows helper 生成、安装前重新校验拒绝被篡改的文件、路径引号转义。
+`test-updater.mjs` 用本地 mock HTTP 服务测试：semver 比较（含 prerelease / 数字序）、平台 / 架构资产选择（mac zip / dmg 回退 / win zip / 不支持平台）、`SHA256SUMS.txt` 解析、检查更新 / 离线 / 404 / 坏 JSON、下载进度、校验和匹配与不匹配（拒绝并删除）、缺少校验条目、跳过版本持久化、开发模式只提示、macOS 暂存解压 + helper 脚本、Windows helper 生成、安装前重新校验拒绝被篡改的文件、路径引号转义、安装幂等与异步 helper 错误、spawn 超时、安装准备失败恢复；另覆盖注入 fetch 的代理感知下载、Electron `net.request` 重定向 / 流式响应 / 响应体超时 / 取消适配器、最多 3 次尝试（指数退避）、自动下载标记、并发检查 / 下载合并及 check/download 竞争、跳过版本并发一致性与跳过期间在途下载丢弃、TLS / 代理 / 连接中断错误映射、HTTPS 约束、HTTPS→HTTP 重定向拒绝与重复下载复用。
 
-`e2e_ui_updater.mjs` 启动真实 Electron（`PHOTOSTUDIO_E2E_HIDDEN=1` 隐藏窗口、`PHOTOSTUDIO_USER_DATA_DIR` 隔离配置、`PHOTOSTUDIO_UPDATE_API_BASE` 指向 mock Releases）：帮助菜单项、手动检查、版本 / 更新说明 / 下载进度 / 100% 校验通过、开发模式只提示不安装、跳过此版本写入 `updater.json` 并在下次自动检查时生效、校验失败拒绝安装、稍后关闭、离线优雅提示、延迟自动检查弹出对话框；每个场景都断言渲染层 0 个 HTTP(S) 请求、0 console error / pageerror。结果 JSON：`out/updater-results.json`、`out/ui-updater-results.json`。
+`e2e_ui_updater.mjs` 启动真实 Electron（`PHOTOSTUDIO_E2E_HIDDEN=1` 隐藏窗口、`PHOTOSTUDIO_USER_DATA_DIR` 隔离配置、`PHOTOSTUDIO_UPDATE_API_BASE` 指向 mock Releases）：帮助菜单项、手动检查、版本 / 更新说明 / 下载进度 / 100% 校验通过、手动下载后从帮助菜单重新打开恢复安装、开发模式只提示不安装、跳过此版本写入 `updater.json` 并在下次自动检查时生效、校验失败拒绝安装、DMG-only 下载但不提供自动安装、稍后关闭、离线优雅提示、延迟自动检查后台下载、校验通过后弹出重启确认、稍后重启保留安装包、再次打开直接继续安装，以及跳过版本重启后不下载不弹窗；每个场景都断言渲染层 0 个 HTTP(S) 请求、0 console error / pageerror。结果 JSON：`out/updater-results.json`、`out/ui-updater-results.json`。
+
+1.3.1 的真实 Electron 网络栈下载与发布证据见 [../docs/VERIFICATION-UPDATER.md](../docs/VERIFICATION-UPDATER.md) 和 [../docs/VERIFICATION-1.3.1.md](../docs/VERIFICATION-1.3.1.md)；`out/updater-results-1.3.0.json`、`out/ui-updater-results-1.3.0.json` 是 1.3.0 历史快照。
 
 ## 6.2 极简界面 / 内置摄影教程 — 13 / 13 + 21 / 21
 

@@ -1,0 +1,98 @@
+{
+  "at": "2026-12-27T07:06:36.090Z",
+  "passed": 18,
+  "failed": 0,
+  "total": 18,
+  "checks": [
+    {
+      "name": "initialize handshake returns protocol, server info and instructions",
+      "ok": true,
+      "detail": "{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.3.0\"},\"instructions\":\"PhotoStudio 本地图像编辑器 MCP 服务。图片的打开、查看、修改和导出都在本机完成。\\n常用流程：photo_open_image 打开绝对路径图片 → photo_get_document_state / photo_get_preview 查看 → 调用修改工具 → photo_exp"
+    },
+    {
+      "name": "tools/list returns the 55 PhotoStudio tools",
+      "ok": true,
+      "detail": "photo_open_image, photo_list_documents, photo_select_document, photo_get_document_state, photo_get_preview, photo_export_image, photo_undo, photo_redo, photo_replace_region_with_image, photo_replace_red_boxes_with_image, photo_new_document, photo_close_document, photo_save_project, photo_import_psd, photo_export_psd, photo_apply_recipe, photo_list_templates, photo_batch_apply, photo_pick_best, photo_apply_adjustment, photo_set_layer_properties, photo_select_layer, photo_add_layer, photo_duplicat"
+    },
+    {
+      "name": "tool input schemas are MCP object schemas; image_path is required for red-box replacement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh MCP server starts with no documents",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active_document_id\":null,\"documents\":[]}"
+    },
+    {
+      "name": "photo_open_image opens the 1333×604 screenshot as active document",
+      "ok": true,
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"zoom\":0.801,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\""
+    },
+    {
+      "name": "photo_get_document_state returns document id, file path, size, layers and history",
+      "ok": true,
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"zoom\":0.801,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\""
+    },
+    {
+      "name": "photo_get_preview returns an MCP image content block and a preview_path",
+      "ok": true,
+      "detail": "{\"ok\":true,\"mimeType\":\"image/jpeg\",\"preview_path\":\"<tmp>/photostudio-mcp-preview-5635.jpg\",\"width\":1333,\"height\":604,\"note\":\"预览图已作为 MCP image content 附上；也可用 preview_path 查看。\"}"
+    },
+    {
+      "name": "photo_find_red_boxes finds both red boxes (69×69, 41×41 inner)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":2,\"boxes\":[{\"index\":1,\"outer\":{\"x\":58,\"y\":247,\"w\":92,\"h\":102},\"border\":4,\"inner\":{\"x\":72,\"y\":259,\"w\":69,\"h\":69},\"background\":\"#ffffff\",\"border_color\":\"#fa5151\"},{\"index\":2,\"outer\":{\"x\":444,\"y\":241,\"w\":96,\"h\":83},\"border\":4,\"inner\":{\"x\":484,\"y\":259,\"w\":41,\"h\":41},\"background\":\"#fff"
+    },
+    {
+      "name": "photo_replace_red_boxes_with_image replaces both thumbnails from a local image path",
+      "ok": true,
+      "detail": "{\"ok\":true,\"replaced\":2,\"layer_id\":\"layer_6\",\"name\":\"替换红框图片 1\",\"attachment_id\":\"att_my5i91o5_buqatn\",\"fit\":\"cover\",\"radius\":0,\"removed_boxes\":true,\"boxes\":[{\"index\":1,\"outer\":{\"x\":58,\"y\":247,\"w\":92,\"h\":102},\"inner\":{\"x\":72,\"y\":259,\"w\":69,\"h\":69}},{\"index\":2,\"outer\":{\"x\":444,\"y\":241,\"w\":96,\"h\":83},\"i"
+    },
+    {
+      "name": "after replacement the document has 2 layers and the AI history step",
+      "ok": true,
+      "detail": "{\"layers\":[{\"id\":\"layer_5\",\"name\":\"背景\",\"type\":\"image\",\"visible\":true,\"opacity\":100,\"blendMode\":\"normal\",\"index\":0,\"bbox\":{\"x\":0,\"y\":0,\"w\":1333,\"h\":604}},{\"id\":\"layer_6\",\"name\":\"替换红框图片 1\",\"type\":\"raster\",\"visible\":true,\"opacity\":100,\"blendMode\":\"normal\",\"index\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":1333,\"h\":604}"
+    },
+    {
+      "name": "photo_get_preview shows a changed image after replacement",
+      "ok": true,
+      "detail": "{\"ok\":true,\"mimeType\":\"image/jpeg\",\"preview_path\":\"<tmp>/photostudio-mcp-preview-5635.jpg\",\"width\":1333,\"height\":604,\"note\":\"预览图已作为 MCP image content 附上；也可用 "
+    },
+    {
+      "name": "photo_export_image writes a valid full-size PNG to an absolute path",
+      "ok": true,
+      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/mcp_export_after.png\",\"format\":\"png\",\"bytes\":100234,\"width\":1333,\"height\":604} {\"magic\":\"89504e470d0a1a0a\",\"w\":1333,\"h\":604,\"bytes\":100234}"
+    },
+    {
+      "name": "photo_undo / photo_redo move through the document history",
+      "ok": true,
+      "detail": "{\"un\":1,\"re\":2}"
+    },
+    {
+      "name": "generic editing tools are reachable through the photo_ prefix (apply_adjustment)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"adjustment\":\"desaturate\",\"title\":\"黑白\",\"layer_ids\":[\"layer_5\",\"layer_6\"],\"layers\":[\"背景\",\"替换红框图片 1\"],\"params\":{\"amount\":100},\"history\":\"AI: 黑白\",\"notes\":[]} [\"打开图片\",\"AI: 替换红框图片\",\"AI: 黑白\"]"
+    },
+    {
+      "name": "multiple documents can be opened, listed and switched",
+      "ok": true,
+      "detail": "{\"ok\":true,\"active_document_id\":\"doc_7\",\"documents\":[{\"id\":\"doc_4\",\"name\":\"sample_board_red_boxes\",\"width\":1333,\"height\":604,\"layers\":2,\"file_path\":\"<repo>/tests/fixtures/sample_board_red_boxes.png\",\"active\":false},{\"id\":\"doc_7\",\"name\":\"sample_replacement\",\"w"
+    },
+    {
+      "name": "missing files and unknown tools return isError instead of crashing",
+      "ok": true,
+      "detail": "{\"missing\":{\"ok\":false,\"error\":\"找不到图片文件：<repo>/tests/fixtures/nope-xyz.png\"},\"unknown\":{\"ok\":false,\"error\":\"未知工具：photo_no_such_tool\"}}"
+    },
+    {
+      "name": "MCP stdout contained only JSON-RPC lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "server exits cleanly after stdin closes",
+      "ok": true,
+      "detail": "exit=0 stderr="
+    }
+  ]
+}

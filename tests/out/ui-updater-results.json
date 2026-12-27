@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "passed": 20,
+  "passed": 29,
   "failed": 0,
-  "total": 20,
+  "total": 29,
   "checks": [
     {
       "name": "Help menu lists 检查更新…",
@@ -40,6 +40,11 @@
       "detail": ""
     },
     {
+      "name": "reopening after a manual download restores the verified install without rechecking",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "development mode only prompts and never installs",
       "ok": true,
       "detail": ""
@@ -50,12 +55,12 @@
       "detail": ""
     },
     {
-      "name": "DMG-only release downloads but keeps install hidden with a manual hint",
+      "name": "checksum mismatch shows an error and keeps install hidden",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "checksum mismatch shows an error and keeps install hidden",
+      "name": "DMG-only release downloads but keeps install hidden with a manual hint",
       "ok": true,
       "detail": ""
     },
@@ -90,17 +95,57 @@
       "detail": ""
     },
     {
-      "name": "delayed auto check opens the update dialog when a new version exists",
+      "name": "auto check downloads and opens the restart confirmation dialog",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "auto-check scenario made 0 renderer HTTP(S) requests",
+      "name": "auto-downloaded dialog asks whether to restart and labels the actions",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "remembered 跳过此版本 suppresses the auto-check dialog on the next launch",
+      "name": "auto flow downloaded the platform zip and checksum exactly once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto flow does not install or exit before the user confirms",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "稍后重启 keeps the downloaded update and closes the dialog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reopening Help → Check Updates restores the downloaded install action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clicking restart in source mode reports dev-mode and does not exit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipping the auto-downloaded version persists for the next launch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto-check scenario made 0 renderer HTTP(S) requests and no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remembered 跳过此版本 suppresses auto-download and the update dialog on the next launch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skip-relaunch scenario made 0 renderer HTTP(S) requests and no page errors",
       "ok": true,
       "detail": ""
     }

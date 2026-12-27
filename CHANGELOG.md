@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.1] — 2026-12-27
+
+### Fixed
+
+- **自动更新下载链路**：主进程改用 Electron `net.request`（Chromium 网络栈），会遵循系统代理与平台 TLS 配置，并逐跳校验重定向地址，修复 GitHub Release 资产跳转到 `release-assets.githubusercontent.com` 后出现 `TLSV1_ALERT_INTERNAL_ERROR` 的问题。API、`SHA256SUMS.txt` 与安装包下载遇到可重试的临时网络 / TLS / HTTP 错误时最多尝试 3 次（指数退避）；下载中断会删除半包后重试，TLS / 代理 / 连接中断错误会显示可操作的中文提示。更新地址仍强制 HTTPS（仅测试用 loopback HTTP 例外）。
+- **后台自动下载与重启确认**：打包版启动后的自动检查发现可安装新版本时，会在后台下载并校验；校验通过后才弹窗询问是否「重启并安装」，不会自动退出或替换应用。选择「稍后重启」会保留已下载并校验的安装包，之后可从「帮助 → 检查更新…」直接继续安装；下载或校验失败不会显示重启确认，并保留重试入口。
+- 自动更新测试扩至 **99 / 99**（纯 Node）与 **29 / 29**（真实 Electron UI E2E），覆盖系统代理网络栈注入、Electron `net.request` 重定向 / 流式响应 / 响应体超时 / 取消适配器、并发检查 / 下载合并及 check/download 竞争、重试、TLS / 代理错误映射、HTTPS 重定向拒绝、自动下载、重启确认、稍后保留与重新打开、安装幂等、异步 helper 失败与 spawn 超时、安装准备失败恢复、跳过期间在途下载丢弃与跳过版本；真实 Electron `net.request` 已对 v1.3.0 资产完成 GitHub 下载并通过 SHA-256 校验，见 [docs/VERIFICATION-UPDATER.md](docs/VERIFICATION-UPDATER.md) 与 [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md)。
+- 兼容性：v1.3.0 及更早版本自带旧更新器，无法通过本次修复自更新；在 DNS / 系统代理导致旧 TLS 链路失败的机器上，需要手动安装一次 v1.3.1。系统代理完全不可用或 GitHub 被网络封禁时仍会下载失败，但会显示明确中文提示并保留重试 / 发布页入口。
+
 ## [1.3.0] — 2026-12-27
 
 ### Added

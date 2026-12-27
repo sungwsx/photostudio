@@ -99,8 +99,10 @@ const winZipHash = sha(winZipBuf);
 const dmgHash = sha(dmgBuf);
 let mockMode = 'ok';
 let baseUrl = '';
+const requestLog = [];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
+  requestLog.push(url.pathname);
   if (url.pathname === '/repos/sungwsx/photostudio/releases/latest') {
     let assets = [
       { name: 'SHA256SUMS.txt', size: 200, browser_download_url: `${baseUrl}/download/SHA256SUMS.txt` },
@@ -250,6 +252,33 @@ try {
   check('download completes with 100% progress and a verified checksum', /校验通过/.test(downloaded.status) && downloaded.progressHidden === false && downloaded.barWidth === '100%' && /100%/.test(downloaded.progressText) && downloaded.state.sha256 === goodZipHash, JSON.stringify(downloaded).slice(0, 300));
   check('after download the install button replaces the download button', downloaded.installVisible && downloaded.downloadHidden);
 
+  // 稍后 followed by reopening from Help must restore the manual download, not discard it.
+  const manualReopenStart = requestLog.length;
+  await page.click('#update-later');
+  await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === true && window.PhotoStudioDebug.state.modal === null);
+  await page.click('[data-menu="help"]');
+  await waitUntil(page, () => document.querySelector('#menu-dropdown').textContent.includes('检查更新'));
+  await page.click('[data-menu-cmd="check-updates"]');
+  await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === false && window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'downloaded', null, 10000);
+  const manualReopened = await page.evaluate(() => {
+    const s = window.PhotoStudioDebug.updaterUi.state;
+    return {
+      status: s.status,
+      auto: s.auto,
+      sha256: s.downloaded && s.downloaded.sha256,
+      installVisible: document.querySelector('[data-testid="update-install"]').hidden === false,
+      downloadHidden: document.querySelector('[data-testid="update-download"]').hidden === true,
+      modal: window.PhotoStudioDebug.state.modal
+    };
+  });
+  const manualReopenRequests = requestLog.slice(manualReopenStart);
+  check('reopening after a manual download restores the verified install without rechecking',
+    manualReopened.status === 'downloaded' && manualReopened.auto === false &&
+    manualReopened.sha256 === goodZipHash && manualReopened.installVisible &&
+    manualReopened.downloadHidden && manualReopened.modal === 'dialog-update' &&
+    manualReopenRequests.length === 0,
+    JSON.stringify({ manualReopened, manualReopenRequests }).slice(0, 350));
+
   // Dev mode: install only prompts, never replaces or exits.
   await page.click('[data-testid="update-install"]');
   await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'dev-mode', null, 10000);
@@ -269,19 +298,6 @@ try {
   const skipCfg = JSON.parse(fs.readFileSync(path.join(userDataDirA, 'updater.json'), 'utf8'));
   check('跳过此版本 closes the dialog and persists skippedVersion', skipCfg.skippedVersion === nextVersion, JSON.stringify(skipCfg));
 
-  // DMG-only release: download is allowed, install is not (manual drag-to-Applications).
-  mockMode = 'dmg-only';
-  await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('check-updates'));
-  await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'update-available' && document.querySelector('[data-testid="dialog-update"]').hidden === false, null, 10000);
-  await page.click('[data-testid="update-download"]');
-  await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'downloaded', null, 15000);
-  const dmgOnly = await page.evaluate(() => ({
-    status: document.querySelector('[data-testid="update-status"]').textContent,
-    installHidden: document.querySelector('[data-testid="update-install"]').hidden === true,
-    hint: document.querySelector('#update-hint').textContent
-  }));
-  check('DMG-only release downloads but keeps install hidden with a manual hint', /校验通过/.test(dmgOnly.status) && dmgOnly.installHidden && /手动/.test(dmgOnly.hint), JSON.stringify(dmgOnly));
-
   // Checksum failure refuses install in the UI.
   mockMode = 'bad-checksum';
   await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('check-updates'));
@@ -295,6 +311,19 @@ try {
     state: window.PhotoStudioDebug.updaterUi.state
   }));
   check('checksum mismatch shows an error and keeps install hidden', /校验失败/.test(badChecksum.status) && badChecksum.errorClass && badChecksum.installHidden && badChecksum.state.downloaded === null, JSON.stringify(badChecksum).slice(0, 300));
+
+  // DMG-only release: download is allowed, install is not (manual drag-to-Applications).
+  mockMode = 'dmg-only';
+  await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('check-updates'));
+  await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'update-available' && document.querySelector('[data-testid="dialog-update"]').hidden === false, null, 10000);
+  await page.click('[data-testid="update-download"]');
+  await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'downloaded', null, 15000);
+  const dmgOnly = await page.evaluate(() => ({
+    status: document.querySelector('[data-testid="update-status"]').textContent,
+    installHidden: document.querySelector('[data-testid="update-install"]').hidden === true,
+    hint: document.querySelector('#update-hint').textContent
+  }));
+  check('DMG-only release downloads but keeps install hidden with a manual hint', /校验通过/.test(dmgOnly.status) && dmgOnly.installHidden && /手动/.test(dmgOnly.hint), JSON.stringify(dmgOnly));
 
   // 稍后 closes the dialog.
   await page.click('#update-later');
@@ -311,8 +340,12 @@ try {
   /* Scenario B: offline server → graceful message                    */
   /* ================================================================ */
   const userDataB = fs.mkdtempSync(path.join(os.tmpdir(), 'photostudio-updater-e2e-b-'));
+  const closedServer = http.createServer();
+  await new Promise((resolve) => closedServer.listen(0, '127.0.0.1', resolve));
+  const closedPort = closedServer.address().port;
+  await new Promise((resolve) => closedServer.close(resolve));
   electronApp = await launch({
-    PHOTOSTUDIO_UPDATE_API_BASE: 'http://127.0.0.1:1',
+    PHOTOSTUDIO_UPDATE_API_BASE: `http://127.0.0.1:${closedPort}`,
     PHOTOSTUDIO_USER_DATA_DIR: userDataB
   });
   page = await electronApp.firstWindow();
@@ -335,9 +368,10 @@ try {
   electronApp = null;
 
   /* ================================================================ */
-  /* Scenario C: delayed auto check opens dialog; skip is remembered  */
+  /* Scenario C: auto download → restart prompt → later → reopen      */
   /* ================================================================ */
   const userDataC = fs.mkdtempSync(path.join(os.tmpdir(), 'photostudio-updater-e2e-c-'));
+  const autoLaunchStart = requestLog.length;
   electronApp = await launch({
     PHOTOSTUDIO_UPDATE_API_BASE: baseUrl,
     PHOTOSTUDIO_USER_DATA_DIR: userDataC,
@@ -347,20 +381,102 @@ try {
   });
   page = await electronApp.firstWindow();
   const rendererNetC = trackRendererNetwork(page);
+  const consoleErrorsC = [];
+  const pageErrorsC = [];
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrorsC.push(m.text()); });
+  page.on('pageerror', (e) => pageErrorsC.push(String(e)));
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
-  await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === false && window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'update-available', null, 15000);
-  const auto = await page.evaluate(() => ({
-    latest: document.querySelector('[data-testid="update-latest"]').textContent,
-    modal: window.PhotoStudioDebug.state.modal
+  await waitUntil(page, () => {
+    const s = window.PhotoStudioDebug.updaterUi.state;
+    const dialog = document.querySelector('[data-testid="dialog-update"]');
+    return s && s.status === 'downloaded' && dialog && dialog.hidden === false;
+  }, null, 20000);
+  const autoDownloaded = await page.evaluate(() => {
+    const s = window.PhotoStudioDebug.updaterUi.state;
+    return {
+      latest: document.querySelector('[data-testid="update-latest"]').textContent,
+      status: document.querySelector('[data-testid="update-status"]').textContent,
+      hint: document.querySelector('#update-hint').textContent,
+      installVisible: document.querySelector('[data-testid="update-install"]').hidden === false,
+      installText: document.querySelector('[data-testid="update-install"]').textContent,
+      laterText: document.querySelector('#update-later').textContent,
+      downloadHidden: document.querySelector('[data-testid="update-download"]').hidden === true,
+      checkHidden: document.querySelector('[data-testid="update-check"]').hidden === true,
+      modal: window.PhotoStudioDebug.state.modal,
+      state: {
+        status: s && s.status,
+        auto: s && s.auto,
+        latestVersion: s && s.latestVersion,
+        sha256: s && s.downloaded && s.downloaded.sha256,
+        downloadedAuto: s && s.downloaded && s.downloaded.auto
+      }
+    };
+  });
+  check('auto check downloads and opens the restart confirmation dialog', autoDownloaded.latest === nextTag && autoDownloaded.modal === 'dialog-update' && autoDownloaded.state.status === 'downloaded' && autoDownloaded.state.auto === true && autoDownloaded.state.downloadedAuto === true && autoDownloaded.state.sha256 === goodZipHash, JSON.stringify(autoDownloaded).slice(0, 350));
+  check('auto-downloaded dialog asks whether to restart and labels the actions', /已下载并通过校验/.test(autoDownloaded.status) && /是否立即重启并安装/.test(autoDownloaded.status) && autoDownloaded.installVisible && autoDownloaded.installText === `重启并安装 v${nextVersion}` && autoDownloaded.laterText === '稍后重启' && autoDownloaded.downloadHidden && autoDownloaded.checkHidden && /开发模式/.test(autoDownloaded.hint), JSON.stringify(autoDownloaded).slice(0, 350));
+  const autoRequests = requestLog.slice(autoLaunchStart);
+  check('auto flow downloaded the platform zip and checksum exactly once', autoRequests.includes('/download/SHA256SUMS.txt') && autoRequests.filter((p) => p === `/download/PhotoStudio-${nextVersion}-mac-x64.zip`).length === 1, JSON.stringify(autoRequests));
+  await page.waitForTimeout(500);
+  check('auto flow does not install or exit before the user confirms', await page.evaluate(() => window.PhotoStudioDebug.updaterUi.state.status === 'downloaded') && electronApp.windows().length >= 1);
+
+  // 稍后重启 closes the dialog but keeps the verified download available.
+  await page.click('#update-later');
+  await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === true && window.PhotoStudioDebug.state.modal === null);
+  const kept = await page.evaluate(() => {
+    const s = window.PhotoStudioDebug.updaterUi.state;
+    return {
+      status: s.status,
+      auto: s.auto,
+      sha256: s.downloaded && s.downloaded.sha256,
+      dialogHidden: document.querySelector('[data-testid="dialog-update"]').hidden,
+      modal: window.PhotoStudioDebug.state.modal
+    };
+  });
+  check('稍后重启 keeps the downloaded update and closes the dialog', kept.status === 'downloaded' && kept.auto === true && kept.sha256 === goodZipHash && kept.dialogHidden && kept.modal === null, JSON.stringify(kept));
+
+  // Reopening from Help → Check Updates must show the ready-to-install state, not re-check/re-download.
+  const reopenStart = requestLog.length;
+  await page.click('[data-menu="help"]');
+  await waitUntil(page, () => document.querySelector('#menu-dropdown').textContent.includes('检查更新'));
+  await page.click('[data-menu-cmd="check-updates"]');
+  await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === false && window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'downloaded', null, 10000);
+  const reopened = await page.evaluate(() => {
+    const s = window.PhotoStudioDebug.updaterUi.state;
+    return {
+      status: document.querySelector('[data-testid="update-status"]').textContent,
+      installVisible: document.querySelector('[data-testid="update-install"]').hidden === false,
+      installText: document.querySelector('[data-testid="update-install"]').textContent,
+      laterText: document.querySelector('#update-later').textContent,
+      state: s.status,
+      auto: s.auto,
+      modal: window.PhotoStudioDebug.state.modal
+    };
+  });
+  const reopenRequests = requestLog.slice(reopenStart);
+  check('reopening Help → Check Updates restores the downloaded install action', reopened.installVisible && reopened.installText === `重启并安装 v${nextVersion}` && reopened.laterText === '稍后重启' && reopened.state === 'downloaded' && reopened.auto === true && reopened.modal === 'dialog-update' && reopenRequests.every((p) => !p.includes('/download/')), JSON.stringify({ reopened, reopenRequests }).slice(0, 350));
+
+  // Only clicking restart/install invokes install; in source-mode devMode it reports dev-mode and stays alive.
+  await page.click('[data-testid="update-install"]');
+  await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'dev-mode', null, 10000);
+  const installedAfterClick = await page.evaluate(() => ({
+    status: window.PhotoStudioDebug.updaterUi.state.status,
+    error: window.PhotoStudioDebug.updaterUi.state.error,
+    installHidden: document.querySelector('[data-testid="update-install"]').hidden === true
   }));
-  check('delayed auto check opens the update dialog when a new version exists', auto.latest === nextTag && auto.modal === 'dialog-update', JSON.stringify(auto));
-  check('auto-check scenario made 0 renderer HTTP(S) requests', rendererNetC.length === 0, rendererNetC.join(', '));
-  await page.click('[data-testid="update-skip"]');
+  check('clicking restart in source mode reports dev-mode and does not exit', installedAfterClick.status === 'dev-mode' && installedAfterClick.installHidden && !page.isClosed(), JSON.stringify(installedAfterClick));
+  await page.click('#update-later');
   await waitUntil(page, () => document.querySelector('[data-testid="dialog-update"]').hidden === true);
+  await page.evaluate(() => window.photoStudio.updater.skip({ version: window.PhotoStudioDebug.updaterUi.state.latestVersion }));
+  await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'skipped', null, 10000);
+  const userDataDirC = await electronApp.evaluate(({ app }) => app.getPath('userData'));
+  const skipCfgC = JSON.parse(fs.readFileSync(path.join(userDataDirC, 'updater.json'), 'utf8'));
+  check('skipping the auto-downloaded version persists for the next launch', skipCfgC.skippedVersion === nextVersion, JSON.stringify(skipCfgC));
+  check('auto-check scenario made 0 renderer HTTP(S) requests and no page errors', rendererNetC.length === 0 && consoleErrorsC.length === 0 && pageErrorsC.length === 0, [...rendererNetC, ...consoleErrorsC, ...pageErrorsC].join(' | '));
   await electronApp.close();
   electronApp = null;
 
-  // Relaunch with the same userData: skipped version must not pop the dialog again.
+  // Relaunch with the same userData: skipped version must not auto-download or pop the dialog.
+  const skipLaunchStart = requestLog.length;
   electronApp = await launch({
     PHOTOSTUDIO_UPDATE_API_BASE: baseUrl,
     PHOTOSTUDIO_USER_DATA_DIR: userDataC,
@@ -369,6 +485,9 @@ try {
     PHOTOSTUDIO_UPDATE_DELAY_MS: '1200'
   });
   page = await electronApp.firstWindow();
+  const rendererNetC2 = trackRendererNetwork(page);
+  const pageErrorsC2 = [];
+  page.on('pageerror', (e) => pageErrorsC2.push(String(e)));
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
   await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'skipped', null, 15000);
   await page.waitForTimeout(400);
@@ -377,7 +496,9 @@ try {
     modal: window.PhotoStudioDebug.state.modal,
     state: window.PhotoStudioDebug.updaterUi.state.status
   }));
-  check('remembered 跳过此版本 suppresses the auto-check dialog on the next launch', remembered.dialogHidden === true && remembered.modal === null && remembered.state === 'skipped', JSON.stringify(remembered));
+  const skipRequests = requestLog.slice(skipLaunchStart);
+  check('remembered 跳过此版本 suppresses auto-download and the update dialog on the next launch', remembered.dialogHidden === true && remembered.modal === null && remembered.state === 'skipped' && skipRequests.every((p) => !p.includes('/download/')), JSON.stringify({ remembered, skipRequests }).slice(0, 350));
+  check('skip-relaunch scenario made 0 renderer HTTP(S) requests and no page errors', rendererNetC2.length === 0 && pageErrorsC2.length === 0, [...rendererNetC2, ...pageErrorsC2].join(' | '));
   await electronApp.close();
   electronApp = null;
 } catch (err) {

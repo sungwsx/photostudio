@@ -15,20 +15,20 @@
 | 真实 Magpie AI E2E | **31 / 31** | [tests/out/ai-e2e-results.json](../tests/out/ai-e2e-results.json) |
 | 上传 + 红框换图 E2E | **16 / 16** | [tests/out/ai-upload-results.json](../tests/out/ai-upload-results.json) |
 | AI 离线路径 | **4 / 4** | [tests/out/ai-offline-results.json](../tests/out/ai-offline-results.json) |
-| MCP stdio E2E | **18 / 18**（dev + packaged） | [dev](../tests/out/mcp-results.json) · [packaged](../tests/out/mcp-results-packaged.json) |
-| MCP v1.1 / 1.2 功能 E2E | **54 / 54**（dev + packaged） | [dev](../tests/out/mcp-v11-results.json) · [packaged](../tests/out/mcp-v11-results-packaged.json) |
-| MCP loopback HTTP E2E | **8 / 8**（dev + packaged） | [dev](../tests/out/mcp-http-e2e-results.json) · [packaged](../tests/out/mcp-http-e2e-results-packaged.json) |
+| MCP stdio E2E | **18 / 18**（dev + packaged） | [dev](../tests/out/mcp-results-1.3.0.json) · [packaged](../tests/out/mcp-results-packaged-1.3.0.json) |
+| MCP v1.1 / 1.2 功能 E2E | **54 / 54**（dev + packaged） | [dev](../tests/out/mcp-v11-results-1.3.0.json) · [packaged](../tests/out/mcp-v11-results-packaged-1.3.0.json) |
+| MCP loopback HTTP E2E | **8 / 8**（dev + packaged） | [dev](../tests/out/mcp-http-e2e-results-1.3.0.json) · [packaged](../tests/out/mcp-http-e2e-results-packaged-1.3.0.json) |
 | 极简界面 / 教程 UI E2E | **21 / 21** | [tests/out/ui-workspace-tutorials-results.json](../tests/out/ui-workspace-tutorials-results.json) |
 | 界面风格 UI E2E | **25 / 25** | [tests/out/ui-modes-results.json](../tests/out/ui-modes-results.json) |
-| 自动更新 UI E2E | **20 / 20** | [tests/out/ui-updater-results.json](../tests/out/ui-updater-results.json) |
+| 自动更新 UI E2E | **20 / 20** | [tests/out/ui-updater-results-1.3.0.json](../tests/out/ui-updater-results-1.3.0.json) |
 | 滤镜库 UI E2E | **48 / 48** | [tests/out/filters/e2e-filters-results.json](../tests/out/filters/e2e-filters-results.json) |
 | 选最佳照片 UI E2E | **31 / 31** | [tests/out/best-photo-ui-results.json](../tests/out/best-photo-ui-results.json) |
 | 教程数据单测 | **13 / 13** | `node tests/test-tutorials.mjs` |
 | 思考深度单测 | **19 / 19** | [tests/out/ai-reasoning-results.json](../tests/out/ai-reasoning-results.json) |
-| 自动更新单测 | **63 / 63** | [tests/out/updater-results.json](../tests/out/updater-results.json) |
+| 自动更新单测 | **63 / 63** | [tests/out/updater-results-1.3.0.json](../tests/out/updater-results-1.3.0.json) |
 | 滤镜库单测 | **49 / 49** | [tests/out/filters/results.json](../tests/out/filters/results.json) |
 | 选最佳照片单测 | **44 / 44** | [tests/out/best-photo-results.json](../tests/out/best-photo-results.json) |
-| MCP HTTP 单测 | **13 / 13** | [tests/out/mcp-http-results.json](../tests/out/mcp-http-results.json) |
+| MCP HTTP 单测 | **13 / 13** | [tests/out/mcp-http-results-1.3.0.json](../tests/out/mcp-http-results-1.3.0.json) |
 | OCR 单测 | **42 / 42** | [tests/out/ocr-results.json](../tests/out/ocr-results.json) |
 | PSD 单测 | **111 / 111** | [tests/out/psd-test-results.json](../tests/out/psd-test-results.json) |
 

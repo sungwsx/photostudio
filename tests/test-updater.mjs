@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { PassThrough, Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -370,8 +372,46 @@ check('macOS prepareInstall extracts the app bundle into staging', prep.ok === t
 check('macOS prepareInstall targets the running .app bundle', prep.targetApp === targetApp && prep.stagedApp.endsWith('PhotoStudio.app'), `${prep.targetApp} vs ${targetApp}`);
 check('macOS helper script exists, is executable and swaps after exit', fs.existsSync(prep.helperPath) && (fs.statSync(prep.helperPath).mode & 0o111) !== 0 && /kill -0/.test(fs.readFileSync(prep.helperPath, 'utf8')) && /open /.test(fs.readFileSync(prep.helperPath, 'utf8')) && fs.readFileSync(prep.helperPath, 'utf8').includes('PID=4242'));
 const spawnBefore = spawnCalls.length;
-const installed = await packagedUpdater.install();
-check('install() spawns the detached macOS helper', installed.ok === true && installed.installing === true && spawnCalls.length === spawnBefore + 1 && spawnCalls[spawnCalls.length - 1][0] === '/bin/bash', JSON.stringify(spawnCalls[spawnCalls.length - 1]));
+const [installed, installedAgain] = await Promise.all([packagedUpdater.install(), packagedUpdater.install()]);
+check('install() is idempotent and spawns the detached macOS helper once',
+  installed.ok === true && installedAgain.ok === true && installed.installing === true &&
+  spawnCalls.length === spawnBefore + 1 && spawnCalls[spawnCalls.length - 1][0] === '/bin/bash',
+  JSON.stringify({ installed, installedAgain, spawnCount: spawnCalls.length - spawnBefore }));
+
+const spawnErrorUpdater = mkUpdater({
+  isPackaged: true,
+  execPath: fakeExec,
+  pid: 5151,
+  spawnImpl: () => {
+    const child = new EventEmitter();
+    process.nextTick(() => child.emit('error', Object.assign(new Error('spawn helper ENOENT'), { code: 'ENOENT' })));
+    return child;
+  }
+});
+await spawnErrorUpdater.check({ manual: true });
+await spawnErrorUpdater.download();
+const spawnErrorInstall = await spawnErrorUpdater.install();
+check('asynchronous spawn errors reject install and leave the app in an error state',
+  spawnErrorInstall.ok === false && spawnErrorInstall.code === 'HELPER_FAILED' &&
+  spawnErrorUpdater.getState().status === 'error' && /ENOENT/.test(spawnErrorInstall.error),
+  JSON.stringify({ spawnErrorInstall, state: spawnErrorUpdater.getState() }));
+
+const spawnTimeoutUpdater = mkUpdater({
+  isPackaged: true,
+  execPath: fakeExec,
+  pid: 5252,
+  spawnWaitMs: 20,
+  spawnImpl: () => new EventEmitter()
+});
+await spawnTimeoutUpdater.check({ manual: true });
+await spawnTimeoutUpdater.download();
+const spawnTimeoutInstall = await spawnTimeoutUpdater.install();
+check('a helper that never emits spawn or error fails instead of reporting success',
+  spawnTimeoutInstall.ok === false &&
+  spawnTimeoutInstall.code === 'HELPER_FAILED' &&
+  spawnTimeoutUpdater.getState().status === 'error' &&
+  /超时/.test(spawnTimeoutInstall.error),
+  JSON.stringify({ spawnTimeoutInstall, state: spawnTimeoutUpdater.getState() }));
 
 /* tampered download is refused at install time */
 const tamperedUpdater = mkUpdater({ isPackaged: true, execPath: fakeExec, pid: 1, spawnImpl: () => ({ on() {}, unref() {} }) });
@@ -391,7 +431,18 @@ const dmgDl = await dmgUpdater.download();
 check('dmg fallback asset downloads and verifies', dmgDl.ok === true && dmgDl.installable === false, JSON.stringify(dmgDl));
 const dmgInstall = await dmgUpdater.prepareInstall();
 check('dmg install is refused with a manual-install hint', dmgInstall.ok === false && dmgInstall.code === 'NOT_INSTALLABLE' && /手动/.test(dmgInstall.error), JSON.stringify(dmgInstall));
+const dmgFullInstall = await dmgUpdater.install();
+const dmgStateAfterFailure = dmgUpdater.getState().status;
 mockMode = 'ok';
+const dmgRetryCheck = await dmgUpdater.check({ manual: true });
+check('install() marks non-verification preparation failures as error and permits a fresh check',
+  dmgFullInstall.ok === false &&
+  dmgFullInstall.code === 'NOT_INSTALLABLE' &&
+  dmgStateAfterFailure === 'error' &&
+  dmgRetryCheck.ok === true &&
+  dmgRetryCheck.status === 'update-available' &&
+  dmgRetryCheck.asset.name === 'PhotoStudio-1.2.0-mac-x64.zip',
+  JSON.stringify({ dmgFullInstall, dmgStateAfterFailure, dmgRetryCheck }));
 
 /* Windows helper generation */
 const winUpdater = mkUpdater({ platform: 'win32', arch: 'x64', isPackaged: true, appPath: 'C:\\PhotoStudio\\PhotoStudio-win-x64', pid: 777 });
@@ -422,6 +473,677 @@ const cfg = JSON.parse(fs.readFileSync(path.join(skipConfigDir, 'updater.json'),
 check('skipVersion writes skippedVersion into updater.json', cfg.skippedVersion === '1.2.0', JSON.stringify(cfg));
 const reloaded = mkUpdater({ configDir: skipConfigDir });
 check('skipped version is loaded from disk on the next run', reloaded.getState().skippedVersion === '1.2.0' && reloaded.isSkipped('v1.2.0') === true);
+
+/* ================================================================== */
+/* 6. Injected fetch, retries, auto propagation, TLS error mapping     */
+/* ================================================================== */
+
+const autoBase = { ok: true, status: 'update-available', canInstall: true, devMode: false, autoOpenDialog: true };
+check('shouldAutoDownloadUpdate allows a packaged, installable, auto-open update',
+  U.shouldAutoDownloadUpdate(autoBase, {}) === true);
+check('shouldAutoDownloadUpdate allows devMode when autoOpenDialog is explicitly enabled',
+  U.shouldAutoDownloadUpdate({ ...autoBase, devMode: true }, {}) === true);
+check('shouldAutoDownloadUpdate honors PHOTOSTUDIO_UPDATE_AUTODOWNLOAD=0',
+  U.shouldAutoDownloadUpdate(autoBase, { PHOTOSTUDIO_UPDATE_AUTODOWNLOAD: '0' }) === false);
+check('shouldAutoDownloadUpdate rejects missing checksum, no auto-open and non-update states',
+  U.shouldAutoDownloadUpdate({ ...autoBase, canInstall: false }, {}) === false &&
+  U.shouldAutoDownloadUpdate({ ...autoBase, autoOpenDialog: false }, {}) === false &&
+  U.shouldAutoDownloadUpdate({ ...autoBase, status: 'up-to-date' }, {}) === false &&
+  U.shouldAutoDownloadUpdate({ ...autoBase, ok: false }, {}) === false);
+
+let injectedCalls = { api: 0, sums: 0, asset: 0 };
+const retryingFetch = async (url, init) => {
+  if (url.includes('/releases/latest')) {
+    injectedCalls.api++;
+    if (injectedCalls.api < 3) {
+      throw Object.assign(new Error('net::ERR_CONNECTION_CLOSED'), { code: 'ERR_CONNECTION_CLOSED' });
+    }
+  } else if (url.endsWith('/SHA256SUMS.txt')) {
+    injectedCalls.sums++;
+    if (injectedCalls.sums < 2) {
+      throw Object.assign(new Error('write EPROTO TLSV1_ALERT_INTERNAL_ERROR'), { code: 'EPROTO' });
+    }
+  } else if (url.endsWith('/PhotoStudio-1.2.0-mac-x64.zip')) {
+    injectedCalls.asset++;
+    if (injectedCalls.asset < 2) {
+      throw Object.assign(new Error('net::ERR_CONNECTION_CLOSED'), { code: 'ERR_CONNECTION_CLOSED' });
+    }
+  }
+  return fetch(url, init);
+};
+
+const autoEvents = [];
+let autoSpawnCalls = 0;
+const autoUpdater = mkUpdater({
+  isPackaged: true,
+  fetchImpl: retryingFetch,
+  retryAttempts: 3,
+  retryBaseDelayMs: 1,
+  onEvent: (ev) => autoEvents.push(ev),
+  spawnImpl: (...args) => { autoSpawnCalls++; return { on() {}, unref() {} }; }
+});
+const injectedCheck = await autoUpdater.check({ manual: false });
+check('injected fetch retries transient API failures and succeeds',
+  injectedCheck.ok === true && injectedCheck.status === 'update-available' && injectedCalls.api === 3,
+  JSON.stringify(injectedCalls));
+
+const autoDownload = await autoUpdater.download({ auto: true });
+const autoState = autoUpdater.getState();
+check('download({auto:true}) retries checksum + asset and streams progress with auto=true',
+  autoDownload.ok === true && autoDownload.auto === true &&
+  autoState.auto === true && autoState.downloaded && autoState.downloaded.auto === true &&
+  injectedCalls.sums === 2 && injectedCalls.asset === 2 &&
+  autoEvents.some((e) => e.type === 'downloading' && e.auto === true) &&
+  autoEvents.some((e) => e.type === 'progress' && e.auto === true && e.percent > 0) &&
+  autoEvents.some((e) => e.type === 'downloaded' && e.auto === true),
+  JSON.stringify({ autoDownload, autoState, injectedCalls }));
+check('auto download stops at downloaded and never spawns the install helper',
+  autoState.status === 'downloaded' && autoSpawnCalls === 0);
+
+const autoDownloadAgain = await autoUpdater.download({ auto: true });
+check('repeating download({auto:true}) reuses the verified archive without downloading again',
+  autoDownloadAgain.ok === true && autoDownloadAgain.auto === true && injectedCalls.asset === 2,
+  JSON.stringify({ autoDownloadAgain, injectedCalls }));
+
+let tlsAttempts = 0;
+const tlsUpdater = mkUpdater({
+  fetchImpl: async () => {
+    tlsAttempts++;
+    throw Object.assign(new Error('write EPROTO TLSV1_ALERT_INTERNAL_ERROR'), { code: 'EPROTO' });
+  },
+  retryAttempts: 3,
+  retryBaseDelayMs: 1
+});
+const tlsFailure = await tlsUpdater.check({ manual: false });
+check('TLS/EPROTO failures retry then map to a clear Chinese proxy/network hint',
+  tlsAttempts === 3 && tlsFailure.ok === false && tlsFailure.status === 'offline' &&
+  tlsFailure.code === 'TLS_FAILED' && /TLS 握手失败/.test(tlsFailure.error) &&
+  /系统代理/.test(tlsFailure.error) && !/EPROTO/.test(tlsFailure.error),
+  JSON.stringify({ tlsAttempts, tlsFailure }));
+
+let closedAttempts = 0;
+const closedUpdater = mkUpdater({
+  fetchImpl: async () => {
+    closedAttempts++;
+    throw Object.assign(new Error('net::ERR_CONNECTION_CLOSED'), { code: 'ERR_CONNECTION_CLOSED' });
+  },
+  retryAttempts: 2,
+  retryBaseDelayMs: 1
+});
+const closedFailure = await closedUpdater.check({ manual: false });
+check('ERR_CONNECTION_CLOSED retries then maps to a clear Chinese interruption hint',
+  closedAttempts === 2 && closedFailure.ok === false && closedFailure.status === 'offline' &&
+  closedFailure.code === 'CONNECTION_FAILED' && /连接被中断/.test(closedFailure.error) &&
+  /系统代理/.test(closedFailure.error),
+  JSON.stringify({ closedAttempts, closedFailure }));
+
+let insecureFetchCalls = 0;
+const insecureUpdater = mkUpdater({
+  apiBase: 'http://updates.example.test',
+  fetchImpl: async (url, init) => {
+    insecureFetchCalls++;
+    return fetch(url, init);
+  },
+  retryAttempts: 1,
+  retryBaseDelayMs: 1
+});
+const insecureResult = await insecureUpdater.check({
+  manual: true,
+  timeoutMs: 1000
+});
+check('injected fetch path rejects non-loopback HTTP update URLs before networking',
+  insecureFetchCalls === 0 && insecureResult.ok === false && insecureResult.status === 'error' &&
+  insecureResult.code === 'INSECURE_URL' && /HTTPS/.test(insecureResult.error),
+  JSON.stringify({ insecureFetchCalls, insecureResult }));
+
+let overlappingCheckCalls = 0;
+let releaseOverlappingCheck;
+const overlappingCheckGate = new Promise((resolve) => { releaseOverlappingCheck = resolve; });
+const overlappingUpdater = mkUpdater({
+  retryAttempts: 1,
+  fetchImpl: async (url, init) => {
+    overlappingCheckCalls++;
+    await overlappingCheckGate;
+    return fetch(url, init);
+  }
+});
+const overlappingAuto = overlappingUpdater.check({ manual: false });
+const overlappingManual = overlappingUpdater.check({ manual: true });
+releaseOverlappingCheck();
+const [overlappingAutoResult, overlappingManualResult] = await Promise.all([overlappingAuto, overlappingManual]);
+check('overlapping automatic and manual checks share one in-flight request',
+  overlappingCheckCalls === 1 &&
+  overlappingAutoResult.ok === true &&
+  overlappingManualResult.ok === true &&
+  overlappingAutoResult.status === 'update-available' &&
+  overlappingManualResult.status === 'update-available',
+  JSON.stringify({ overlappingCheckCalls, overlappingAutoResult, overlappingManualResult }));
+
+const autoFirstSkipDir = path.join(tempRoot, 'config-auto-first-skip');
+mkUpdater({ configDir: autoFirstSkipDir }).skipVersion('1.2.0');
+let autoFirstSkipCalls = { api: 0, download: 0 };
+const autoFirstSkipUpdater = mkUpdater({
+  configDir: autoFirstSkipDir,
+  retryAttempts: 1,
+  fetchImpl: async (url, init) => {
+    if (url.includes('/releases/latest')) autoFirstSkipCalls.api++;
+    else autoFirstSkipCalls.download++;
+    return fetch(url, init);
+  }
+});
+const autoFirstSkipAuto = autoFirstSkipUpdater.check({ manual: false });
+const autoFirstSkipManual = autoFirstSkipUpdater.check({ manual: true });
+const [autoFirstSkipAutoResult, autoFirstSkipManualResult] = await Promise.all([
+  autoFirstSkipAuto,
+  autoFirstSkipManual
+]);
+const autoFirstSkipDownload = await autoFirstSkipUpdater.download();
+check('auto-first concurrent check preserves skip for auto while manual sees the update and can download it',
+  autoFirstSkipCalls.api === 1 &&
+  autoFirstSkipCalls.download === 2 &&
+  autoFirstSkipAutoResult.status === 'skipped' &&
+  autoFirstSkipManualResult.status === 'update-available' &&
+  autoFirstSkipManualResult.auto === false &&
+  autoFirstSkipDownload.ok === true &&
+  autoFirstSkipDownload.status === 'downloaded',
+  JSON.stringify({
+    autoFirstSkipCalls,
+    autoFirstSkipAutoResult,
+    autoFirstSkipManualResult,
+    autoFirstSkipDownload
+  }));
+
+const manualFirstSkipDir = path.join(tempRoot, 'config-manual-first-skip');
+mkUpdater({ configDir: manualFirstSkipDir }).skipVersion('1.2.0');
+let manualFirstSkipCalls = 0;
+const manualFirstSkipUpdater = mkUpdater({
+  configDir: manualFirstSkipDir,
+  retryAttempts: 1,
+  fetchImpl: async (url, init) => {
+    manualFirstSkipCalls++;
+    return fetch(url, init);
+  }
+});
+const manualFirstSkipManual = manualFirstSkipUpdater.check({ manual: true });
+const manualFirstSkipAuto = manualFirstSkipUpdater.check({ manual: false });
+const [manualFirstSkipManualResult, manualFirstSkipAutoResult] = await Promise.all([
+  manualFirstSkipManual,
+  manualFirstSkipAuto
+]);
+check('manual-first concurrent check keeps skipped auto result and never auto-downloads a skipped version',
+  manualFirstSkipCalls === 1 &&
+  manualFirstSkipManualResult.status === 'update-available' &&
+  manualFirstSkipAutoResult.status === 'skipped' &&
+  U.shouldAutoDownloadUpdate(manualFirstSkipAutoResult, {}) === false &&
+  manualFirstSkipUpdater.getState().status === 'update-available',
+  JSON.stringify({
+    manualFirstSkipCalls,
+    manualFirstSkipManualResult,
+    manualFirstSkipAutoResult
+  }));
+
+let gatedDownloadCalls = { api: 0, sums: 0, asset: 0 };
+let releaseGatedDownload;
+const gatedDownloadGate = new Promise((resolve) => { releaseGatedDownload = resolve; });
+const gatedDownloadUpdater = mkUpdater({
+  retryAttempts: 1,
+  fetchImpl: async (url, init) => {
+    if (url.includes('/releases/latest')) gatedDownloadCalls.api++;
+    else if (url.endsWith('/SHA256SUMS.txt')) gatedDownloadCalls.sums++;
+    else if (url.endsWith('/PhotoStudio-1.2.0-mac-x64.zip')) {
+      gatedDownloadCalls.asset++;
+      if (gatedDownloadCalls.asset === 1) await gatedDownloadGate;
+    }
+    return fetch(url, init);
+  }
+});
+await gatedDownloadUpdater.check({ manual: true });
+const pendingManualDownload = gatedDownloadUpdater.download({ auto: false });
+const autoCheckDuringDownload = await gatedDownloadUpdater.check({ manual: false });
+const autoDownloadDuringManual = gatedDownloadUpdater.download({ auto: true });
+const sharedDownloadPromise = autoDownloadDuringManual === pendingManualDownload;
+releaseGatedDownload();
+const [manualDownloadResult, joinedDownloadResult] = await Promise.all([
+  pendingManualDownload,
+  autoDownloadDuringManual
+]);
+check('automatic check/download during a manual download shares the active download without extra requests',
+  gatedDownloadCalls.api === 1 &&
+  gatedDownloadCalls.sums === 1 &&
+  gatedDownloadCalls.asset === 1 &&
+  autoCheckDuringDownload.status === 'downloading' &&
+  sharedDownloadPromise &&
+  manualDownloadResult.ok === true &&
+  joinedDownloadResult.ok === true &&
+  joinedDownloadResult.auto === false,
+  JSON.stringify({
+    gatedDownloadCalls,
+    autoCheckDuringDownload,
+    sharedDownloadPromise,
+    manualDownloadResult,
+    joinedDownloadResult
+  }));
+
+async function nakedNetworkFailure(message) {
+  let attempts = 0;
+  const updater = mkUpdater({
+    fetchImpl: async () => {
+      attempts++;
+      throw new Error(message);
+    },
+    retryAttempts: 3,
+    retryBaseDelayMs: 1
+  });
+  const result = await updater.check({ manual: false });
+  return { attempts, result };
+}
+const tunnelFailure = await nakedNetworkFailure('net::ERR_TUNNEL_CONNECTION_FAILED');
+check('bare Electron net::ERR_TUNNEL_CONNECTION_FAILED retries and maps to a proxy hint',
+  tunnelFailure.attempts === 3 &&
+  tunnelFailure.result.status === 'offline' &&
+  tunnelFailure.result.code === 'PROXY_FAILED' &&
+  /系统代理/.test(tunnelFailure.result.error),
+  JSON.stringify(tunnelFailure));
+const dnsFailure = await nakedNetworkFailure('net::ERR_NAME_NOT_RESOLVED');
+check('bare Electron DNS failures retry and map to the offline state',
+  dnsFailure.attempts === 3 &&
+  dnsFailure.result.status === 'offline' &&
+  dnsFailure.result.code === 'OFFLINE',
+  JSON.stringify(dnsFailure));
+const disconnectedFailure = await nakedNetworkFailure('net::ERR_INTERNET_DISCONNECTED');
+check('bare Electron disconnected-network failures retry and map to the offline state',
+  disconnectedFailure.attempts === 3 &&
+  disconnectedFailure.result.status === 'offline' &&
+  disconnectedFailure.result.code === 'OFFLINE',
+  JSON.stringify(disconnectedFailure));
+const lengthMismatchFailure = await nakedNetworkFailure('net::ERR_CONTENT_LENGTH_MISMATCH');
+check('bare Electron content-length mismatches retry and map to the offline state',
+  lengthMismatchFailure.attempts === 3 &&
+  lengthMismatchFailure.result.status === 'offline' &&
+  lengthMismatchFailure.result.code === 'OFFLINE',
+  JSON.stringify(lengthMismatchFailure));
+const emptyResponseFailure = await nakedNetworkFailure('net::ERR_EMPTY_RESPONSE');
+check('bare Electron empty responses retry and map to the offline state',
+  emptyResponseFailure.attempts === 3 &&
+  emptyResponseFailure.result.status === 'offline' &&
+  emptyResponseFailure.result.code === 'OFFLINE',
+  JSON.stringify(emptyResponseFailure));
+
+let redirectCheckCalls = 0;
+const redirectCheckUpdater = mkUpdater({
+  apiBase: 'https://updates.example.test',
+  retryAttempts: 3,
+  retryBaseDelayMs: 1,
+  fetchImpl: async () => {
+    redirectCheckCalls++;
+    return new Response(null, {
+      status: 302,
+      headers: { location: 'http://insecure.example.test/release.json' }
+    });
+  }
+});
+const redirectCheckResult = await redirectCheckUpdater.check({ manual: false });
+check('fetch redirects from HTTPS to plain HTTP are rejected before following and are not retried',
+  redirectCheckCalls === 1 &&
+  redirectCheckResult.ok === false &&
+  redirectCheckResult.status === 'error' &&
+  redirectCheckResult.code === 'INSECURE_URL' &&
+  /HTTPS/.test(redirectCheckResult.error),
+  JSON.stringify({ redirectCheckCalls, redirectCheckResult }));
+
+function redirectRelease(prefix) {
+  return {
+    tag_name: 'v1.2.0',
+    name: 'PhotoStudio 1.2.0',
+    body: '',
+    html_url: 'https://github.com/sungwsx/photostudio/releases/tag/v1.2.0',
+    assets: [
+      {
+        name: 'SHA256SUMS.txt',
+        browser_download_url: `${prefix}/SHA256SUMS.txt`
+      },
+      {
+        name: 'PhotoStudio-1.2.0-mac-x64.zip',
+        browser_download_url: `${prefix}/PhotoStudio-1.2.0-mac-x64.zip`
+      }
+    ]
+  };
+}
+const jsonResponse = (value) => new Response(JSON.stringify(value), {
+  status: 200,
+  headers: { 'content-type': 'application/json' }
+});
+
+let checksumRedirectCalls = { api: 0, sums: 0, asset: 0 };
+const checksumRedirectUpdater = mkUpdater({
+  apiBase: 'https://updates.example.test',
+  tempRoot: path.join(tempRoot, 'redirect-checksum'),
+  retryAttempts: 3,
+  retryBaseDelayMs: 1,
+  fetchImpl: async (url) => {
+    if (url.includes('/releases/latest')) {
+      checksumRedirectCalls.api++;
+      return jsonResponse(redirectRelease('https://updates.example.test'));
+    }
+    if (url.endsWith('/SHA256SUMS.txt')) {
+      checksumRedirectCalls.sums++;
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'http://insecure.example.test/SHA256SUMS.txt' }
+      });
+    }
+    checksumRedirectCalls.asset++;
+    throw new Error('asset should not be requested');
+  }
+});
+await checksumRedirectUpdater.check({ manual: true });
+const checksumRedirectResult = await checksumRedirectUpdater.download();
+check('checksum download rejects an HTTPS-to-HTTP redirect without retrying or fetching the asset',
+  checksumRedirectCalls.api === 1 &&
+  checksumRedirectCalls.sums === 1 &&
+  checksumRedirectCalls.asset === 0 &&
+  checksumRedirectResult.ok === false &&
+  checksumRedirectResult.code === 'INSECURE_URL' &&
+  /HTTPS/.test(checksumRedirectResult.error),
+  JSON.stringify({ checksumRedirectCalls, checksumRedirectResult }));
+
+let assetRedirectCalls = { api: 0, sums: 0, asset: 0 };
+const assetRedirectUpdater = mkUpdater({
+  apiBase: 'https://updates.example.test',
+  tempRoot: path.join(tempRoot, 'redirect-asset'),
+  retryAttempts: 3,
+  retryBaseDelayMs: 1,
+  fetchImpl: async (url) => {
+    if (url.includes('/releases/latest')) {
+      assetRedirectCalls.api++;
+      return jsonResponse(redirectRelease('https://updates.example.test'));
+    }
+    if (url.endsWith('/SHA256SUMS.txt')) {
+      assetRedirectCalls.sums++;
+      return new Response(`${goodZipHash}  PhotoStudio-1.2.0-mac-x64.zip\n`, { status: 200 });
+    }
+    if (url.endsWith('/PhotoStudio-1.2.0-mac-x64.zip')) {
+      assetRedirectCalls.asset++;
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'http://insecure.example.test/PhotoStudio-1.2.0-mac-x64.zip' }
+      });
+    }
+    throw new Error('unexpected URL: ' + url);
+  }
+});
+fs.mkdirSync(path.join(tempRoot, 'redirect-asset'), { recursive: true });
+await assetRedirectUpdater.check({ manual: true });
+const assetRedirectResult = await assetRedirectUpdater.download();
+check('asset download rejects an HTTPS-to-HTTP redirect without retrying the download',
+  assetRedirectCalls.api === 1 &&
+  assetRedirectCalls.sums === 1 &&
+  assetRedirectCalls.asset === 1 &&
+  assetRedirectResult.ok === false &&
+  assetRedirectResult.code === 'INSECURE_URL' &&
+  /HTTPS/.test(assetRedirectResult.error),
+  JSON.stringify({ assetRedirectCalls, assetRedirectResult }));
+
+check('createElectronRequestFetch returns null when Electron net.request is unavailable',
+  U.createElectronRequestFetch(null) === null &&
+  U.createElectronRequestFetch({}) === null);
+
+let electronRedirectOptions = null;
+const electronRedirectRequest = new EventEmitter();
+electronRedirectRequest.end = () => {
+  process.nextTick(() => electronRedirectRequest.emit(
+    'redirect',
+    302,
+    'GET',
+    'https://release-assets.example.test/next.zip',
+    { location: ['https://release-assets.example.test/next.zip'] }
+  ));
+};
+electronRedirectRequest.abort = () => {};
+const electronRedirectFetch = U.createElectronRequestFetch({
+  request: (options) => {
+    electronRedirectOptions = options;
+    return electronRedirectRequest;
+  }
+});
+const electronRedirectResponse = await electronRedirectFetch('https://api.example.test/releases/latest', {
+  headers: { 'X-Test': 'yes' },
+  redirect: 'follow'
+});
+check('Electron net.request adapter forces manual redirects and exposes the redirect target',
+  electronRedirectOptions.redirect === 'manual' &&
+  electronRedirectOptions.credentials === 'omit' &&
+  electronRedirectOptions.headers['X-Test'] === 'yes' &&
+  electronRedirectResponse.status === 302 &&
+  electronRedirectResponse.headers.get('location') === 'https://release-assets.example.test/next.zip',
+  JSON.stringify({ electronRedirectOptions, electronRedirectResponse }).slice(0, 500));
+
+const electronResponseBody = new PassThrough();
+electronResponseBody.statusCode = 200;
+electronResponseBody.headers = {
+  'content-type': ['text/plain'],
+  'content-length': ['5']
+};
+const electronResponseRequest = new EventEmitter();
+electronResponseRequest.end = () => {
+  process.nextTick(() => {
+    electronResponseRequest.emit('response', electronResponseBody);
+    electronResponseBody.end('hello');
+  });
+};
+electronResponseRequest.abort = () => {};
+const electronResponseFetch = U.createElectronRequestFetch({
+  request: () => electronResponseRequest
+});
+const electronResponse = await electronResponseFetch('https://api.example.test/releases/latest');
+const electronChunks = [];
+for await (const chunk of electronResponse.body) electronChunks.push(Buffer.from(chunk));
+check('Electron net.request adapter streams response bodies and normalizes headers',
+  electronResponse.status === 200 &&
+  electronResponse.headers.get('content-length') === '5' &&
+  Buffer.concat(electronChunks).toString() === 'hello',
+  JSON.stringify({ status: electronResponse.status, length: electronResponse.headers.get('content-length') }));
+
+const preAbortedController = new AbortController();
+preAbortedController.abort();
+let preAbortedRequests = 0;
+const preAbortedFetch = U.createElectronRequestFetch({
+  request: () => {
+    preAbortedRequests++;
+    return new EventEmitter();
+  }
+});
+let preAbortedError = null;
+try {
+  await preAbortedFetch('https://api.example.test/releases/latest', { signal: preAbortedController.signal });
+} catch (err) {
+  preAbortedError = err;
+}
+check('Electron net.request adapter rejects an already-aborted signal before networking',
+  preAbortedRequests === 0 && preAbortedError && preAbortedError.name === 'AbortError',
+  JSON.stringify({ preAbortedRequests, preAbortedError: preAbortedError && preAbortedError.name }));
+
+const streamingBody = new PassThrough();
+streamingBody.statusCode = 200;
+streamingBody.headers = {};
+let streamingAbortCalls = 0;
+const streamingRequest = new EventEmitter();
+streamingRequest.end = () => {
+  process.nextTick(() => streamingRequest.emit('response', streamingBody));
+};
+streamingRequest.abort = () => { streamingAbortCalls++; };
+const streamingFetch = U.createElectronRequestFetch({
+  request: () => streamingRequest
+});
+const streamingController = new AbortController();
+const streamingResponse = await streamingFetch('https://api.example.test/releases/latest', {
+  signal: streamingController.signal
+});
+let streamingError = null;
+const consumeStreamingBody = (async () => {
+  try {
+    for await (const _chunk of streamingResponse.body) { /* wait for abort */ }
+  } catch (err) {
+    streamingError = err;
+  }
+})();
+streamingController.abort();
+await consumeStreamingBody;
+check('Electron net.request adapter aborts and destroys an in-flight response body',
+  streamingAbortCalls === 1 && streamingError && streamingError.name === 'AbortError',
+  JSON.stringify({ streamingAbortCalls, streamingError: streamingError && streamingError.name }));
+
+const stubbornSource = new Readable({
+  read() {},
+  destroy(_err, callback) { callback(); }
+});
+stubbornSource.statusCode = 200;
+stubbornSource.headers = {};
+const stubbornRequest = new EventEmitter();
+stubbornRequest.end = () => {
+  process.nextTick(() => stubbornRequest.emit('response', stubbornSource));
+};
+stubbornRequest.abort = () => {};
+const stubbornFetch = U.createElectronRequestFetch({
+  request: () => stubbornRequest
+});
+const stubbornController = new AbortController();
+const stubbornResponse = await stubbornFetch('https://api.example.test/releases/latest', {
+  signal: stubbornController.signal
+});
+let stubbornError = null;
+const consumeStubbornBody = (async () => {
+  try {
+    for await (const _chunk of stubbornResponse.body) { /* wait for abort */ }
+  } catch (err) {
+    stubbornError = err;
+  }
+})();
+await new Promise((resolve) => setTimeout(resolve, 10));
+stubbornController.abort();
+await Promise.race([
+  consumeStubbornBody,
+  new Promise((resolve) => setTimeout(resolve, 300))
+]);
+try { stubbornSource.destroy(); } catch (_) { /* ignore */ }
+check('Electron net.request adapter times out response bodies even when the source ignores destroy errors',
+  stubbornError &&
+  stubbornError.name === 'AbortError',
+  JSON.stringify({ stubbornError: stubbornError && stubbornError.name }));
+
+let pendingAbortCalls = 0;
+const pendingAbortRequest = new EventEmitter();
+pendingAbortRequest.end = () => {
+  process.nextTick(() => pendingAbortRequest.emit('close'));
+};
+pendingAbortRequest.abort = () => { pendingAbortCalls++; };
+const pendingAbortFetch = U.createElectronRequestFetch({
+  request: () => pendingAbortRequest
+});
+const pendingAbortController = new AbortController();
+const pendingAbortPromise = pendingAbortFetch('https://api.example.test/releases/latest', {
+  signal: pendingAbortController.signal
+});
+await new Promise((resolve) => setTimeout(resolve, 10));
+pendingAbortController.abort();
+let pendingAbortError = null;
+try {
+  await pendingAbortPromise;
+} catch (err) {
+  pendingAbortError = err;
+}
+check('Electron net.request adapter keeps the abort listener active after an early request close',
+  pendingAbortCalls === 1 &&
+  pendingAbortError &&
+  pendingAbortError.name === 'AbortError',
+  JSON.stringify({ pendingAbortCalls, pendingAbortError: pendingAbortError && pendingAbortError.name }));
+
+const notFoundBody = new PassThrough();
+notFoundBody.statusCode = 404;
+notFoundBody.headers = {};
+const notFoundRequest = new EventEmitter();
+notFoundRequest.end = () => {
+  process.nextTick(() => notFoundRequest.emit('response', notFoundBody));
+};
+notFoundRequest.abort = () => {};
+const notFoundUpdater = mkUpdater({
+  fetchImpl: U.createElectronRequestFetch({ request: () => notFoundRequest }),
+  retryAttempts: 1
+});
+const notFoundThroughAdapter = await notFoundUpdater.check({ manual: true });
+await new Promise((resolve) => setImmediate(resolve));
+check('Electron net.request adapter destroys non-2xx bodies and preserves HTTP error status',
+  notFoundBody.destroyed === true &&
+  notFoundThroughAdapter.ok === false &&
+  notFoundThroughAdapter.code === 'NO_RELEASE',
+  JSON.stringify({ destroyed: notFoundBody.destroyed, result: notFoundThroughAdapter }));
+
+let earlyDownloadCalls = { api: 0, sums: 0, asset: 0 };
+let releaseEarlyDownloadCheck;
+const earlyDownloadGate = new Promise((resolve) => { releaseEarlyDownloadCheck = resolve; });
+const earlyDownloadUpdater = mkUpdater({
+  retryAttempts: 1,
+  fetchImpl: async (url, init) => {
+    if (url.includes('/releases/latest')) {
+      earlyDownloadCalls.api++;
+      await earlyDownloadGate;
+    } else if (url.endsWith('/SHA256SUMS.txt')) {
+      earlyDownloadCalls.sums++;
+    } else if (url.endsWith('/PhotoStudio-1.2.0-mac-x64.zip')) {
+      earlyDownloadCalls.asset++;
+    }
+    return fetch(url, init);
+  }
+});
+const earlyDownloadCheck = earlyDownloadUpdater.check({ manual: true });
+const earlyDownloadResult = await earlyDownloadUpdater.download();
+releaseEarlyDownloadCheck();
+const earlyDownloadCheckResult = await earlyDownloadCheck;
+const downloadAfterCheck = await earlyDownloadUpdater.download();
+check('download() refuses to race an in-flight check, then succeeds after the check finishes',
+  earlyDownloadResult.ok === false &&
+  earlyDownloadResult.status === 'checking' &&
+  earlyDownloadCheckResult.ok === true &&
+  earlyDownloadCheckResult.status === 'update-available' &&
+  downloadAfterCheck.ok === true &&
+  earlyDownloadCalls.api === 1 &&
+  earlyDownloadCalls.sums === 1 &&
+  earlyDownloadCalls.asset === 1,
+  JSON.stringify({
+    earlyDownloadResult,
+    earlyDownloadCheckResult,
+    downloadAfterCheck,
+    earlyDownloadCalls
+  }));
+
+let skipDownloadGateRelease;
+const skipDownloadGate = new Promise((resolve) => { skipDownloadGateRelease = resolve; });
+let skipDownloadAssetCalls = 0;
+const skipDownloadUpdater = mkUpdater({
+  retryAttempts: 1,
+  fetchImpl: async (url, init) => {
+    if (url.endsWith('/PhotoStudio-1.2.0-mac-x64.zip')) {
+      skipDownloadAssetCalls++;
+      await skipDownloadGate;
+    }
+    return fetch(url, init);
+  }
+});
+await skipDownloadUpdater.check({ manual: true });
+const skippedDownload = skipDownloadUpdater.download();
+while (skipDownloadAssetCalls === 0) {
+  await new Promise((resolve) => setTimeout(resolve, 5));
+}
+skipDownloadUpdater.skipVersion('1.2.0');
+skipDownloadGateRelease();
+const skippedDownloadResult = await skippedDownload;
+check('skipping during a download discards the package and never marks it downloaded',
+  skipDownloadAssetCalls === 1 &&
+  skippedDownloadResult.ok === false &&
+  skippedDownloadResult.status === 'skipped' &&
+  skipDownloadUpdater.getState().status === 'skipped' &&
+  skipDownloadUpdater.getState().downloaded === null,
+  JSON.stringify({ skipDownloadAssetCalls, skippedDownloadResult, state: skipDownloadUpdater.getState() }));
 
 /* ------------------------------------------------------------------ */
 /* Summary                                                             */

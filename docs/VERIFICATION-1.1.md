@@ -28,8 +28,8 @@
 | **滤镜库 UI E2E** | **48 / 48** | `node tests/e2e_filters.mjs` | [tests/out/filters/e2e-filters-results.json](../tests/out/filters/e2e-filters-results.json) |
 | **选最佳照片单测（纯 Node）** | **44 / 44** | `node tests/test-best-photo.mjs` | [tests/out/best-photo-results.json](../tests/out/best-photo-results.json) |
 | **选最佳照片 UI E2E** | **31 / 31** | `node tests/e2e_best_photo.mjs` | [tests/out/best-photo-ui-results.json](../tests/out/best-photo-ui-results.json) |
-| **自动更新单测（纯 Node）** | **63 / 63** | `node tests/test-updater.mjs` | [tests/out/updater-results.json](../tests/out/updater-results.json) |
-| **自动更新 UI E2E** | **20 / 20** | `node tests/e2e_ui_updater.mjs` | [tests/out/ui-updater-results.json](../tests/out/ui-updater-results.json) |
+| **自动更新单测（纯 Node）** | **63 / 63** | `node tests/test-updater.mjs` | [tests/out/updater-results-1.3.0.json](../tests/out/updater-results-1.3.0.json) |
+| **自动更新 UI E2E** | **20 / 20** | `node tests/e2e_ui_updater.mjs` | [tests/out/ui-updater-results-1.3.0.json](../tests/out/ui-updater-results-1.3.0.json) |
 
 ## 新功能覆盖点（e2e_mcp_v11 · 54 项）
 

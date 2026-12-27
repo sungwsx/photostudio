@@ -16,9 +16,9 @@ if (process.env.ELECTRON_RUN_AS_NODE === '1' && !process.env.PHOTOSTUDIO_RELAUNC
   return;
 }
 
-const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen, shell, net } = require('electron');
 const { registerAiHarness } = require('./ai-harness');
-const { createUpdater } = require('./updater');
+const { createUpdater, createElectronRequestFetch, shouldAutoDownloadUpdate } = require('./updater');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -595,8 +595,16 @@ function scheduleUpdaterAutoCheck() {
   if (!interactive || process.env.PHOTOSTUDIO_UPDATE_AUTOCHECK === '0') return;
   const rawDelay = Number(process.env.PHOTOSTUDIO_UPDATE_DELAY_MS);
   const delayMs = Number.isFinite(rawDelay) ? Math.max(0, rawDelay) : 8000;
-  const timer = setTimeout(() => {
-    if (updater) updater.check({ manual: false }).catch(() => { /* events report errors */ });
+  const timer = setTimeout(async () => {
+    if (!updater) return;
+    try {
+      const result = await updater.check({ manual: false });
+      if (shouldAutoDownloadUpdate(result, process.env) && !updater.isSkipped(result.latestVersion)) {
+        await updater.download({ auto: true });
+      }
+    } catch (_) {
+      /* check/download events already report errors to the renderer */
+    }
   }, delayMs);
   if (timer && typeof timer.unref === 'function') timer.unref();
 }
@@ -709,6 +717,7 @@ app.whenReady().then(async () => {
     apiBase: process.env.PHOTOSTUDIO_UPDATE_API_BASE || undefined,
     repo: process.env.PHOTOSTUDIO_UPDATE_REPO || undefined,
     autoOpenDialog: app.isPackaged || process.env.PHOTOSTUDIO_UPDATE_AUTOOPEN === '1',
+    fetchImpl: createElectronRequestFetch(net),
     onEvent: sendUpdaterEvent
   });
   registerIpc();

@@ -70,7 +70,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_best_photo.mjs
       - name: Filter gallery UI E2E (48 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_filters.mjs
-      - name: Updater UI E2E (20 checks)
+      - name: Updater UI E2E (29 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_updater.mjs
       - name: Workspace and tutorials UI E2E (21 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_workspace_tutorials.mjs

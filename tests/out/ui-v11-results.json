@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T07:03:00.425Z",
+  "at": "2026-12-27T08:07:48.717Z",
   "passed": 14,
   "failed": 0,
   "total": 14,
@@ -72,7 +72,7 @@
     {
       "name": "document body has no horizontal overflow",
       "ok": true,
-      "detail": "1440>1440"
+      "detail": "1436>1436"
     }
   ]
 }

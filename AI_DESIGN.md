@@ -8,7 +8,7 @@
 
 ## 关键约束
 
-- **所有 HTTP 只在 Electron main 进程里发**（Node 全局 `fetch`，不用 `net.fetch`，否则会被 selftest 的 session.webRequest 记为 network request）。
+- **AI 的 HTTP 只在 Electron main 进程里发**（Node 全局 `fetch`；自动更新使用单独受控的 Electron `net.request` 适配器，且 selftest / screenshot / MCP 模式不会发起更新请求）。
 - 渲染层保持 `contextIsolation`、`sandbox`、`nodeIntegration:false`；CSP 保持 `connect-src 'none'`（渲染层不发请求）。
 - 默认配置：baseURL = `http://127.0.0.1:3425/v1`；key = `magpie`；defaultModel = `auto/glm-5.2`。允许用 env `PHOTOSTUDIO_AI_BASE_URL` / `PHOTOSTUDIO_AI_KEY` / `PHOTOSTUDIO_AI_MODEL` 覆盖。**不要把 key 返回给渲染层**。
 - 无新 npm 依赖；无 CDN。

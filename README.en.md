@@ -30,7 +30,13 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Two workspace styles.** Switch between Minimal and Full from the top bar; Minimal keeps the canvas and natural-language AI assistant while hiding Photoshop-style chrome, and Full restores the complete editor.
 - **Built-in photography tutorials.** Nine original Chinese lessons cover exposure, focus, composition, light, colour, portrait, landscape, post-processing and export, searchable and readable in-app without leaving or opening external pages.
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
-- **Auto-update.** Checks GitHub Releases for a newer version, downloads with progress, verifies `SHA256SUMS.txt`, and swaps + relaunches after exit on packaged macOS / Windows builds.
+- **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
+
+## 1.3.1 highlights: auto-update download fix
+
+- **Proxy-aware download path:** the main process now uses Electron `net.request` (Chromium's networking stack) so update checks, `SHA256SUMS.txt` retrieval and package downloads use the system proxy and validate every redirect hop. Retryable transient network / TLS / HTTP failures make up to three attempts with exponential backoff, with clear Chinese guidance for TLS, proxy and connection failures.
+- **Background download + restart confirmation:** an automatic check downloads and verifies an installable update in the background, then asks whether to restart and install. The app never exits or replaces itself before confirmation, and “Later” keeps the verified package.
+- **Compatibility:** v1.3.0 and earlier still contain the old updater and cannot self-update to this fix. On affected DNS/proxy setups, install v1.3.1 once manually or repair the system proxy/DNS first. See [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md).
 
 ## 1.3.0 highlights: minimal workspace, tutorials and thinking depth
 
@@ -123,19 +129,21 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
 | Recipes / batch | `.psrecipe`, six scene templates, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
 | MCP | 55 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
-| Auto-update | checks GitHub Releases (semver), picks the platform/arch asset, downloads with progress, verifies `SHA256SUMS.txt`, then swaps and relaunches after exit on macOS / Windows; remembers “skip this version” |
+| Auto-update | checks GitHub Releases (semver), picks the platform/arch asset, downloads through the system proxy with retries, verifies `SHA256SUMS.txt`, then asks to restart and install on macOS / Windows; remembers “skip this version” |
 
 ## Install / run
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.3.0](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0) (this repo does not commit binaries):
+Prebuilt binaries live on [GitHub Releases · v1.3.1](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.3.0-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.3.0-win-x64.zip`
-- Previous: [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
+- macOS 13+ (Intel x64): `PhotoStudio-1.3.1-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.3.1-win-x64.zip`
+- Previous: [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0), [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
+
+The packaged updater checks GitHub Releases about eight seconds after launch (or from Help → Check for Updates…). When an installable update is found, it downloads and verifies `SHA256SUMS.txt` in the background through the system proxy, then asks whether to restart and install; it never exits or replaces the app before confirmation. “Later” keeps the verified package. The updater is the only packaged-app network path besides the optional local Magpie gateway, and the renderer makes no network requests. Development runs (`npm start`) only download and verify; they never replace the app.
 
 ### From source
 
@@ -165,7 +173,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | Test | Result | What it covers |
 | --- | --- | --- |
 | In-app selftest (1440 / 1040) | **397 / 397** · **402 / 402** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
-| Packaged selftest (1.3.0) | **397 / 397** | packaged macOS app (1440×900) |
+| Packaged selftest (1.3.1) | **397 / 397** | packaged macOS app (1440×900) |
 | Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **31 / 31** | needs local Magpie at `127.0.0.1:3425`; includes thinking-depth levels and per-model persistence |
@@ -184,8 +192,8 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **Filter UI E2E** | **48 / 48** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
 | **Best-photo UI E2E** | **31 / 31** | real Electron: multi-select upload, score cards, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
-| **Updater unit** | **63 / 63** | plain Node + mock HTTP: semver, asset pick, checksum, progress, skip version, staged install / helper script |
-| **Updater UI E2E** | **20 / 20** | real Electron + mock Releases: menu / dialog / progress / dev-mode hint / checksum failure refuses install / offline hint / auto-check & skip / zero renderer network calls |
+| **Updater unit** | **99 / 99** | plain Node + mock HTTP: semver, asset pick, checksum, proxy-aware fetch, Electron net.request adapter (redirects, streaming, response-body timeout/cancel), merged concurrent checks/downloads and check/download races, up to three retries with backoff, HTTPS redirect rejection, auto-download, idempotent install, spawn timeout, install-preparation failure recovery, discard of in-flight download on skip, skip version, staged install / helper scripts |
+| **Updater UI E2E** | **29 / 29** | real Electron + mock Releases: background auto-download / restart prompt / later + reopen / manual download restore / dev-mode hint / checksum failure refuses install / DMG-only / offline hint / skip / zero renderer network calls |
 | **Tutorial data test** | **13 / 13** | plain Node: categories / depth, exercises and checklists, authoritative https allow-list, offline safety |
 | **Minimal workspace / tutorial UI E2E** | **21 / 21** | real Electron: style switch and persistence, AI panel, starter prompts, tutorial reader with full-text search, injection escaping and focus trap, 1040×615 fit, zero network requests |
 | **Interface styles UI E2E** | **25 / 25** | real Electron + offline Magpie: full default, minimal actions, guide collapse and 1040×615 chat area, AI expand-state restore, offline local quick-adjust, reload persistence, zero network requests |
@@ -204,8 +212,8 @@ node tests/test-filters.mjs        # 49 (plain Node, filter engine)
 node tests/e2e_filters.mjs         # 48 (Playwright Electron, filter gallery)
 node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
 node tests/e2e_best_photo.mjs      # 31 (Playwright Electron, best-photo UI)
-node tests/test-updater.mjs        # 63 (plain Node, mock HTTP)
-node tests/e2e_ui_updater.mjs      # 20 (Playwright Electron + mock Releases)
+node tests/test-updater.mjs        # 99 (plain Node, mock HTTP)
+node tests/e2e_ui_updater.mjs      # 29 (Playwright Electron + mock Releases)
 node tests/test-tutorials.mjs      # 13 (plain Node, tutorial data / safety)
 node tests/test-ai-reasoning.mjs   # 19 (plain Node, thinking depth / reasoning_effort)
 node tests/e2e_ui_workspace_tutorials.mjs  # 21 (Playwright Electron, workspace + tutorials)
@@ -219,7 +227,7 @@ node tests/e2e_ai_upload.mjs       # 16, needs Magpie
 cd app && npm run selftest && npm run selftest -- --size=1040x615
 ```
 
-Full evidence: [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
+Full 1.3.1 evidence: [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md). Historical feature evidence: [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 Test fixtures are fully synthetic: the sample board has fictional names, prices and numbers; the replacement print is a synthetic STARFALL cover. More details: [tests/README.md](tests/README.md).
 
@@ -255,7 +263,7 @@ RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
 AI_DESIGN.md / DESIGN.md
-docs/                 publishing notes, VERIFICATION-1.1.md
+docs/                 publishing notes, VERIFICATION-1.1.md / 1.3.0 / 1.3.1
 scripts/              repo check scripts
 ```
 
@@ -268,6 +276,7 @@ scripts/              repo check scripts
 - The AI assistant calls editing tools only; it cannot generate new imagery; max 20 tool calls per turn.
 - The Windows build is cross-built and not verified on Windows yet. macOS build is Intel x64 (Rosetta 2 on Apple Silicon).
 - MCP HTTP is loopback-only and POST-only (no SSE GET stream); one workspace at a time.
+- Auto-update: v1.3.0 and earlier ship the old updater and cannot self-update on affected DNS/proxy setups; install v1.3.1 manually once or repair the system proxy/DNS first. v1.3.1 still fails with a clear Chinese message when the system proxy is completely unavailable or GitHub is blocked.
 - Closing a tab / quitting does not prompt to save and there is no autosave.
 - Tests were run on macOS 13 with Electron 45.8.2. CI covers syntax, links/hygiene, selftest, MCP and OCR/PSD subsets — see `.github/workflows/ci.yml`.
 
@@ -288,6 +297,8 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
 - [MCP.md](MCP.md) — protocol, 55 tools, verification
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
+- [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 updater-fix evidence
+- [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 feature evidence
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 evidence
 - [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) — Doubao Agent setup (Chinese)
 - [AI_HARNESS.md](AI_HARNESS.md) — OpenAI Agents SDK harness

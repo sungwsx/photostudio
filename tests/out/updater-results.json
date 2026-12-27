@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "passed": 63,
+  "passed": 99,
   "failed": 0,
-  "total": 63,
+  "total": 99,
   "checks": [
     {
       "name": "parseSemver parses v-prefixed prerelease + build metadata",
@@ -245,7 +245,17 @@
       "detail": ""
     },
     {
-      "name": "install() spawns the detached macOS helper",
+      "name": "install() is idempotent and spawns the detached macOS helper once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "asynchronous spawn errors reject install and leave the app in an error state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a helper that never emits spawn or error fails instead of reporting success",
       "ok": true,
       "detail": ""
     },
@@ -266,6 +276,11 @@
     },
     {
       "name": "dmg install is refused with a manual-install hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "install() marks non-verification preparation failures as error and permits a fresh check",
       "ok": true,
       "detail": ""
     },
@@ -316,6 +331,171 @@
     },
     {
       "name": "skipped version is loaded from disk on the next run",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shouldAutoDownloadUpdate allows a packaged, installable, auto-open update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shouldAutoDownloadUpdate allows devMode when autoOpenDialog is explicitly enabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shouldAutoDownloadUpdate honors PHOTOSTUDIO_UPDATE_AUTODOWNLOAD=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shouldAutoDownloadUpdate rejects missing checksum, no auto-open and non-update states",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "injected fetch retries transient API failures and succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download({auto:true}) retries checksum + asset and streams progress with auto=true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto download stops at downloaded and never spawns the install helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "repeating download({auto:true}) reuses the verified archive without downloading again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "TLS/EPROTO failures retry then map to a clear Chinese proxy/network hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ERR_CONNECTION_CLOSED retries then maps to a clear Chinese interruption hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "injected fetch path rejects non-loopback HTTP update URLs before networking",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overlapping automatic and manual checks share one in-flight request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto-first concurrent check preserves skip for auto while manual sees the update and can download it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manual-first concurrent check keeps skipped auto result and never auto-downloads a skipped version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "automatic check/download during a manual download shares the active download without extra requests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare Electron net::ERR_TUNNEL_CONNECTION_FAILED retries and maps to a proxy hint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare Electron DNS failures retry and map to the offline state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare Electron disconnected-network failures retry and map to the offline state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare Electron content-length mismatches retry and map to the offline state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare Electron empty responses retry and map to the offline state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fetch redirects from HTTPS to plain HTTP are rejected before following and are not retried",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checksum download rejects an HTTPS-to-HTTP redirect without retrying or fetching the asset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "asset download rejects an HTTPS-to-HTTP redirect without retrying the download",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "createElectronRequestFetch returns null when Electron net.request is unavailable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter forces manual redirects and exposes the redirect target",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter streams response bodies and normalizes headers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter rejects an already-aborted signal before networking",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter aborts and destroys an in-flight response body",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter times out response bodies even when the source ignores destroy errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter keeps the abort listener active after an early request close",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Electron net.request adapter destroys non-2xx bodies and preserves HTTP error status",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "download() refuses to race an in-flight check, then succeeds after the check finishes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipping during a download discards the package and never marks it downloaded",
       "ok": true,
       "detail": ""
     }

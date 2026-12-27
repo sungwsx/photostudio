@@ -1956,7 +1956,7 @@
   function openAbout() {
     dom.infoTitle.textContent = "关于 PhotoStudio";
     dom.infoBody.innerHTML = `<div class="about-body">
-      <p><strong>PhotoStudio 1.3.0</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
+      <p><strong>PhotoStudio 1.3.1</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
       <p>所有功能都在本机运行：图层、选区、调整、历史记录、导出与 <code>.pstudio</code> 项目文件。渲染层不发起网络请求，也不加载外部 CDN、字体或脚本 — 本地规则版“文字编辑”从不联网。</p>
       <ul class="about-list">
         <li>演示文档：1600 × 1000 px，内置星云照片，并带一个可编辑的<strong>辉光</strong>图层。</li>
@@ -1983,6 +1983,25 @@
     return window.photoStudio && window.photoStudio.updater ? window.photoStudio.updater : null;
   }
 
+  function updaterEventAuto(ev, fallback) {
+    if (ev && ev.auto !== undefined) return Boolean(ev.auto);
+    if (ev && ev.manual !== undefined) return ev.manual === false;
+    return Boolean(fallback);
+  }
+
+  function updaterIsAuto(s) {
+    return Boolean(s && (s.auto === true || (s.downloaded && s.downloaded.auto === true)));
+  }
+
+  function updaterFlowInProgress(s) {
+    return Boolean(s && (
+      s.status === 'downloading' ||
+      s.status === 'downloaded' ||
+      s.status === 'installing' ||
+      (s.status === 'update-available' && updaterIsAuto(s))
+    ));
+  }
+
   function formatBytes(n) {
     const v = Number(n) || 0;
     if (v < 1024) return v + ' B';
@@ -1995,10 +2014,17 @@
     switch (s.status) {
       case 'checking': return '正在检查更新…';
       case 'up-to-date': return `已是最新版本（v${s.currentVersion}）。`;
-      case 'update-available': return `发现新版本 v${s.latestVersion}，可以下载更新。`;
+      case 'update-available': return updaterIsAuto(s) && s.canInstall !== false
+        ? `发现新版本 v${s.latestVersion}，正在后台自动下载…`
+        : `发现新版本 v${s.latestVersion}，可以下载更新。`;
       case 'skipped': return `已跳过 v${s.latestVersion || s.skippedVersion || ''}。`;
-      case 'downloading': return '正在下载更新包…';
-      case 'downloaded': return `v${s.latestVersion} 下载完成，SHA256 校验通过。`;
+      case 'downloading': return updaterIsAuto(s) ? '正在后台下载更新包…' : '正在下载更新包…';
+      case 'downloaded': {
+        const version = s.latestVersion || (s.downloaded && s.downloaded.version) || '';
+        return updaterIsAuto(s)
+          ? `v${version} 已下载并通过校验，是否立即重启并安装？`
+          : `v${version} 下载完成，SHA256 校验通过。`;
+      }
       case 'checksum-failed': return s.error || '更新包校验失败，已拒绝安装。';
       case 'offline': return s.error || '无法连接更新服务器，请检查网络连接后重试。';
       case 'dev-mode': return s.error || '当前为开发模式，不会自动替换应用。';
@@ -2033,16 +2059,19 @@
     if (showNotes) dom.updateNotes.textContent = notes.slice(0, 8000);
 
     const st = s && s.status;
+    const auto = updaterIsAuto(s);
+    const version = s && (s.latestVersion || (s.downloaded && s.downloaded.version));
     dom.updateSkip.hidden = !(s && s.status === 'update-available' && s.latestVersion);
     dom.updateRelease.hidden = !(s && s.releaseUrl);
-    dom.updateCheck.hidden = Boolean(st === 'downloading' || st === 'installing');
+    dom.updateCheck.hidden = Boolean(st === 'downloading' || st === 'installing' || (st === 'downloaded' && auto));
     dom.updateCheck.disabled = Boolean(updaterUi.busy === 'check');
     dom.updateDownload.hidden = !(st === 'update-available' && s.asset && s.checksumAvailable !== false);
     dom.updateDownload.disabled = Boolean(updaterUi.busy);
     dom.updateDownload.textContent = (s && s.asset && s.asset.size) ? `下载更新（${formatBytes(s.asset.size)}）` : '下载更新';
     dom.updateInstall.hidden = !(st === 'downloaded' && s.downloaded && s.downloaded.installable !== false);
     dom.updateInstall.disabled = Boolean(updaterUi.busy === 'install');
-    dom.updateInstall.textContent = s && s.devMode ? '立即安装并重启（开发模式仅提示）' : '立即安装并重启';
+    dom.updateInstall.textContent = version ? `重启并安装 v${version}` : '立即安装并重启';
+    dom.updateLater.textContent = st === 'downloaded' && auto ? '稍后重启' : '稍后';
 
     let hint = '';
     if (st === 'update-available') {
@@ -2055,6 +2084,10 @@
       hint = 'DMG 安装包已下载并通过校验，请手动打开并拖入“应用程序”安装。';
     } else if (st === 'downloaded' && s.devMode) {
       hint = '开发模式：已下载并通过校验，不会替换当前应用。';
+    } else if (st === 'downloaded' && auto) {
+      if (s.platform === 'darwin') hint = `点击“重启并安装 v${version}”后，应用会退出、替换 .app 并自动重启。`;
+      else if (s.platform === 'win32') hint = `点击“重启并安装 v${version}”后，应用会退出、解压替换并自动重启。`;
+      else hint = `点击“重启并安装 v${version}”后，应用会退出并重启。`;
     } else if (st === 'offline') {
       hint = 'PhotoStudio 的其他功能不受影响，可以稍后重试。';
     } else if (st === 'up-to-date') {
@@ -2069,14 +2102,17 @@
     if (!ev || typeof ev !== 'object') return;
     const base = updaterUi.state || { currentVersion: '—', devMode: false };
     const next = Object.assign({}, base);
+    let auto = updaterEventAuto(ev, base.auto);
+    let autoError = false;
     switch (ev.type) {
       case 'checking':
         // A manual check already set 'checking' before invoking IPC; ignore late events
         // so they can never regress a completed (offline/error/available) state.
         if (updaterUi.busy === 'check') return;
-        next.status = 'checking'; next.error = null;
+        next.status = 'checking'; next.error = null; next.auto = auto;
         break;
       case 'update-available':
+        auto = updaterEventAuto(ev, next.auto);
         Object.assign(next, {
           status: 'update-available', latestVersion: ev.latestVersion, releaseNotes: ev.releaseNotes,
           releaseUrl: ev.releaseUrl, publishedAt: ev.publishedAt, asset: ev.asset,
@@ -2084,56 +2120,85 @@
           devMode: ev.devMode !== undefined ? ev.devMode : next.devMode,
           platform: ev.platform || next.platform,
           autoOpenDialog: ev.autoOpenDialog !== undefined ? ev.autoOpenDialog : next.autoOpenDialog,
-          error: null, progress: null, downloaded: null
+          auto, error: null, progress: null, downloaded: null
         });
         break;
       case 'up-to-date':
-        Object.assign(next, { status: 'up-to-date', latestVersion: ev.latestVersion, error: null, progress: null });
+        Object.assign(next, { status: 'up-to-date', latestVersion: ev.latestVersion, auto: false, error: null, progress: null });
         break;
       case 'skipped':
-        Object.assign(next, { status: 'skipped', skippedVersion: ev.latestVersion, error: null });
+        Object.assign(next, { status: 'skipped', skippedVersion: ev.latestVersion, auto: false, error: null });
         break;
       case 'downloading':
-        Object.assign(next, { status: 'downloading', error: null, progress: { received: 0, total: (ev.asset && ev.asset.size) || 0, percent: 0 } });
+        auto = updaterEventAuto(ev, next.auto);
+        Object.assign(next, { status: 'downloading', auto, error: null, downloaded: null, progress: { received: 0, total: (ev.asset && ev.asset.size) || 0, percent: 0 } });
         break;
       case 'progress':
         next.status = 'downloading';
+        next.auto = updaterEventAuto(ev, next.auto);
         next.progress = { received: ev.received, total: ev.total, percent: ev.percent };
         break;
       case 'downloaded':
+        auto = updaterEventAuto(ev, next.auto);
         Object.assign(next, {
-          status: 'downloaded', error: null,
+          status: 'downloaded', auto, error: null,
           progress: { received: ev.bytes, total: ev.bytes, percent: 100 },
-          downloaded: { fileName: ev.fileName, bytes: ev.bytes, sha256: ev.sha256, version: ev.version, installable: ev.installable !== false }
+          downloaded: { fileName: ev.fileName, bytes: ev.bytes, sha256: ev.sha256, version: ev.version, installable: ev.installable !== false, auto }
         });
         break;
       case 'checksum-failed':
-        Object.assign(next, { status: 'checksum-failed', error: ev.error, progress: null });
+        auto = updaterEventAuto(ev, next.auto);
+        Object.assign(next, { status: 'checksum-failed', auto, error: ev.error, progress: null });
+        autoError = auto;
         break;
       case 'offline':
-        Object.assign(next, { status: 'offline', error: ev.error, progress: null });
+        auto = updaterEventAuto(ev, next.auto);
+        Object.assign(next, { status: 'offline', auto, error: ev.error, progress: null });
+        autoError = auto;
         break;
       case 'dev-mode':
-        Object.assign(next, { status: 'dev-mode', error: ev.message, devMode: true });
+        auto = updaterEventAuto(ev, next.auto);
+        Object.assign(next, { status: 'dev-mode', auto, error: ev.message, devMode: true });
         break;
       case 'installing':
-        Object.assign(next, { status: 'installing', error: null });
+        auto = updaterEventAuto(ev, next.auto);
+        Object.assign(next, { status: 'installing', auto, error: null });
         break;
       case 'error':
-        Object.assign(next, { status: ev.status || 'error', error: ev.error, progress: null });
+        auto = updaterEventAuto(ev, next.auto);
+        Object.assign(next, { status: ev.status || 'error', auto, error: ev.error, progress: null });
+        autoError = auto;
         break;
       default:
         return;
     }
     updaterUi.state = next;
     if (state.modal === 'dialog-update') renderUpdaterDialog();
-    if (ev.type === 'update-available' && !ev.manual && state.modal !== 'dialog-update') {
-      if (state.modal) {
-        showToast(`发现新版本 v${ev.latestVersion} — 可在“帮助 → 检查更新…”中查看`);
-      } else if ((ev.autoOpenDialog !== undefined ? ev.autoOpenDialog : !next.devMode) === false) {
-        showToast(`发现新版本 v${ev.latestVersion} — 可在“帮助 → 检查更新…”中查看`);
-      } else {
+    if (ev.type === 'update-available' && auto) {
+      if (state.modal !== 'dialog-update') {
+        const autoOpen = ev.autoOpenDialog !== undefined ? ev.autoOpenDialog : next.autoOpenDialog;
+        const willDownload = next.canInstall !== false && autoOpen !== false;
+        showToast(willDownload
+          ? `发现新版本 v${ev.latestVersion}，正在后台自动下载…`
+          : `发现新版本 v${ev.latestVersion} — 可在“帮助 → 检查更新…”中查看`);
+      }
+      return;
+    }
+    if (ev.type === 'downloaded' && auto) {
+      if (!state.modal) {
         openUpdateDialog({ autoCheck: false });
+      } else if (state.modal !== 'dialog-update') {
+        showToast(`v${ev.version || next.latestVersion} 已下载并通过校验，可在“帮助 → 检查更新…”中重启安装`);
+      }
+      return;
+    }
+    if (autoError && state.modal !== 'dialog-update') {
+      if (state.modal) {
+        showToast('自动下载更新失败，可在“帮助 → 检查更新…”中重试', 'error');
+      } else {
+        openModal('dialog-update');
+        renderUpdaterDialog();
+        showToast('自动下载更新失败，可在更新窗口中重试。', 'error');
       }
     }
   }
@@ -2163,13 +2228,15 @@
       return;
     }
     updaterUi.busy = 'check';
-    updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'checking', error: null });
+    const auto = manual === false;
+    updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'checking', auto, error: null });
     renderUpdaterDialog();
     try {
       const res = await bridge.check({ manual });
-      updaterUi.state = Object.assign({}, updaterUi.state || {}, res || {}, { status: (res && res.status) || 'error' });
+      const resAuto = res && res.auto !== undefined ? Boolean(res.auto) : auto;
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, res || {}, { status: (res && res.status) || 'error', auto: resAuto });
     } catch (err) {
-      updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', error: '检查更新失败：' + (err && err.message ? err.message : String(err)) });
+      updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: 'error', auto, error: '检查更新失败：' + (err && err.message ? err.message : String(err)) });
     }
     updaterUi.busy = null;
     renderUpdaterDialog();
@@ -2180,14 +2247,14 @@
     if (!bridge || updaterUi.busy) return;
     updaterUi.busy = 'download';
     updaterUi.state = Object.assign({}, updaterUi.state || {}, {
-      status: 'downloading', error: null,
+      status: 'downloading', auto: false, error: null, downloaded: null,
       progress: { received: 0, total: (updaterUi.state && updaterUi.state.asset && updaterUi.state.asset.size) || 0, percent: 0 }
     });
     renderUpdaterDialog();
     try {
       const res = await bridge.download();
       if (res && res.ok) {
-        updaterUi.state = Object.assign({}, updaterUi.state || {}, res, { status: 'downloaded' });
+        updaterUi.state = Object.assign({}, updaterUi.state || {}, res, { status: 'downloaded', auto: res.auto !== undefined ? Boolean(res.auto) : false });
       } else if (res) {
         updaterUi.state = Object.assign({}, updaterUi.state || {}, { status: res.status || 'error', error: res.error || '下载失败。', progress: null });
         showToast(res.error || '下载失败。', 'error');
@@ -2245,7 +2312,9 @@
     renderUpdaterDialog();
     openModal('dialog-update');
     await refreshUpdaterState();
-    if (options.autoCheck !== false) await checkForUpdates({ manual: true });
+    if (options.autoCheck !== false && !updaterFlowInProgress(updaterUi.state)) {
+      await checkForUpdates({ manual: true });
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -3797,8 +3866,17 @@
       if (current && current.status && current.status !== 'idle') return;
       await refreshUpdaterState();
       const s = updaterUi.state;
-      if (s && s.status === 'update-available' && s.autoOpenDialog && !s.devMode && !state.modal) {
+      if (!s || state.modal) return;
+      const auto = updaterIsAuto(s) || Boolean(s.autoOpenDialog && (s.status === 'downloading' || s.status === 'downloaded'));
+      if ((s.status === 'downloaded' || s.status === 'downloading') && auto) {
         openUpdateDialog({ autoCheck: false });
+      } else if ((s.status === 'offline' || s.status === 'checksum-failed' || s.status === 'error') && auto) {
+        openModal('dialog-update');
+        renderUpdaterDialog();
+      } else if (s.status === 'update-available' && (updaterIsAuto(s) || s.autoOpenDialog)) {
+        showToast(s.canInstall !== false
+          ? `发现新版本 v${s.latestVersion}，正在后台自动下载…`
+          : `发现新版本 v${s.latestVersion} — 可在“帮助 → 检查更新…”中查看`);
       }
     }, 300);
   }
