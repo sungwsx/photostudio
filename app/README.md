@@ -1,16 +1,16 @@
 # PhotoStudio
 
-A local, offline, Photoshop-2026-style image editor for **macOS and Windows**, built with **Electron 45** and plain **HTML / CSS / JavaScript** (no frameworks, no bundler, no CDN). Everything runs locally; the only network path is the optional **Agent** view, which reaches the local Magpie model gateway from the Electron main process (section 8).
+A local, offline, Photoshop-2026-style image editor for **macOS and Windows**, built with **Electron 45** and plain **HTML / CSS / JavaScript** (no frameworks, no bundler, no CDN). Everything runs locally; the main process only connects to the optional local Magpie gateway for **Agent** (section 8) and to GitHub Releases for the packaged updater.
 
 The window UI is **Simplified Chinese** (`<html lang="zh-CN">`): menus, tool options, dialogs, toasts, status hints, the Agent panel, approval dialog, tool summaries, the native macOS menu and file dialogs are all localized. Protocol ids, `data-testid`s, model ids and filenames stay unchanged.
 
 The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a **背景** image layer and an editable **辉光** effect layer (滤色, 72%) — so the window is never blank.
 
-> **Unreleased — AI best-photo picker**: `best-photo.js` scores 2–30 photos of a burst (sharpness, exposure, contrast, colour, composition, noise + dHash near-duplicate grouping), the **选最佳** dialog (`dialog-best-photo`) shows ranked cards with reasons, optional AI re-ranking through Magpie (`ai:rank-photos`), keep / open / save-copy actions (`photos:save-copies`), and the new MCP tool `photo_pick_best`.
+> **1.2.0 — AI best-photo picker**: `best-photo.js` scores 2–30 photos of a burst (sharpness, exposure, contrast, colour, composition, noise + dHash near-duplicate grouping), the **选最佳** dialog (`dialog-best-photo`) shows ranked cards with reasons, optional AI re-ranking through Magpie (`ai:rank-photos`), keep / open / save-copy actions (`photos:save-copies`), and the new MCP tool `photo_pick_best`.
 >
-> **Unreleased — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); 55 MCP tools / 39 in-app tools in total.
+> **1.2.0 — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); 55 MCP tools / 39 in-app tools in total.
 >
-> **Unreleased — workspace styles + tutorials**: `js/feature-workspace.js` adds a persisted Minimal / Full switch. Minimal keeps the canvas and AI conversation dock, with a short onboarding guide, natural-language starters, offline quick adjustments and a tutorial entry; Full keeps the complete editor. `tutorials.js` + `js/feature-tutorials.js` provide nine original offline Chinese photography lessons with exercises, checklists and authoritative source references, all inside the app with no external navigation.
+> **1.3.0 — workspace styles + tutorials + thinking depth**: `js/feature-workspace.js` adds a persisted Minimal / Full switch. Minimal keeps the canvas and AI conversation dock, with a short onboarding guide, natural-language starters, offline quick adjustments and a tutorial entry; Full keeps the complete editor. `tutorials.js` + `js/feature-tutorials.js` provide nine original offline Chinese photography lessons with exercises, checklists and authoritative source references, all inside the app with no external navigation. Run settings also expose per-model thinking depth (`reasoning_effort`) from the levels declared by Magpie.
 >
 > **1.1.0 (2026-12-24)**: 30 new MCP tools (52 total; 37 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
 
@@ -312,7 +312,7 @@ Coordinates are document pixels (origin top-left). The default model handles req
 
 ## 9. Mocks and limits (what is deliberately not real)
 
-- **No cloud, no accounts; offline by default.** The renderer has `contextIsolation`, `sandbox`, `nodeIntegration: false` and CSP `connect-src 'none'`; the session records any external request — the self-test asserts zero. The only network path is the optional Agent view (section 8), which sends requests from the Electron main process to the local Magpie gateway. The "Offline" badge refers to the app itself.
+- **No cloud, no accounts; offline by default.** The renderer has `contextIsolation`, `sandbox`, `nodeIntegration: false` and CSP `connect-src 'none'`; the session records any external request — the self-test asserts zero. The main process only connects to the optional local Magpie gateway for Agent (section 8) and to GitHub Releases for packaged auto-update checks/downloads. The "Offline" badge refers to the editor itself.
 - **The local rule-based prompt runs no AI model.** "Prompt to edit" and "AI Assisted" are local helpers (section 7); only the Agent view talks to a model.
 - **Demo placeholders** — these show a clear toast saying they are a local demo placeholder and change nothing:
   - **Generative Fill**, **Neural Filters**, **Sky Replacement** (More menu and Filter menu).
@@ -328,7 +328,7 @@ Coordinates are document pixels (origin top-left). The default model handles req
 npm run package     # = bash scripts/package-mac.sh
 ```
 
-The script copies the installed Electron runtime to `dist/PhotoStudio.app`, renames the executable to `PhotoStudio`, adds the app payload under `Contents/Resources/app` (no `node_modules` needed at runtime), installs the icon `assets/PhotoStudio.icns` (with its 1024 px PNG preview `assets/PhotoStudio_icon_1024.png`), updates `Info.plist` (bundle id `com.photostudio.local`, name/display name `PhotoStudio`, version 1.0.0, minimum macOS 13.0, category graphics-design, removes the stale asar integrity entry) and ad-hoc signs the bundle (`codesign --force --deep --sign -`).
+The script copies the installed Electron runtime to `dist/PhotoStudio.app`, renames the executable to `PhotoStudio`, adds the app payload and runtime dependencies under `Contents/Resources/app`, installs the icon `assets/PhotoStudio.icns` (with its 1024 px PNG preview `assets/PhotoStudio_icon_1024.png`), updates `Info.plist` (bundle id `com.photostudio.local`, name/display name `PhotoStudio`, version from `package.json`, minimum macOS 13.0, category graphics-design, removes the stale asar integrity entry) and ad-hoc signs the bundle (`codesign --force --deep --sign -`).
 
 Verified on the build machine:
 
@@ -347,7 +347,7 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 - **HTTP transport** — `--mcp-http --mcp-port 3845` serves Streamable HTTP on 127.0.0.1 (POST /mcp, GET /health) for clients that only accept a URL.
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
-- Windows build: GitHub Releases `PhotoStudio-1.2.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
+- Windows build: GitHub Releases `PhotoStudio-1.3.0-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
 - E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (54), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (31), `node ../tests/e2e_ui_updater.mjs` (20) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (63), `node ../tests/test-tutorials.mjs` (13), `node ../tests/test-ai-reasoning.mjs` (19).
 
 ## 12. Self-test
@@ -367,7 +367,7 @@ Latest results on the build machine:
 | --- | --- | --- | --- |
 | dev, 1440×900 | 397 / 397 passed | 0 | 0 |
 | dev, 1040×615 (compact) | 402 / 402 passed | 0 | 0 |
-| packaged app, 1440×900 | 369 / 369 passed | 0 | 0 |
+| packaged app, 1440×900 | 397 / 397 passed | 0 | 0 |
 
 ## 13. Project layout
 

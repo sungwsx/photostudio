@@ -32,11 +32,12 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** Checks GitHub Releases for a newer version, downloads with progress, verifies `SHA256SUMS.txt`, and swaps + relaunches after exit on packaged macOS / Windows builds.
 
-## Unreleased: minimal workspace + in-app tutorials
+## 1.3.0 highlights: minimal workspace, tutorials and thinking depth
 
 - **Minimal / Full workspace switch:** the top-bar switch remembers the choice (at the 1040 compact width, Full mode also exposes it at the right of the document tab bar). Minimal hides the Photoshop-style menus, toolbars and panels, opens the AI assistant, keeps only minimal actions (open / new / export / undo / redo), and offers an “open photo → describe the edit → export” guide, starter prompts, a tutorial entry and **offline local quick-adjust chips** (brighter / darker / more contrast / B&W / warm / sharpen / invert / undo) that run on the local rule parser without Magpie. Full restores the complete workspace. The View menu also lists “Interface style: Minimal / Full”.
 - **Photography tutorial reader:** open from **Tutorials** or **Help → Photography Tutorials…**; five categories and nine original lessons support full-text search and include exercises, checklists and verifiable Adobe / Nikon / Canon / Cambridge in Colour references. Content ships offline and never opens external pages or makes renderer network requests.
-- Tests: `tests/test-tutorials.mjs` (13), `tests/e2e_ui_workspace_tutorials.mjs` (21 real Electron UI checks) and `tests/e2e_ui_modes.mjs` (25 interface-style E2E checks: 1440 / 1040, persistence, guide collapse, AI-state restore, offline local chips, zero network requests).
+- **Per-model thinking depth:** AI assistant → Run settings → Thinking depth lists the levels declared by the selected Magpie model; the default sends no override. Each model remembers its own choice, which is passed through the Agents SDK as `reasoning_effort`.
+- Tests: `tests/test-tutorials.mjs` (13), `tests/test-ai-reasoning.mjs` (19), `tests/e2e_ui_workspace_tutorials.mjs` (21), `tests/e2e_ui_modes.mjs` (25) and `tests/e2e_ai.mjs` (31).
 
 ## 1.2.0 highlights
 
@@ -128,11 +129,11 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.2.0](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0) (this repo does not commit binaries):
+Prebuilt binaries live on [GitHub Releases · v1.3.0](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.2.0-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.2.0-win-x64.zip`
-- Previous: [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
+- macOS 13+ (Intel x64): `PhotoStudio-1.3.0-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.3.0-win-x64.zip`
+- Previous: [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
 
@@ -164,7 +165,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | Test | Result | What it covers |
 | --- | --- | --- |
 | In-app selftest (1440 / 1040) | **397 / 397** · **402 / 402** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
-| Packaged selftest (1.2.0) | **369 / 369** | packaged macOS app (1440×900) |
+| Packaged selftest (1.3.0) | **397 / 397** | packaged macOS app (1440×900) |
 | Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **31 / 31** | needs local Magpie at `127.0.0.1:3425`; includes thinking-depth levels and per-model persistence |

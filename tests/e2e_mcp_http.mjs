@@ -10,6 +10,7 @@ const appDir = path.join(root, 'app');
 const outDir = path.join(root, 'tests', 'out');
 fs.mkdirSync(outDir, { recursive: true });
 const appRequire = createRequire(path.join(appDir, 'package.json'));
+const appVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8')).version;
 const packagedExe = process.env.PHOTOSTUDIO_MCP_HTTP_EXE || '';
 const exe = packagedExe || appRequire('electron');
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
@@ -43,7 +44,7 @@ try {
   r = await fetch(srvUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'http-e2e', version: '1.1' } } }) });
   d = await r.json();
   const sid = r.headers.get('mcp-session-id');
-  check('initialize over HTTP returns serverInfo 1.2.0 and a session id', r.status === 200 && d.result.serverInfo.name === 'photostudio' && d.result.serverInfo.version === '1.2.0' && Boolean(sid), JSON.stringify({ sid, si: d.result && d.result.serverInfo }));
+  check('initialize over HTTP returns serverInfo ' + appVersion + ' and a session id', r.status === 200 && d.result.serverInfo.name === 'photostudio' && d.result.serverInfo.version === appVersion && Boolean(sid), JSON.stringify({ sid, si: d.result && d.result.serverInfo }));
 
   r = await fetch(srvUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': sid }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) });
   d = await r.json();

@@ -775,7 +775,7 @@
       check('Keyboard Shortcuts dialog lists shortcuts', dom.dialogInfo.hidden === false && dom.infoBody.textContent.includes('Shift + M') && dom.infoBody.textContent.includes('⌘Z / ⇧⌘Z'));
       escape(); await raf();
       D.dispatchCommand('about'); await raf();
-      check('About dialog explains local/offline behaviour and the AI exception', dom.dialogInfo.hidden === false && /本地离线/.test(dom.infoBody.textContent) && /不发起网络请求/.test(dom.infoBody.textContent) && /只有当你打开 AI 助手/.test(dom.infoBody.textContent) && /当前画布的 JPEG 截图/.test(dom.infoBody.textContent) && /Magpie/.test(dom.infoBody.textContent));
+      check('About dialog explains local/offline behaviour and both network exceptions', dom.dialogInfo.hidden === false && /本地离线/.test(dom.infoBody.textContent) && /不发起网络请求/.test(dom.infoBody.textContent) && /只有当你打开 AI 助手/.test(dom.infoBody.textContent) && /当前画布的 JPEG 截图/.test(dom.infoBody.textContent) && /Magpie/.test(dom.infoBody.textContent) && /自动更新/.test(dom.infoBody.textContent));
       dom.dialogInfo.querySelector('[data-close]').click(); await raf();
       check('Done button closes the info dialog', dom.dialogInfo.hidden === true && D.state.modal === null);
       // software update dialog (no network in selftest: state-only refresh)

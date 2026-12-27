@@ -1956,15 +1956,17 @@
   function openAbout() {
     dom.infoTitle.textContent = "关于 PhotoStudio";
     dom.infoBody.innerHTML = `<div class="about-body">
-      <p><strong>PhotoStudio 1.2.0</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
-      <p>所有功能都在本机运行：图层、选区、调整、历史记录、导出与 <code>.pstudio</code> 项目文件。应用自身不发起网络请求，也不加载外部 CDN、字体或脚本 — 本地规则版“文字编辑”从不联网。</p>
+      <p><strong>PhotoStudio 1.3.0</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
+      <p>所有功能都在本机运行：图层、选区、调整、历史记录、导出与 <code>.pstudio</code> 项目文件。渲染层不发起网络请求，也不加载外部 CDN、字体或脚本 — 本地规则版“文字编辑”从不联网。</p>
       <ul class="about-list">
         <li>演示文档：1600 × 1000 px，内置星云照片，并带一个可编辑的<strong>辉光</strong>图层。</li>
         <li>AI 辅助是本地规则工具的入口（更亮、对比度、黑白、模糊、锐化、反相、暖色），不会调用任何云服务。</li>
-        <li>只有当你打开 AI 助手并发送消息时，应用才会把提示词、当前画布的 JPEG 截图以及你上传的图片/文本经 127.0.0.1 的本地 Magpie 网关发给你选择的模型；模型只能通过 PhotoStudio 自己的工具编辑文档。除此之外，任何内容都不会离开这台 Mac。</li>
+        <li>只有当你打开 AI 助手并发送消息时，主进程才会把提示词、当前画布的 JPEG 截图以及你上传的图片/文本经 127.0.0.1 的本地 Magpie 网关发给你选择的模型；模型只能通过 PhotoStudio 自己的工具编辑文档。</li>
+        <li>打包版会由主进程检查并下载 GitHub Releases 更新；除 AI 助手和自动更新外，应用不会发送其他数据。</li>
         <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理；55 个 MCP 工具（含本机 loopback HTTP）。</li>
         <li>滤镜库：25 种离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），可调强度、实时预览、可撤销，并可存成非破坏的滤镜调整图层；AI 与 MCP 通过 list_filters / apply_filter 调用。</li>
         <li>新增：AI 选最佳照片 — 一次选 2–30 张同场景照片，本机评分排序，可选 Magpie AI 精排，并作为 MCP 工具 <code>photo_pick_best</code>（共 55 个 MCP 工具）。</li>
+        <li>新增：极简 / 全功能界面切换、9 节内置离线摄影教程，以及按所选模型设置思考深度。</li>
         <li>“演示”菜单项（神经网络滤镜、生成式填充、天空替换、选择并遮住）仍是如实的占位功能，不是模拟 AI。</li>
       </ul>
     </div>`;

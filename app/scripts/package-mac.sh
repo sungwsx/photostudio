@@ -9,6 +9,7 @@ SRC="node_modules/electron/dist/Electron.app"
 DIST="dist"
 APP="$DIST/PhotoStudio.app"
 ICNS="assets/PhotoStudio.icns"
+VERSION="$(node -p "require('./package.json').version")"
 
 if [ ! -d "$SRC" ]; then
   echo "Electron runtime not found at $SRC — run 'npm install' first." >&2
@@ -52,9 +53,9 @@ $PB -c "Set :CFBundleName PhotoStudio" "$PL"
 $PB -c "Set :CFBundleExecutable PhotoStudio" "$PL"
 $PB -c "Set :CFBundleIdentifier com.photostudio.local" "$PL"
 $PB -c "Set :CFBundleIconFile PhotoStudio.icns" "$PL"
-$PB -c "Set :CFBundleShortVersionString 1.2.0" "$PL"
-$PB -c "Set :CFBundleVersion 1.2.0" "$PL"
-$PB -c "Add :CFBundleGetInfoString string PhotoStudio 1.2.0 - local offline image editor" "$PL" 2>/dev/null || $PB -c "Set :CFBundleGetInfoString PhotoStudio 1.2.0 - local offline image editor" "$PL"
+$PB -c "Set :CFBundleShortVersionString $VERSION" "$PL"
+$PB -c "Set :CFBundleVersion $VERSION" "$PL"
+$PB -c "Add :CFBundleGetInfoString string PhotoStudio $VERSION - local offline image editor" "$PL" 2>/dev/null || $PB -c "Set :CFBundleGetInfoString PhotoStudio $VERSION - local offline image editor" "$PL"
 $PB -c "Set :LSApplicationCategoryType public.app-category.graphics-design" "$PL"
 $PB -c "Set :LSMinimumSystemVersion 13.0" "$PL"
 $PB -c "Delete :ElectronAsarIntegrity" "$PL" 2>/dev/null || true

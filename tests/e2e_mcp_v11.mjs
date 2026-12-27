@@ -12,6 +12,7 @@ const appDir = path.join(root, 'app');
 const outDir = path.join(root, 'tests', 'out', 'e2e-v11');
 fs.mkdirSync(outDir, { recursive: true });
 const appRequire = createRequire(path.join(appDir, 'package.json'));
+const appVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8')).version;
 const { PNG } = appRequire('pngjs');
 const packagedExe = process.env.PHOTOSTUDIO_MCP_EXE || '';
 const exe = packagedExe || appRequire('electron');
@@ -72,7 +73,7 @@ function near(actual, expected, tol = 3) { return Math.abs(actual - expected) <=
 
 try {
   const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'photostudio-v11-e2e', version: '1.1' } });
-  check('initialize reports serverInfo photostudio 1.2.0', init.result && init.result.serverInfo && init.result.serverInfo.name === 'photostudio' && init.result.serverInfo.version === '1.2.0', JSON.stringify(init.result && init.result.serverInfo));
+  check('initialize reports serverInfo photostudio ' + appVersion, init.result && init.result.serverInfo && init.result.serverInfo.name === 'photostudio' && init.result.serverInfo.version === appVersion, JSON.stringify(init.result && init.result.serverInfo));
   notify('notifications/initialized');
   const tl = await request('tools/list');
   const tools = (tl.result && tl.result.tools) || [];

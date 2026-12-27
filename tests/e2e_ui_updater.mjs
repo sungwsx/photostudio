@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
 // The mock release must be newer than the app under test, whatever its version is:
-// app 1.2.0 -> mock v1.2.1, so version bumps never require editing this test.
+// The mock tag is always one patch above the current app version, so version bumps never require editing this test.
 const appVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8')).version;
 const nextVersion = appVersion.replace(/(\d+)$/, (n) => String(Number(n) + 1));
 const nextTag = 'v' + nextVersion;

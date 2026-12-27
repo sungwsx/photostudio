@@ -18,6 +18,7 @@
 
 const http = require('node:http');
 const crypto = require('node:crypto');
+const PACKAGE_VERSION = require('./package.json').version;
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const ALLOWED_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
@@ -95,7 +96,7 @@ function createMcpHttpServer(options) {
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     if (req.method === 'GET' && path === '/health') {
       res.writeHead(200, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, cors));
-      res.end(JSON.stringify({ ok: true, name: 'photostudio', version: options.version || '1.2.0', transport: 'streamable-http', mcp_endpoint: '/mcp' }));
+      res.end(JSON.stringify({ ok: true, name: 'photostudio', version: options.version || PACKAGE_VERSION, transport: 'streamable-http', mcp_endpoint: '/mcp' }));
       return;
     }
     if (path !== '/mcp' && path !== '/') {

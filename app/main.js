@@ -733,7 +733,7 @@ app.whenReady().then(async () => {
       const { createMcpCore } = require('./mcp-server');
       const { createMcpHttpServer } = require('./mcp-http');
       const core = createMcpCore({ app, window: mainWindow });
-      const srv = await createMcpHttpServer({ core, port: args.mcpPort });
+      const srv = await createMcpHttpServer({ core, port: args.mcpPort, version: app.getVersion() });
       process.stdout.write('PHOTOSTUDIO_MCP_HTTP_URL ' + srv.url + '\n');
       process.stderr.write('PhotoStudio MCP HTTP listening on ' + srv.url + ' (health: ' + srv.healthUrl + ')\n');
       app.on('before-quit', () => { try { srv.close(); } catch (_) {} });

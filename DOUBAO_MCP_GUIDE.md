@@ -8,17 +8,16 @@
 - 豆包桌面客户端，版本里有 **工作模式 → 本地电脑**，并且有 **连接器 / 自定义连接器** 入口
   - 豆包不同版本菜单名可能不同：常见叫法是「技能 · 连接器 · 伙伴」「连接器管理」「自定义连接器」。
   - 如果只有“远程 URL”连接器、没有“本地命令 / stdio”：可以试试 1.1.0 的 HTTP 模式（`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`，仅本机 loopback）；若客户端连 loopback 也不行，就升级豆包或改用 Claude Desktop / Cursor / Codex 等支持本地 stdio MCP 的客户端。
-- `PhotoStudio-1.2.0-win-x64.zip`（本仓库 `dist/` 下）
+- `PhotoStudio-1.3.0-win-x64.zip`（GitHub Releases）
 
 ## 第 1 步：解压 PhotoStudio
 
-1. 把 `PhotoStudio-1.2.0-win-x64.zip` 解压到一个固定目录，例如：
-   `C:\PhotoStudio\PhotoStudio-win-x64\`
+1. 把 `PhotoStudio-1.3.0-win-x64.zip` 解压到 `C:\PhotoStudio\`；压缩包自带顶层目录，解压后应得到 `C:\PhotoStudio\PhotoStudio-win-x64\`。
 2. 目录里应有 `PhotoStudio.exe`、`resources\app\` 等文件。
 3. 可以双击 `PhotoStudio.exe` 单独用（界面全中文；和 macOS 版同一套功能）。
 4. 第一次运行如果出现 Windows SmartScreen（应用未签名）：**更多信息 → 仍要运行**。
 
-> PhotoStudio 不会自动联网；只有你在应用内使用 AI 助手时才会连本机 Magpie。**MCP 模式不调用任何大模型**，只是把编辑工具交给豆包。
+> PhotoStudio 的渲染层不发起外网请求；主进程只有两处联网：你在应用内使用 AI 助手时连接本机 Magpie，以及打包版检查 / 下载 GitHub Releases 更新。**MCP 模式不调用任何大模型，也不检查更新**，只是把编辑工具交给豆包。
 
 ## 第 2 步：在豆包里添加本地 MCP 连接器
 
@@ -63,9 +62,9 @@
 
 豆包会自己调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。你不需要自己算坐标，也不需要开 PhotoStudio 窗口（MCP 模式窗口默认隐藏）。
 
-## 可用的 52 个工具
+## 可用的 55 个工具
 
-1.0 的 22 个基础工具仍在下表；1.1.0 新增 30 个（快照 / 断言 / 差异、调整图层、蒙版、图层组、OCR 改字、隐私打码、主体抠图、PSD、配方 / 批处理等）见 [MCP.md](MCP.md) 的「1.1.0 新增的 30 个工具」。
+1.0 的 22 个基础工具仍在下表；1.1.0 新增 30 个（快照 / 断言 / 差异、调整图层、蒙版、图层组、OCR 改字、隐私打码、主体抠图、PSD、配方 / 批处理等），1.2.0 新增选最佳照片与滤镜库的 3 个工具；完整清单见 [MCP.md](MCP.md)。
 
 | 工具 | 作用 |
 | --- | --- |

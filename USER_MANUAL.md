@@ -1,6 +1,6 @@
 # PhotoStudio 使用手册
 
-**版本 1.2.0 · 含未发布功能 · 2026-12-27**<br>
+**版本 1.3.0 · 2026-12-27**<br>
 适用：macOS 13 及以上（Intel x64）· Windows 10 / 11（x64）
 
 > PhotoStudio 是一个本地、离线、全中文的 Photoshop 风格图像编辑器。你可以手动用图层、选区、画笔、文字和调整来修图；也可以用内置 AI 助手对话式编辑；还可以把它当成一个本地 MCP 工具，让豆包 Agent 在对话里直接改图。
@@ -36,14 +36,14 @@
 15. 新功能速查（1.1.0 / 1.2.0）
 16. 软件更新（自动更新）
 17. 选最佳照片（AI 选片）
-18. 极简 / 全功能界面（未发布）
-19. 内置摄影教程（未发布）
+18. 极简 / 全功能界面（1.3.0 新增）
+19. 内置摄影教程（1.3.0 新增）
 
 ## 1. 安装与启动
 
 ### macOS
 
-1. 从 GitHub Releases 下载 `PhotoStudio-1.2.0-mac-x64.dmg`（或解压 `PhotoStudio-1.2.0-mac-x64.zip`）。
+1. 从 GitHub Releases 下载 `PhotoStudio-1.3.0-mac-x64.dmg`（或解压 `PhotoStudio-1.3.0-mac-x64.zip`）。
 2. 把 `PhotoStudio.app` 拖到「应用程序」文件夹。
 3. 双击打开。第一次可能被 Gatekeeper 拦：右键 `PhotoStudio.app` → **打开** → 再确认一次；或在终端运行：
    `xattr -dr com.apple.quarantine /Applications/PhotoStudio.app`
@@ -55,8 +55,7 @@
 
 ### Windows
 
-1. 解压 `PhotoStudio-1.2.0-win-x64.zip` 到一个固定目录，例如：
-   `C:\PhotoStudio\PhotoStudio-win-x64\`
+1. 解压 `PhotoStudio-1.3.0-win-x64.zip` 到 `C:\PhotoStudio\`；压缩包自带顶层目录，解压后应得到 `C:\PhotoStudio\PhotoStudio-win-x64\`。
 2. 双击 `PhotoStudio.exe`。**不要只把 exe 单独拖走**——旁边 `resources\` 目录必须一起保留。
 3. 首次运行可能弹 Windows SmartScreen（应用未签名）：点 **更多信息 → 仍要运行**。
 4. 目录里的 `README-Windows.md` / `README-Windows.txt` 是豆包接入速查，`mcp-config.example.json` 是 JSON 配置示例。
@@ -637,7 +636,7 @@ PhotoStudio 打包版可以直接检查并安装 GitHub Releases 上的新版本
 
 > 说明：本地评分是启发式图像质量指标，不是人脸识别 / 审美模型；构图判断对纯色背景商品图最准，复杂照片建议结合 AI 精排或自己看一眼。
 
-## 18. 极简 / 全功能界面（未发布）
+## 18. 极简 / 全功能界面（1.3.0 新增）
 
 PhotoStudio 在顶栏提供「极简 / 全功能」切换器，选择会自动记住。
 
@@ -650,7 +649,7 @@ PhotoStudio 在顶栏提供「极简 / 全功能」切换器，选择会自动�
 - 极简模式会保留 AI 对话栏；切回全功能时，会恢复进入极简前 AI 面板的开合与全屏对话状态。
 - 也可以从菜单 **视图 → 界面风格：极简（AI 自然语言）/ 全功能** 切换（原生「视图」菜单同样有这两项）。
 
-## 19. 内置摄影教程（未发布）
+## 19. 内置摄影教程（1.3.0 新增）
 
 顶栏 **教程** 或菜单 **帮助 → 摄影教程…** 会打开 App 内阅读器：
 
@@ -661,4 +660,4 @@ PhotoStudio 在顶栏提供「极简 / 全功能」切换器，选择会自动�
 
 ---
 
-*PhotoStudio 1.2.0 · 含未发布功能 · 2026-12-27*
+*PhotoStudio 1.3.0 · 2026-12-27*
