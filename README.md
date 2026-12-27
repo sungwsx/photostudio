@@ -212,6 +212,8 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **极简界面 / 教程 UI E2E** | **21 / 21** | 真实 Electron：极简 / 全功能切换与持久化、AI 面板、快捷指令、教程全文搜索 / 注入转义 / 焦点陷阱、1040×615 适配、0 外网请求 |
 | **界面风格 UI E2E** | **25 / 25** | 真实 Electron + 离线 Magpie：默认全功能、极简最少入口、引导折叠与 1040×615 聊天区、AI 展开状态恢复、本地规则快捷调整、重载持久化、0 外网请求 |
 
+完整 1.3.0 验证记录（含发布资产哈希、真实更新检测与 Windows 交叉构建说明）：[docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
+
 ```bash
 # 从仓库根目录
 node tests/e2e_photostudio.mjs     # 39
