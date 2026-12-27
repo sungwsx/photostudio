@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-26T14:44:35.588Z",
+  "at": "2026-12-27T05:49:13.249Z",
   "passed": 13,
   "failed": 0,
   "total": 13,
@@ -12,7 +12,7 @@
     {
       "name": "POST /mcp initialize returns JSON-RPC result and a session id header",
       "ok": true,
-      "detail": "{\"sid\":\"3be3344c-5443-4f8f-bc10-089be4a25fc1\",\"d\":{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"}}}}"
+      "detail": "{\"sid\":\"09e9b747-f700-47fe-a085-33c743ea0508\",\"d\":{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"photostudio\",\"version\":\"1.1.0\"}}}}"
     },
     {
       "name": "tools/list works over HTTP",

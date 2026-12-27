@@ -249,7 +249,10 @@ function buildMenu() {
         { label: "放大", accelerator: 'CmdOrCtrl+=', click: cmd('zoom-in') },
         { label: "缩小", accelerator: 'CmdOrCtrl+-', click: cmd('zoom-out') },
         { type: 'separator' },
-        { label: "隐藏 / 显示面板", click: cmd('toggle-panels') }
+        { label: "隐藏 / 显示面板", click: cmd('toggle-panels') },
+        { type: 'separator' },
+        { label: "界面风格：极简（AI 自然语言）", click: cmd('layout-minimal') },
+        { label: "界面风格：全功能", click: cmd('layout-full') }
       ]
     },
     {
@@ -263,6 +266,7 @@ function buildMenu() {
     {
       label: "帮助",
       submenu: [
+        { label: "摄影教程…", click: cmd('tutorials-dialog') },
         { label: "键盘快捷键", click: cmd('shortcuts') },
         { label: "检查更新…", click: cmd('check-updates') },
         { label: "关于 PhotoStudio", click: cmd('about') }

@@ -1,0 +1,133 @@
+{
+  "at": "2026-12-27T05:50:35.680Z",
+  "passed": 25,
+  "failed": 0,
+  "total": 25,
+  "checks": [
+    {
+      "name": "default layout is full and the complete editor is visible",
+      "ok": true,
+      "detail": "{\"cls\":\"layout-full\",\"style\":\"full\",\"toolbar\":\"flex\",\"optionsbar\":\"flex\",\"statusbar\":\"flex\",\"switchVisible\":true,\"switchButtons\":2,\"minimalPressed\":\"false\",\"fullPressed\":\"true\",\"actionsVisible\":false,\"guideVisible\":false,\"compactSwitchVisible\":false,\"aiHidden\":true,\"stored\":null,\"docName\":\"星云演示\"}"
+    },
+    {
+      "name": "menubar shows a visible 极简 / 全功能 style switch (defaults to 全功能)",
+      "ok": true,
+      "detail": "{\"sw\":true,\"n\":2,\"m\":\"false\",\"f\":\"true\"}"
+    },
+    {
+      "name": "minimal layout hides the pro controls (toolbar, options bar, panels, status bar)",
+      "ok": true,
+      "detail": "{\"cls\":\"layout-minimal\",\"menubar\":\"flex\",\"toolbar\":\"none\",\"optionsbar\":\"none\",\"statusbar\":\"none\",\"rightTabs\":\"none\",\"compactRail\":\"none\",\"panelStack\":\"none\",\"quickActions\":\"none\",\"docTabs\":\"flex\",\"actionsVisible\":true,\"actionButtons\":[\"minimal-open\",\"minimal-new\",\"minimal-export\",\"minimal-undo\",\"minimal-redo\"],\"aiVisible\":true,\"aiRect\":[961,64,479,726],\"stageRect\":[0,64,960,726],\"guideVisible\":tru"
+    },
+    {
+      "name": "minimal layout keeps the canvas + a docked AI conversation panel",
+      "ok": true,
+      "detail": "{\"ai\":[961,64,479,726],\"stage\":[0,64,960,726]}"
+    },
+    {
+      "name": "minimal layout exposes the minimal actions (open/new/export/undo/redo)",
+      "ok": true,
+      "detail": "[\"minimal-open\",\"minimal-new\",\"minimal-export\",\"minimal-undo\",\"minimal-redo\"]"
+    },
+    {
+      "name": "minimal guide lists natural-language prompts and offline local quick-adjust chips",
+      "ok": true,
+      "detail": "{\"prompt\":5,\"local\":8}"
+    },
+    {
+      "name": "switching to minimal persists the choice and keeps the open document",
+      "ok": true,
+      "detail": "{\"stored\":\"minimal\",\"doc\":\"星云演示\"}"
+    },
+    {
+      "name": "the minimal guide collapses and expands, freeing the chat area",
+      "ok": true,
+      "detail": "{\"guideBefore\":{\"chatHeight\":257,\"guideHeight\":213,\"expanded\":\"true\"},\"guideCollapsed\":{\"chatHeight\":427,\"guideHeight\":43,\"expanded\":\"false\",\"bodyHidden\":true}}"
+    },
+    {
+      "name": "a local quick-adjust chip edits the document through the offline rule parser (no Magpie)",
+      "ok": true,
+      "detail": "{\"before\":\"打开演示\",\"after\":\"文字指令：黑白\"}"
+    },
+    {
+      "name": "the minimal undo action reverts the local edit",
+      "ok": true,
+      "detail": "{\"idx\":0,\"label\":\"打开演示\"}"
+    },
+    {
+      "name": "minimal \"新建\" opens the new-document dialog",
+      "ok": true,
+      "detail": "{\"open\":true,\"dialogVisible\":true}"
+    },
+    {
+      "name": "Esc closes the dialog and returns to the minimal canvas",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switching back to full restores toolbar/options/status bar and the AI panel",
+      "ok": true,
+      "detail": "{\"cls\":\"layout-full\",\"toolbar\":\"flex\",\"optionsbar\":\"flex\",\"statusbar\":\"flex\",\"actionsVisible\":false,\"guideVisible\":false,\"aiHidden\":true,\"stored\":\"full\"}"
+    },
+    {
+      "name": "the minimal preference survives an app reload and reopens the AI conversation dock",
+      "ok": true,
+      "detail": "{\"cls\":\"layout-minimal\",\"stored\":\"minimal\",\"aiVisible\":true,\"toolbar\":\"none\",\"guideVisible\":true,\"minimalPressed\":\"true\"}"
+    },
+    {
+      "name": "1040×615 minimal: top bar keeps the style switch visible and the AI panel stays docked",
+      "ok": true,
+      "detail": "{\"compact\":true,\"width\":1040,\"menubar\":\"flex\",\"switchVisible\":true,\"switchRect\":[936,6,93,24],\"aiVisible\":true,\"aiRect\":[604,64,436,551],\"chatRect\":[604,290,436,165],\"guideRect\":[614,158,416,132],\"stageRect\":[0,64,603,551],\"toolbar\":\"none\",\"overflow\":false}"
+    },
+    {
+      "name": "1040×615 minimal keeps a readable AI conversation area beside the guide",
+      "ok": true,
+      "detail": "{\"chat\":[604,290,436,165],\"guide\":[614,158,416,132]}"
+    },
+    {
+      "name": "1040×615 full: the compact editor is intact and exposes the style switch in the tab bar",
+      "ok": true,
+      "detail": "{\"cls\":\"layout-full\",\"toolbar\":\"flex\",\"compactSwitchVisible\":true,\"compactSwitchRect\":[954,32,80,20],\"aiHidden\":true,\"stored\":\"full\",\"overflow\":false}"
+    },
+    {
+      "name": "the compact switch in the tab bar also enters minimal mode",
+      "ok": true,
+      "detail": "{\"cls\":\"layout-minimal\",\"menubar\":\"flex\",\"aiVisible\":true,\"stored\":\"minimal\"}"
+    },
+    {
+      "name": "the 视图 menu commands layout-full / layout-minimal switch the style",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "minimal mode preserves and restores the prior AI panel open / expanded state",
+      "ok": true,
+      "detail": "{\"inMinimal\":{\"open\":true,\"expanded\":false,\"visible\":true},\"closeBlocked\":{\"open\":true,\"hidden\":false,\"visible\":true},\"restored\":{\"open\":true,\"expanded\":true},\"finalOpen\":false}"
+    },
+    {
+      "name": "minimal mode keeps the AI dock visible when close is requested",
+      "ok": true,
+      "detail": "{\"open\":true,\"hidden\":false,\"visible\":true}"
+    },
+    {
+      "name": "no external network requests (offline renderer)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors during the interface-style flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors during the interface-style flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "document has no horizontal overflow at the end",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -27,8 +27,16 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Recipes & batch.** Six scene templates, `.psrecipe` JSON recipes, `photo_batch_apply` and a `--batch` CLI.
 - **Chinese-first.** The UI, manual and most docs are in Chinese; this English README is for the international GitHub audience.
 - **Built-in AI assistant.** OpenAI Agents SDK harness + a local Magpie gateway: streaming, tool calls, approval for destructive edits, per-turn undo and context compaction.
+- **Two workspace styles.** Switch between Minimal and Full from the top bar; Minimal keeps the canvas and natural-language AI assistant while hiding Photoshop-style chrome, and Full restores the complete editor.
+- **Built-in photography tutorials.** Nine original Chinese lessons cover exposure, focus, composition, light, colour, portrait, landscape, post-processing and export, readable in-app without leaving or opening external pages.
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** Checks GitHub Releases for a newer version, downloads with progress, verifies `SHA256SUMS.txt`, and swaps + relaunches after exit on packaged macOS / Windows builds.
+
+## Unreleased: minimal workspace + in-app tutorials
+
+- **Minimal / Full workspace switch:** the top-bar switch remembers the choice (at the 1040 compact width, Full mode also exposes it at the right of the document tab bar). Minimal hides the Photoshop-style menus, toolbars and panels, opens the AI assistant, keeps only minimal actions (open / new / export / undo / redo), and offers an “open photo → describe the edit → export” guide, starter prompts, a tutorial entry and **offline local quick-adjust chips** (brighter / darker / more contrast / B&W / warm / sharpen / invert / undo) that run on the local rule parser without Magpie. Full restores the complete workspace. The View menu also lists “Interface style: Minimal / Full”.
+- **Photography tutorial reader:** open from **Tutorials** or **Help → Photography Tutorials…**; five categories and nine original lessons include exercises, checklists and verifiable Adobe / Nikon / Canon / Cambridge in Colour references. Content ships offline and never opens external pages or makes renderer network requests.
+- Tests: `tests/test-tutorials.mjs` (13), `tests/e2e_ui_workspace_tutorials.mjs` (17 real Electron UI checks) and `tests/e2e_ui_modes.mjs` (25 interface-style E2E checks: 1440 / 1040, persistence, guide collapse, AI-state restore, offline local chips, zero network requests).
 
 ## 1.2.0 highlights
 
@@ -155,8 +163,8 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 
 | Test | Result | What it covers |
 | --- | --- | --- |
-| In-app selftest (1440 / 1040) | **369 / 369** · **374 / 374** | Electron window, UI, canvas, tools, attachments, fake AI |
-| Packaged selftest | **369 / 369** | packaged macOS app (1440×900) |
+| In-app selftest (1440 / 1040) | **379 / 379** · **384 / 384** | Electron window, UI, canvas, tools, attachments, fake AI, minimal workspace |
+| Packaged selftest (1.2.0) | **369 / 369** | packaged macOS app (1440×900) |
 | Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **28 / 28** | needs local Magpie at `127.0.0.1:3425` |
@@ -176,6 +184,9 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **Best-photo UI E2E** | **31 / 31** | real Electron: multi-select upload, score cards, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
 | **Updater unit** | **63 / 63** | plain Node + mock HTTP: semver, asset pick, checksum, progress, skip version, staged install / helper script |
 | **Updater UI E2E** | **20 / 20** | real Electron + mock Releases: menu / dialog / progress / dev-mode hint / checksum failure refuses install / offline hint / auto-check & skip / zero renderer network calls |
+| **Tutorial data test** | **13 / 13** | plain Node: categories / depth, exercises and checklists, authoritative https allow-list, offline safety |
+| **Minimal workspace / tutorial UI E2E** | **17 / 17** | real Electron: style switch and persistence, AI panel, starter prompts, tutorial reader, 1040×615 fit, zero network requests |
+| **Interface styles UI E2E** | **25 / 25** | real Electron + offline Magpie: full default, minimal actions, guide collapse and 1040×615 chat area, AI expand-state restore, offline local quick-adjust, reload persistence, zero network requests |
 
 ```bash
 # from repo root
@@ -193,6 +204,9 @@ node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
 node tests/e2e_best_photo.mjs      # 31 (Playwright Electron, best-photo UI)
 node tests/test-updater.mjs        # 63 (plain Node, mock HTTP)
 node tests/e2e_ui_updater.mjs      # 20 (Playwright Electron + mock Releases)
+node tests/test-tutorials.mjs      # 13 (plain Node, tutorial data / safety)
+node tests/e2e_ui_workspace_tutorials.mjs  # 17 (Playwright Electron, workspace + tutorials)
+node tests/e2e_ui_modes.mjs        # 25 (Playwright Electron, minimal / full interface styles)
 node tests/test-psd.mjs            # 111
 node tests/e2e_ai_offline.mjs      # 4
 node tests/e2e_ai.mjs              # 28, needs Magpie

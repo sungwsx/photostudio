@@ -63,8 +63,8 @@ h2:hover .anchor { opacity:1; }
     <h1>PhotoStudio 使用手册</h1>
     <p class="lede">本地、离线、全中文的 Photoshop 风格图像编辑器。<br>从第一张图片，到豆包 Agent 里的红框换图。</p>
     <div class="meta">
-      <span class="badge">版本 1.2.0</span>
-      <span class="badge">2026-12-26</span>
+      <span class="badge">版本 1.2.0 · 含未发布功能</span>
+      <span class="badge">2026-12-27</span>
       <span class="badge">macOS 13+ (x64)</span>
       <span class="badge">Windows 10/11 (x64)</span>
       <span class="badge">全中文界面</span>
@@ -99,6 +99,8 @@ h2:hover .anchor { opacity:1; }
     <a href="#sec-16">15. 新功能速查（1.1.0 / 1.2.0）</a>
     <a href="#sec-17">16. 软件更新（自动更新）</a>
     <a href="#sec-18">17. 选最佳照片（AI 选片）</a>
+    <a href="#sec-19">18. 极简 / 全功能界面（未发布）</a>
+    <a href="#sec-20">19. 内置摄影教程（未发布）</a>
   </aside>
   <main class="doc">
 <h2 id="sec-1">先选一条路<a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
@@ -120,6 +122,11 @@ h2:hover .anchor { opacity:1; }
 <td><strong>内置 AI 助手</strong></td>
 <td>在 PhotoStudio 里用中文描述修改，模型调用画布工具</td>
 <td>本机 <strong>Magpie</strong> 网关（默认 <code>127.0.0.1:3425</code>）</td>
+</tr>
+<tr>
+<td><strong>极简界面</strong></td>
+<td>不想学 Photoshop 工具，打开照片后直接用一句话让 AI 改图</td>
+<td>本机 <strong>Magpie</strong> 网关</td>
 </tr>
 <tr>
 <td><strong>豆包 Agent × MCP</strong></td>
@@ -894,12 +901,31 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 <blockquote>
 <p>说明：本地评分是启发式图像质量指标，不是人脸识别 / 审美模型；构图判断对纯色背景商品图最准，复杂照片建议结合 AI 精排或自己看一眼。</p>
 </blockquote>
+<h2 id="sec-19">18. 极简 / 全功能界面（未发布）<a class="anchor" href="#sec-19" aria-label="本节链接">#</a></h2>
+<p>PhotoStudio 在顶栏提供「极简 / 全功能」切换器，选择会自动记住。</p>
+<ul>
+<li><strong>极简模式</strong>：隐藏 Photoshop 风格的菜单、工具栏、选项栏和右侧面板，只保留画布与 AI 助手。适合不想学专业软件操作的人：打开照片后直接说“把背景换成白色”“让照片更亮更通透”“做成自然一点的胶片风”即可。AI 会调用 PhotoStudio 的真实工具改画布，每一步都能撤销。</li>
+<li><strong>全功能模式</strong>：恢复完整菜单、工具栏、图层面板、调整、历史记录和滤镜等所有功能，适合需要精确手动控制的人。</li>
+<li>极简模式的新手引导会提供 <strong>打开照片 / 看摄影教程 / 导出 PNG</strong> 和几条常用自然语言指令；点击指令只会填入输入框，不会自动发送。引导可随时「收起 / 展开」，开始对话后也会自动收起，给聊天记录留出空间。</li>
+<li>极简模式顶栏只保留最少入口：<strong>打开、新建、导出、撤销、重做</strong>，以及「极简 / 全功能」切换；1040 紧凑宽度下全功能模式的切换器位于文档标签栏右侧，极简模式下仍在顶栏。</li>
+<li>极简模式另有一排<strong>本地快速调整</strong>（更亮 / 更暗 / 更多对比 / 黑白 / 暖色 / 锐化 / 反相 / 撤销），走本机规则解析器，不经过 AI，Magpie 离线时也能用。</li>
+<li>极简模式仍使用本机 Magpie 网关；模型不可用时可以切回全功能模式，使用本地手动工具或「文字编辑」。</li>
+<li>极简模式会保留 AI 对话栏；切回全功能时，会恢复进入极简前 AI 面板的开合与全屏对话状态。</li>
+</ul>
+<h2 id="sec-20">19. 内置摄影教程（未发布）<a class="anchor" href="#sec-20" aria-label="本节链接">#</a></h2>
+<p>顶栏 <strong>教程</strong> 或菜单 <strong>帮助 → 摄影教程…</strong> 会打开 App 内阅读器：</p>
+<ul>
+<li>5 个分类、9 节原创中文教程：曝光三要素、对焦与景深、构图、光线、色彩、人像、风光、后期工作流、导出与备份。</li>
+<li>每节包含学习目标、正文要点、动手练习、完成检查清单，以及 Adobe、Nikon、Canon、Cambridge in Colour 等权威参考来源。</li>
+<li>教程内容随应用离线提供，<strong>不打开外部页面、不发起网络请求</strong>；参考来源只在文末列出，方便你自行核对。</li>
+<li>阅读器左侧可切换分类和教程，右侧正文可滚动阅读；分类筛选不会在选中教程后跳回“全部”，弹窗打开和关闭时会管理键盘焦点，上次打开的教程会记住。</li>
+</ul>
 
   </main>
 </div>
 <footer class="footer">
   <div class="wrap">
-    <span>PhotoStudio 1.2.0 · 使用手册 · 2026-12-26</span>
+    <span>PhotoStudio 1.2.0 · 含未发布功能 · 使用手册 · 2026-12-27</span>
     <span><a class="toplink" href="#">回到顶部 ↑</a></span>
   </div>
 </footer>

@@ -72,6 +72,7 @@
     <symbol id="i-group" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 11h18"/></symbol>
     <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v6M15 3v6M7 9h10v4a5 5 0 0 1-10 0V9ZM12 18v3"/></symbol>
     <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="m8.6 13.4-1.9 7 5.3-2.9 5.3 2.9-1.9-7"/><path d="m12 6.3.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h5v17H7a2.5 2.5 0 0 0-2.5 1V5.5Z"/><path d="M19.5 5.5A2.5 2.5 0 0 0 17 3h-5v17h5a2.5 2.5 0 0 1 2.5 1V5.5Z"/><path d="M7.5 7.5h2M14.5 7.5h2M7.5 11h2M14.5 11h2"/></symbol>
     <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3"/><path d="M8 12h8M12 8v8"/></symbol>
   </svg>
 
@@ -102,6 +103,10 @@
         <button id="btn-best-photo" class="top-action best-photo-top-btn" data-testid="best-photo-entry" data-command="best-photo-dialog" aria-label="AI 选最佳照片" title="AI 选最佳照片 — 一次选多张同场景照片，自动评分并选出最佳">
           <svg class="icon" aria-hidden="true"><use href="#i-award"></use></svg>
           <span>选最佳</span>
+        </button>
+        <button id="btn-tutorials" class="top-action tutorial-top-btn" data-testid="tutorials-open" data-command="tutorials-dialog" aria-label="摄影教程" title="摄影教程 — 离线阅读权威摄影基础内容">
+          <svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>
+          <span>教程</span>
         </button>
         <button id="btn-mcp" class="top-action mcp-top-btn" data-testid="mcp-open" data-command="mcp-dialog" aria-label="接入 MCP" title="接入 MCP — 让豆包 / Claude / Cursor / Codex 调用 PhotoStudio 工具">
           <svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg>
@@ -705,6 +710,35 @@
     </div>
   </div>
 
+  <!-- In-app photography tutorials -->
+  <div class="modal-backdrop" id="dialog-tutorials" data-testid="dialog-tutorials" hidden>
+    <div class="modal tutorials-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorials-title">
+      <div class="modal-head">
+        <div class="tutorials-title-wrap">
+          <h2 id="tutorials-title">摄影教程</h2>
+          <span class="tutorials-offline-pill">离线内置 · 不跳转</span>
+        </div>
+        <button type="button" class="icon-btn modal-x" data-close aria-label="关闭摄影教程"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="tutorials-shell">
+        <aside class="tutorials-side" aria-label="教程目录">
+          <div class="tutorials-side-head">
+            <strong>从基础到实战</strong>
+            <p>原创整理，直接在这里读完。</p>
+          </div>
+          <div id="tutorials-cats" class="tutorials-cats" role="group" aria-label="教程分类"></div>
+          <div id="tutorials-list" class="tutorials-list" role="group" aria-label="教程列表"></div>
+        </aside>
+        <article id="tutorials-content" class="tutorials-content" data-testid="tutorials-content" aria-labelledby="tutorial-current-title"></article>
+      </div>
+      <div class="modal-foot tutorials-foot">
+        <span class="tutorials-foot-note">内容为 PhotoStudio 原创整理，参考来源见每篇文末</span>
+        <span id="tutorials-status" class="sr-only" role="status" aria-live="polite"></span>
+        <button type="button" class="btn ghost" data-close>关闭</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Software update dialog -->
   <div class="modal-backdrop" id="dialog-update" data-testid="dialog-update" hidden>
     <div class="modal update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-title">
@@ -752,8 +786,11 @@
   <script src="js/engine.js"></script>
   <script src="filters.js"></script>
   <script src="best-photo.js"></script>
+  <script src="tutorials.js"></script>
   <script src="js/app.js"></script>
   <script src="js/feature-filters.js"></script>
+  <script src="js/feature-workspace.js"></script>
+  <script src="js/feature-tutorials.js"></script>
   <script src="js/selftest.js"></script>
 </body>
 </html>

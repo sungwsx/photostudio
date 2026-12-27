@@ -52,6 +52,18 @@ Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
 8. Verify the Release page links from README and check repository About / topics.
 9. Run `node scripts/check-links.mjs` and `node scripts/check-hygiene.mjs`.
 
+## Unreleased 1.3.0 preflight
+
+- `cd app && npm run build` — syntax checks include `tutorials.js`,
+  `js/feature-workspace.js` and `js/feature-tutorials.js`.
+- `cd app && npm run selftest` — **379 / 379** at 1440;
+  `npm run selftest -- --size=1040x615` — **384 / 384**.
+- `node tests/test-tutorials.mjs` — **13 / 13**.
+- `node tests/e2e_ui_modes.mjs` — **25 / 25**.
+- `node tests/e2e_ui_workspace_tutorials.mjs` — **17 / 17**.
+- Run the full existing suite before tagging; keep the new payload files in
+  both macOS and Windows builds.
+
 ## Build: macOS
 
 ```bash
@@ -82,9 +94,11 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    from the Electron mirror and unzip into `PhotoStudio-win-x64/`.
 2. Rename `electron.exe` → `PhotoStudio.exe`, remove `resources/default_app.asar`.
 3. Copy the app payload into `resources/app/` — same list as `app/scripts/package-mac.sh`:
-   `main.js updater.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js filters.js best-photo.js index.html styles.css package.json js assets recipes`.
+   `main.js updater.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js filters.js best-photo.js tutorials.js index.html styles.css package.json js assets recipes`.
    1.2.0 adds `updater.js`, `filters.js` and `best-photo.js` (and `js/feature-filters.js` via `js/`);
    a Windows zip without them has no auto-update, filter gallery or best-photo picker.
+   The unreleased 1.3.0 workspace/tutorial work additionally requires `tutorials.js`
+   (plus `js/feature-workspace.js` and `js/feature-tutorials.js`, already under `js/`).
 4. Copy runtime dependencies (`node_modules`, excluding `electron`, `playwright`,
    `playwright-core`, and `.bin`). 1.1.0 adds tesseract.js, tesseract.js-core,
    @tesseract.js-data/chi_sim, @tesseract.js-data/eng, ag-psd and pngjs

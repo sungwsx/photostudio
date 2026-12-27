@@ -10,6 +10,8 @@ The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a 
 >
 > **Unreleased — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); 55 MCP tools / 39 in-app tools in total.
 >
+> **Unreleased — workspace styles + tutorials**: `js/feature-workspace.js` adds a persisted Minimal / Full switch. Minimal keeps the canvas and AI conversation dock, with a short onboarding guide, natural-language starters, offline quick adjustments and a tutorial entry; Full keeps the complete editor. `tutorials.js` + `js/feature-tutorials.js` provide nine original offline Chinese photography lessons with exercises, checklists and authoritative source references, all inside the app with no external navigation.
+>
 > **1.1.0 (2026-12-24)**: 30 new MCP tools (52 total; 37 in-app tools), verified editing (snapshot / inspect / assert / diff), adjustment layers, masks, groups, local OCR, local subject selection, PSD import/export, recipes + batch CLI and loopback HTTP MCP. This file's deep-dive sections describe the 1.0 tool set; see [../CHANGELOG.md](../CHANGELOG.md), [../MCP.md](../MCP.md) and [../RECIPES.md](../RECIPES.md) for the full 1.1 surface.
 
 ![PhotoStudio at 1440×900](../review/photoStudio_1440x900.png)
@@ -71,7 +73,7 @@ So `electron . --screenshot out.png` and `npm start` work even in a shell that e
 
 ## 4. What is in the window
 
-- **Top menu bar** — PhotoStudio logo, File / Edit / Image / Layer / Select / Filter / View / Help dropdowns, **AI Assisted** and **Pro Editor** pills, quick Open / Save / Export PNG buttons and an "Offline" badge (its tooltip explains that only the Agent, when you send it a message, contacts the local Magpie gateway). (Hidden at ≤ 1180 px to match the compact reference; the native macOS menu bar keeps every command.)
+- **Top menu bar** — PhotoStudio logo, File / Edit / Image / Layer / Select / Filter / View / Help dropdowns, **AI Assisted** and **Pro Editor** pills, a persisted **Minimal / Full** style switch, quick Open / Save / Best Photo / Tutorials / MCP / Export PNG buttons and an "Offline" badge. In full mode the bar hides at ≤ 1180 px and the style switch moves into the document-tab row; in minimal mode the compact top bar and AI dock stay visible.
 - **Options bar** — changes with the selected tool (see section 6). It no longer holds an AI button; the Agent lives in the right sidebar.
 - **Document tabs** — file name, `@ zoom% (RGB/8)`, dirty marker `*`, close button, and `+` for a new document.
 - **Left toolbar** — two columns with all 14 tools, foreground/background swatches, swap and default-colour buttons. Every button has a tooltip with its shortcut and an `aria-label`.
@@ -79,7 +81,7 @@ So `electron . --screenshot out.png` and `npm start` work even in a shell that e
 - **Status bar** — live zoom %, document pixel size, resolution, colour mode and a contextual hint.
 - **Right sidebar tabs** — **Agent** and **Panels** at the top of the right sidebar. **Panels** contains collapsible **Color** (foreground/background, swap, 24-colour palette), **Properties**, **Adjustments**, **Layers** and **History**.
 - **Agent view** — a pen.dev-style conversation view that fills the 292 px right sidebar in-flow (no overlay; `data-testid="ai-panel"`). It has a chat title / status dot / New chat / History / Full screen / Close header, a context chip, chat log, composer, and Run settings. See section 8.
-- **Narrow windows (≤ 1180 px)** — the in-window menubar is hidden (native macOS menu bar remains), the top bars tighten, the canvas fits larger, and the right column collapses into a slim rail labelled PANELS. The top rail item is **Agent**; below it Color / Properties / Adjustments / Layers / History open as overlay drawers. **Layers stays fully usable** (select, rename, eye, opacity, blend, add/duplicate/delete, reorder). Clicking outside or pressing Esc closes the drawer.
+- **Narrow windows (≤ 1180 px)** — in full mode the in-window menubar is hidden (native macOS menu bar remains), the style switch stays available beside the tabs, the top bars tighten, the canvas fits larger, and the right column collapses into a slim rail labelled PANELS. The top rail item is **Agent**; below it Color / Properties / Adjustments / Layers / History open as overlay drawers. **Layers stays fully usable** (select, rename, eye, opacity, blend, add/duplicate/delete, reorder). Clicking outside or pressing Esc closes the drawer. Minimal mode instead keeps the compact top bar, canvas and persistent AI conversation dock.
 
 ### Layers panel
 
@@ -350,8 +352,8 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 ## 12. Self-test
 
 ```bash
-./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 369 checks
-./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 374 checks
+./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 379 checks
+./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 384 checks
 ```
 
 `js/selftest.js` exposes `window.__photoStudioSelfTest()`. It uses the real DOM (clicks, synthetic `PointerEvent` / `KeyboardEvent` drags, range/number inputs) and checks state and pixels through `window.PhotoStudioDebug`. Coverage: startup demo document and required `data-testid`s, layout overflow, new-document dialog and validation, all 14 tool shortcuts and their options, every layer operation, brush/eraser/bucket/eyedropper/shapes/text/move, selection modes and clipping, crop, all six adjustments (preview, cancel, apply, scope), prompt rules and toasts, zoom/pan, history depth (21 strokes → 20 undos → 20 redos), project save/open round-trip, PNG/JPG export, drag-and-drop, menus, info dialogs, the compact Layers drawer, the OpenAI Agents SDK Agent harness (fake client: Agent tab + sidebar layout, models/status, offline + Retry, context chip, suggestions, all 15 tools with pixel checks including `add_text` anchor maths, streamed text + step progress, tool-call → renderer execution → tool-result IPC round-trip, tool summaries/details, per-turn Undo checkpoint, old-screenshot stripping, adjustable step budget + max-turns note, error + Retry, Stop keeping applied edits, real approval Allow/Deny paths, compaction, New chat / History, corrupt-storage tolerance, full screen and shortcut), and the attachment + red-box workflow (file-input upload, text file, pending tray remove, unsupported type, attachment catalog, input_image payload, find_red_boxes, replace_red_boxes_with_image, replace_region_with_image, undo, missing attachment error). The AI checks use a fake client, never the real Magpie gateway.
@@ -362,8 +364,8 @@ Latest results on the build machine:
 
 | Run | Result | Console issues | Network requests |
 | --- | --- | --- | --- |
-| dev, 1440×900 | 369 / 369 passed | 0 | 0 |
-| dev, 1040×615 (compact) | 374 / 374 passed | 0 | 0 |
+| dev, 1440×900 | 379 / 379 passed | 0 | 0 |
+| dev, 1040×615 (compact) | 384 / 384 passed | 0 | 0 |
 | packaged app, 1440×900 | 369 / 369 passed | 0 | 0 |
 
 ## 13. Project layout

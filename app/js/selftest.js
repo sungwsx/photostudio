@@ -135,6 +135,11 @@
     };
 
     try {
+      /* Selftest must be deterministic: never inherit a saved 极简 layout from the profile. */
+      try { localStorage.removeItem('photostudio.layoutStyle'); } catch (_) { /* ignore */ }
+      if (window.PhotoStudioWorkspaceUI) window.PhotoStudioWorkspaceUI.applyStoredStyle();
+      await raf();
+
       /* ============ A. Initial state, required testids, layout ============ */
       section('initial');
       await raf();
@@ -1420,6 +1425,49 @@
       AI.setClient(null);
       AI.reset();
       AI_STORE_KEYS.forEach((k, i) => { try { if (storeSnapshot[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, storeSnapshot[i]); } catch (_) {} });
+
+      /* ============ P. Interface style: minimal (AI natural language) / full ============ */
+      section('interface style');
+      {
+        const UI = window.PhotoStudioWorkspaceUI;
+        let prevLayout = null;
+        try { prevLayout = localStorage.getItem('photostudio.layoutStyle'); } catch (_) { prevLayout = null; }
+        check('workspace style module is loaded', Boolean(UI) && typeof UI.setStyle === 'function' && typeof UI.getStyle === 'function');
+        UI.setStyle('full'); await raf(); await sleep(30);
+        const app = document.getElementById('app');
+        const gs = (id) => { const el = document.getElementById(id); return el ? getComputedStyle(el).display : 'missing'; };
+        const visible = (id) => { const el = document.getElementById(id); return Boolean(el && el.offsetParent); };
+        const fullLayout = { cls: app.className, toolbar: gs('toolbar'), optionsbar: gs('optionsbar'), actions: visible('minimal-actions'), stored: localStorage.getItem('photostudio.layoutStyle') };
+        check('full style shows the complete editor (toolbar, options bar) and hides minimal actions', app.classList.contains('layout-full') && fullLayout.toolbar !== 'none' && fullLayout.optionsbar !== 'none' && fullLayout.actions === false && fullLayout.stored === 'full', JSON.stringify(fullLayout));
+        const aiWasOpen = !document.getElementById('ai-panel').hidden;
+        UI.setStyle('minimal'); await raf(); await sleep(60);
+        const minimalLayout = {
+          cls: app.className, toolbar: gs('toolbar'), optionsbar: gs('optionsbar'), rightTabs: gs('right-tabs'), panelStack: gs('panel-stack'), statusbar: gs('statusbar'),
+          menubar: visible('menubar'), actions: visible('minimal-actions'), aiVisible: visible('ai-panel'), guide: visible('minimal-guide'),
+          chips: document.querySelectorAll('[data-local-prompt]').length, stored: localStorage.getItem('photostudio.layoutStyle'),
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1
+        };
+        check('minimal style hides pro controls and shows the AI conversation dock', app.classList.contains('layout-minimal') && minimalLayout.toolbar === 'none' && minimalLayout.optionsbar === 'none' && minimalLayout.rightTabs === 'none' && minimalLayout.panelStack === 'none' && minimalLayout.statusbar === 'none' && minimalLayout.menubar && minimalLayout.aiVisible && minimalLayout.guide && minimalLayout.stored === 'minimal', JSON.stringify(minimalLayout));
+        check('minimal style exposes the minimal actions (open/new/export/undo/redo) and a visible style switch', ['minimal-open', 'minimal-new', 'minimal-export', 'minimal-undo', 'minimal-redo'].every((id) => Boolean(document.querySelector('[data-testid="' + id + '"]'))) && Boolean(document.querySelector('#layout-switch [data-layout-style="full"]') && document.querySelector('#layout-switch [data-layout-style="full"]').getAttribute('aria-pressed') === 'false') && document.querySelector('#layout-switch [data-layout-style="minimal"]').getAttribute('aria-pressed') === 'true', String(document.querySelectorAll('.minimal-action-btn').length));
+        check('minimal guide keeps the in-app tutorial entry discoverable', Boolean(document.querySelector('#minimal-guide [data-testid="minimal-tutorials"]')) && document.querySelector('#minimal-guide [data-testid="minimal-tutorials"]').getAttribute('data-command') === 'tutorials-dialog');
+        check('minimal style keeps local offline quick-adjust chips', minimalLayout.chips >= 6, 'chips=' + minimalLayout.chips);
+        const ld = D.activeDoc();
+        const labelBefore = ld.history[ld.historyIndex] ? ld.history[ld.historyIndex].label : '';
+        const chip = document.querySelector('[data-local-prompt="更亮"]');
+        if (chip) chip.click();
+        await raf(); await sleep(30);
+        const idxAfterChip = ld.historyIndex;
+        const chipLabel = ld.history[ld.historyIndex] ? ld.history[ld.historyIndex].label : '';
+        check('a local quick-adjust chip edits the canvas through the offline rule parser', chipLabel !== labelBefore && /文字指令：亮度 \+25/.test(chipLabel), chipLabel + ' (idx ' + idxAfterChip + ')');
+        D.undo(); await raf();
+        check('undo after a local quick-adjust restores the previous state', ld.historyIndex === idxAfterChip - 1, 'idx=' + ld.historyIndex + ' afterChip=' + idxAfterChip);
+        check('minimal layout has no horizontal overflow', minimalLayout.overflow === false, 'overflow=' + minimalLayout.overflow);
+        UI.setStyle('full'); await raf(); await sleep(40);
+        const restored = { cls: app.className, toolbar: gs('toolbar'), optionsbar: gs('optionsbar'), actions: visible('minimal-actions'), aiHidden: document.getElementById('ai-panel').hidden, stored: localStorage.getItem('photostudio.layoutStyle') };
+        check('switching back to full restores the editor and the previous AI panel state', app.classList.contains('layout-full') && restored.toolbar !== 'none' && restored.optionsbar !== 'none' && restored.actions === false && restored.stored === 'full' && restored.aiHidden === !aiWasOpen, JSON.stringify(restored));
+        try { if (prevLayout == null) localStorage.removeItem('photostudio.layoutStyle'); else localStorage.setItem('photostudio.layoutStyle', prevLayout); } catch (_) { /* ignore */ }
+        UI.applyStoredStyle(); await raf();
+      }
 
       /* ============ Q. Final sanity ============ */
       section('final');

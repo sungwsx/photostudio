@@ -168,9 +168,13 @@
       { label: "放大", shortcut: '⌘+', cmd: 'zoom-in' },
       { label: "缩小", shortcut: '⌘−', cmd: 'zoom-out' },
       'sep',
-      { label: "隐藏 / 显示面板", cmd: 'toggle-panels' }
+      { label: "隐藏 / 显示面板", cmd: 'toggle-panels' },
+      'sep',
+      { label: "界面风格：极简（AI 自然语言）", cmd: 'layout-minimal' },
+      { label: "界面风格：全功能", cmd: 'layout-full' }
     ],
     help: [
+      { label: "摄影教程…", cmd: 'tutorials-dialog' },
       { label: "键盘快捷键", cmd: 'shortcuts' },
       { label: "接入 MCP…", cmd: 'mcp-dialog' },
       { label: "检查更新…", cmd: 'check-updates' },
@@ -2535,7 +2539,7 @@
 
   function isCommandEnabled(cmd) {
     const doc = activeDoc();
-    if (cmd === 'new-document' || cmd === 'open-image' || cmd === 'shortcuts' || cmd === 'about' || cmd === 'toggle-panels' || cmd === 'mcp-dialog' || cmd === 'templates-dialog' || cmd === 'best-photo-dialog' || cmd === 'check-updates') return true;
+    if (cmd === 'new-document' || cmd === 'open-image' || cmd === 'shortcuts' || cmd === 'about' || cmd === 'toggle-panels' || cmd === 'mcp-dialog' || cmd === 'templates-dialog' || cmd === 'best-photo-dialog' || cmd === 'check-updates' || cmd === 'tutorials-dialog' || cmd === 'layout-minimal' || cmd === 'layout-full') return true;
     if (!doc) return false;
     if (cmd === 'undo') return doc.historyIndex > 0;
     if (cmd === 'redo') return doc.historyIndex < doc.history.length - 1;
@@ -2599,6 +2603,18 @@
       case 'trim-transparent': trimTransparent(); break;
       case 'shortcuts': openShortcuts(); break;
       case 'about': openAbout(); break;
+      case 'tutorials-dialog':
+        if (window.PhotoStudioTutorialsUI) window.PhotoStudioTutorialsUI.open();
+        else showToast("摄影教程模块未加载。", 'warn');
+        break;
+      case 'layout-minimal':
+        if (window.PhotoStudioWorkspaceUI) window.PhotoStudioWorkspaceUI.setStyle('minimal');
+        else showToast("界面风格模块未加载。", 'warn');
+        break;
+      case 'layout-full':
+        if (window.PhotoStudioWorkspaceUI) window.PhotoStudioWorkspaceUI.setStyle('full');
+        else showToast("界面风格模块未加载。", 'warn');
+        break;
       case 'check-updates': openUpdateDialog(); break;
       case 'prompt-edit': togglePopover('prompt'); break;
       case 'adjust-colors': openAdjustDialog('brightness-contrast'); break;
@@ -7165,6 +7181,11 @@
   function setAiPanelOpen(open) {
     const ai = state.ai;
     open = Boolean(open);
+    const appEl = document.getElementById('app');
+    if (!open && appEl && appEl.classList.contains('layout-minimal')) {
+      open = true;
+      showToast('极简模式会保留 AI 助手；切回“全功能”后可关闭面板。', 'info');
+    }
     ai.open = open;
     if (dom.aiPanel) dom.aiPanel.hidden = !open;
     if (dom.rightPanel) dom.rightPanel.classList.toggle('agent-open', open);

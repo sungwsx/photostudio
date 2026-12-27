@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **极简 / 全功能界面风格**：顶栏新增可持久化的布局切换器（1040 紧凑宽度下全功能模式在文档标签栏右侧也有切换入口；「视图」菜单与原生菜单同样可切换）。极简模式只保留画布与 AI 助手，隐藏 Photoshop 风格的菜单、工具栏和面板，顶栏只留「打开 / 新建 / 导出 / 撤销 / 重做」最少入口，并提供打开照片、自然语言快捷指令、教程入口和导出引导；另有一排**离线可用的本地规则快捷调整**（更亮 / 更暗 / 更多对比 / 黑白 / 暖色 / 锐化 / 反相 / 撤销），不依赖 Magpie；全功能模式恢复完整工作区。
+- **内置摄影教程**：新增离线教程阅读器（`app/tutorials.js` + `app/js/feature-tutorials.js`），包含 5 个分类、9 节原创中文教程，覆盖曝光三要素、对焦景深、构图、光线、色彩、人像、风光、后期工作流和导出备份；每节带练习、检查清单与 Adobe / Nikon / Canon / Cambridge in Colour 权威来源。
+- 教程入口：顶栏「教程」、应用内「帮助 → 摄影教程…」和原生帮助菜单。教程完全内嵌，不打开外部页面。
+- 测试：`tests/test-tutorials.mjs`（13 项）、`tests/e2e_ui_workspace_tutorials.mjs`（17 项）与 `tests/e2e_ui_modes.mjs`（25 项：界面风格 1440 / 1040、重载持久化、引导折叠与聊天区高度、AI 状态恢复、离线本地快捷调整、无外网请求）；应用内 selftest 扩至 **379 / 384**（1440 / 1040），新增「interface style」小节。
+
 ## [1.2.0] — 2026-12-26
 
 Three new capabilities: in-app auto-update from GitHub Releases, an AI best-photo

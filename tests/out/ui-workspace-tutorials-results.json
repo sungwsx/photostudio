@@ -1,0 +1,93 @@
+{
+  "at": "2026-12-27T05:53:19.923Z",
+  "passed": 17,
+  "failed": 0,
+  "total": 17,
+  "checks": [
+    {
+      "name": "workspace and tutorial modules load in the renderer",
+      "ok": true,
+      "detail": "{\"workspace\":true,\"tutorials\":true,\"tutorialCount\":9,\"categoryCount\":5}"
+    },
+    {
+      "name": "full mode keeps the complete toolbar, menus and panel layout",
+      "ok": true,
+      "detail": "{\"toolbar\":\"flex\",\"menu\":\"flex\",\"guide\":true,\"mainSwitchButtons\":2,\"compactSwitchButtons\":2}"
+    },
+    {
+      "name": "minimal mode hides Photoshop-style chrome and makes the AI panel primary",
+      "ok": true,
+      "detail": "{\"toolbar\":\"none\",\"menu\":\"none\",\"aiVisible\":true,\"guideVisible\":true,\"panelWidth\":480,\"promptChips\":5,\"tutorialEntry\":true,\"stored\":\"minimal\"}"
+    },
+    {
+      "name": "minimal mode exposes natural-language starter prompts, a tutorial entry and persists the choice",
+      "ok": true,
+      "detail": "{\"toolbar\":\"none\",\"menu\":\"none\",\"aiVisible\":true,\"guideVisible\":true,\"panelWidth\":480,\"promptChips\":5,\"tutorialEntry\":true,\"stored\":\"minimal\"}"
+    },
+    {
+      "name": "starter prompt fills the AI input without sending automatically",
+      "ok": true,
+      "detail": "{\"promptText\":\"把背景换成干净的白色\",\"inputValue\":\"把背景换成干净的白色\",\"beforeMessages\":0,\"afterMessages\":0}"
+    },
+    {
+      "name": "minimal guide opens the tutorial reader without leaving the workspace",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "full mode restores the complete interface and dialog focus",
+      "ok": true,
+      "detail": "{\"toolbar\":\"flex\",\"guide\":true,\"stored\":\"full\",\"minimalFocusReturned\":true}"
+    },
+    {
+      "name": "tutorials button opens the in-app reader with all curated lessons",
+      "ok": true,
+      "detail": "{\"title\":\"摄影教程\",\"count\":9,\"cats\":6,\"heading\":\"曝光三要素：光圈、快门与 ISO 的平衡\",\"practice\":3,\"refs\":3,\"externalAnchors\":0,\"url\":\"file://<repo>/app/index.html\"}"
+    },
+    {
+      "name": "tutorial content is substantive and stays inside the app",
+      "ok": true,
+      "detail": "{\"title\":\"摄影教程\",\"count\":9,\"cats\":6,\"heading\":\"曝光三要素：光圈、快门与 ISO 的平衡\",\"practice\":3,\"refs\":3,\"externalAnchors\":0,\"url\":\"file://<repo>/app/index.html\"}"
+    },
+    {
+      "name": "tutorial reader fits the 1040x615 compact window without overflow",
+      "ok": true,
+      "detail": "{\"dialogFits\":true,\"sideVisible\":true,\"contentVisible\":true,\"noPageOverflow\":true}"
+    },
+    {
+      "name": "tutorial category filter narrows the list and keeps keyboard focus",
+      "ok": true,
+      "detail": "{\"count\":1,\"activeCategory\":\"composition\",\"pressed\":\"true\",\"categoryFocused\":true}"
+    },
+    {
+      "name": "selecting a filtered tutorial updates the reader without resetting the category",
+      "ok": true,
+      "detail": "{\"firstHeading\":\"曝光三要素：光圈、快门与 ISO 的平衡\",\"heading\":\"构图：先让画面有一个明确的重点\",\"count\":1,\"activeCategory\":\"composition\",\"current\":\"true\",\"itemFocused\":true}"
+    },
+    {
+      "name": "tutorial dialog closes cleanly and returns focus to its trigger",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "renderer makes no external network requests in these flows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no page errors during the workspace/tutorial flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors during the workspace/tutorial flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "document has no horizontal overflow",
+      "ok": true,
+      "detail": "1436>1436"
+    }
+  ]
+}
