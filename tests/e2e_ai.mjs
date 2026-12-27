@@ -65,8 +65,20 @@ try {
   // settings popover + step budget persistence
   await page.click('[data-testid="ai-settings"]');
   await page.waitForTimeout(120);
-  const settings = await page.evaluate(() => ({ hidden: document.getElementById('ai-settings-menu').hidden, steps: document.getElementById('ai-max-steps').value, usage: document.getElementById('ai-context-usage').textContent, meta: document.getElementById('ai-model-meta').textContent }));
-  check('Run settings shows step budget, context usage and model meta', settings.hidden === false && settings.steps === '8' && /%/.test(settings.usage) && /litellm-local/.test(settings.meta), JSON.stringify(settings));
+  const settings = await page.evaluate(() => { const a = window.PhotoStudioDebug.ai.state; const m = a.models.find((x) => x.id === a.model); const r = document.getElementById('ai-reasoning'); return { hidden: document.getElementById('ai-settings-menu').hidden, steps: document.getElementById('ai-max-steps').value, usage: document.getElementById('ai-context-usage').textContent, meta: document.getElementById('ai-model-meta').textContent, ownedBy: m ? m.ownedBy : '', levels: m ? m.reasoningLevels : [], depth: r ? { disabled: r.disabled, value: r.value, options: Array.from(r.options).map((o) => o.value) } : null }; });
+  check('Run settings shows step budget, context usage and model meta', settings.hidden === false && settings.steps === '8' && /%/.test(settings.usage) && Boolean(settings.ownedBy) && settings.meta.includes('提供方 ' + settings.ownedBy), JSON.stringify(settings));
+  check('thinking depth select lists the levels declared by the live gateway for the selected model', Boolean(settings.depth) && settings.levels.length > 0 && settings.depth.disabled === false && settings.depth.value === '' && settings.depth.options.join(',') === ['', ...settings.levels].join(','), JSON.stringify(settings.depth) + ' levels=' + settings.levels.join(','));
+  if (settings.levels.length) {
+    const pick = settings.levels[settings.levels.length - 1];
+    await page.selectOption('[data-testid="ai-reasoning"]', pick);
+    await page.waitForTimeout(100);
+    const depthState = await page.evaluate(() => { const a = window.PhotoStudioDebug.ai.state; const r = document.getElementById('ai-reasoning'); const sel = document.getElementById('ai-model'); return { chosen: a.reasoning[a.model] || '', stored: JSON.parse(localStorage.getItem('photostudio.ai.reasoning.v1') || '{}')[a.model] || '', value: r.value, meta: document.getElementById('ai-model-meta').textContent, label: sel.options[sel.selectedIndex].textContent }; });
+    check('choosing a thinking depth persists per model and shows in the model meta and option label', depthState.chosen === pick && depthState.stored === pick && depthState.value === pick && /思考 /.test(depthState.meta) && /思考 /.test(depthState.label), JSON.stringify(depthState));
+    await page.selectOption('[data-testid="ai-reasoning"]', '');
+    await page.waitForTimeout(100);
+    const cleared = await page.evaluate(() => { const a = window.PhotoStudioDebug.ai.state; return { inState: Object.prototype.hasOwnProperty.call(a.reasoning, a.model), stored: localStorage.getItem('photostudio.ai.reasoning.v1') || '{}' }; });
+    check('resetting the thinking depth to default clears the saved choice', cleared.inState === false && !cleared.stored.includes('"auto/glm-5.2"'), JSON.stringify(cleared));
+  }
   await page.selectOption('[data-testid="ai-max-steps"]', '4');
   await page.waitForTimeout(100);
   const stepState = await page.evaluate(() => ({ steps: window.PhotoStudioDebug.ai.state.maxSteps, stored: localStorage.getItem('photostudio.ai.steps.v1') }));

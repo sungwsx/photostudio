@@ -114,7 +114,7 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
-| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget; 39 tools available |
+| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget, per-model thinking depth; 39 tools available |
 | Verified editing | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`; optional rollback; document state with bbox / text_style |
 | Non-destructive | adjustment layers; masks from selection; layer groups |
 | AI best photo | score 2–30 same-scene photos (sharpness / exposure / contrast / color / composition / noise), burst-similarity groups, AI ranking (local Magpie, offline fallback), keep-checkboxes / save copies / open as document; `photo_pick_best` |
@@ -163,11 +163,12 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 
 | Test | Result | What it covers |
 | --- | --- | --- |
-| In-app selftest (1440 / 1040) | **389 / 389** · **394 / 394** | Electron window, UI, canvas, tools, attachments, fake AI, minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
+| In-app selftest (1440 / 1040) | **397 / 397** · **402 / 402** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
 | Packaged selftest (1.2.0) | **369 / 369** | packaged macOS app (1440×900) |
 | Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
-| Real Magpie AI E2E | **28 / 28** | needs local Magpie at `127.0.0.1:3425` |
+| Real Magpie AI E2E | **31 / 31** | needs local Magpie at `127.0.0.1:3425`; includes thinking-depth levels and per-model persistence |
+| Thinking depth unit tests | **19 / 19** | plain Node: level normalization, `ai:list-models` passthrough, real Agents SDK request body `reasoning_effort` |
 | Upload + red-box E2E | **16 / 16** | real Magpie; fully synthetic sample board + STARFALL replacement print |
 | AI offline path | **4 / 4** | graceful degradation when Magpie is unreachable |
 | MCP stdio E2E | **18 / 18** | original 22-tool flow; no LLM |
@@ -205,11 +206,12 @@ node tests/e2e_best_photo.mjs      # 31 (Playwright Electron, best-photo UI)
 node tests/test-updater.mjs        # 63 (plain Node, mock HTTP)
 node tests/e2e_ui_updater.mjs      # 20 (Playwright Electron + mock Releases)
 node tests/test-tutorials.mjs      # 13 (plain Node, tutorial data / safety)
+node tests/test-ai-reasoning.mjs   # 19 (plain Node, thinking depth / reasoning_effort)
 node tests/e2e_ui_workspace_tutorials.mjs  # 21 (Playwright Electron, workspace + tutorials)
 node tests/e2e_ui_modes.mjs        # 25 (Playwright Electron, minimal / full interface styles)
 node tests/test-psd.mjs            # 111
 node tests/e2e_ai_offline.mjs      # 4
-node tests/e2e_ai.mjs              # 28, needs Magpie
+node tests/e2e_ai.mjs              # 31, needs Magpie
 node tests/e2e_ai_upload.mjs       # 16, needs Magpie
 
 # in-app selftest

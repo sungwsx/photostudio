@@ -11,7 +11,7 @@ node tests/e2e_photostudio.mjs
 
 结果：[out/qa-results.json](out/qa-results.json)。覆盖：启动 demo / 必需 data-testid / 无横向溢出；新建 900×600 文档；画笔 + 撤销 + 重做；图层增删复制、不透明度、混合模式、眼睛显隐；矩形选区 + marching ants；文字层；亮度/对比度调整；文字编辑；缩放；PNG/JPG 导出；.pstudio 保存与重开；1040×615 紧凑布局 + Layers 抽屉 + Esc 关闭；无外网、无 pageerror、无 console error；可见按钮均有可访问名称。
 
-## 2. 真实 Magpie AI E2E — 28 / 28 通过
+## 2. 真实 Magpie AI E2E — 31 / 31 通过
 
 需要本机 Magpie 网关在 `127.0.0.1:3425` 运行（默认模型 `auto/glm-5.2`）。
 
@@ -19,7 +19,7 @@ node tests/e2e_photostudio.mjs
 node tests/e2e_ai.mjs
 ```
 
-结果：[out/ai-e2e-results.json](out/ai-e2e-results.json)。实际启动 Electron → 点右侧 Agent tab → 从 127.0.0.1:3425 读取模型 → 默认 auto/glm-5.2 → 发送 “Brighten the image by about 25 and add a large centered title 'AURORA' near the top in white” → 看到 streaming 文字 → 模型调用两个工具（apply_adjustment + add_text）→ 像素与图层真实改变、AURORA 中心 799.975、History 两步 → 工具活动、Undo checkpoint、Run settings、Full screen chat、New chat / History → Undo this turn 整轮回退 → 新对话真实 `delete_layer` 审批（Allow）→ 1040×615 drawer 适配；0 console error，渲染层 0 HTTP(S) 请求。
+结果：[out/ai-e2e-results.json](out/ai-e2e-results.json)。实际启动 Electron → 点右侧 Agent tab → 从 127.0.0.1:3425 读取模型 → 默认 auto/glm-5.2 → 发送 “Brighten the image by about 25 and add a large centered title 'AURORA' near the top in white” → 看到 streaming 文字 → 模型调用两个工具（apply_adjustment + add_text）→ 像素与图层真实改变、AURORA 中心 799.975、History 两步 → 工具活动、Undo checkpoint、Run settings（提供方取自模型列表的 `owned_by`；「思考深度」下拉与网关声明的 `reasoning_levels` 一致 → 选择档位后按模型持久化并显示在模型信息 / 模型选项 → 重置为默认清掉保存值）、Full screen chat、New chat / History → Undo this turn 整轮回退 → 新对话真实 `delete_layer` 审批（Allow）→ 1040×615 drawer 适配；0 console error，渲染层 0 HTTP(S) 请求。
 
 截图：[out/ai_panel_initial.png](out/ai_panel_initial.png) · [out/ai_panel_after_edit.png](out/ai_panel_after_edit.png) · [out/ai_approval_modal.png](out/ai_approval_modal.png) · [out/ai_panel_1040.png](out/ai_panel_1040.png)。
 
@@ -92,13 +92,13 @@ node tests/e2e_ai_offline.mjs
 
 ```bash
 cd app
-npm run selftest                                  # 389 / 389
-npm run selftest -- --size=1040x615               # 394 / 394
+npm run selftest                                  # 397 / 397
+npm run selftest -- --size=1040x615               # 402 / 402
 # 打包版（先 npm run package）
 ./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 369 / 369（1440×900）
 ```
 
-结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、39 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、39 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
 
 ## 6.1 自动更新 — 63 / 63 + 20 / 20
 
@@ -122,7 +122,7 @@ node tests/e2e_ui_workspace_tutorials.mjs     # 21（真实 Electron UI）
 
 `e2e_ui_workspace_tutorials.mjs` 覆盖顶栏极简 / 全功能切换、布局持久化、极简模式隐藏专业工具栏并展开 AI 面板、自然语言快捷指令只填入不自动发送、极简引导中的教程入口、恢复全功能、教程入口、9 节教程与 6 个分类、1040×615 紧凑窗口适配、分类筛选不重置、教程切换、全文搜索与分类交集、无结果提示、输入焦点保持、恶意搜索词转义、输入法组合态 Escape、双向 Tab 焦点陷阱、弹窗焦点进入 / 返回、无外部锚点 / 无跳转、渲染层 0 外网请求、无 pageerror / console error。
 
-应用内 selftest 另有「tutorials」小节 10 项（1440 下 389 / 389、1040 下 394 / 394）：模块与阅读器加载、`tutorials-dialog` 命令打开（6 分类 / 9 节 / 完整文章 / 状态栏）、27 条参考来源均为白名单 https 纯文本且弹窗内无 `a[href]` / iframe / script、分类筛选、切换教程并记住上次、全文搜索、搜索 × 分类交集与空结果提示、切回全部恢复、搜索框内 Esc 先清空不关窗、再按 Esc 关闭并清空 modal 状态。
+应用内 selftest 另有「tutorials」小节 10 项（1440 下 397 / 397、1040 下 402 / 402）：模块与阅读器加载、`tutorials-dialog` 命令打开（6 分类 / 9 节 / 完整文章 / 状态栏）、27 条参考来源均为白名单 https 纯文本且弹窗内无 `a[href]` / iframe / script、分类筛选、切换教程并记住上次、全文搜索、搜索 × 分类交集与空结果提示、切回全部恢复、搜索框内 Esc 先清空不关窗、再按 Esc 关闭并清空 modal 状态。
 
 ## 6.3 界面风格（极简 / 全功能）— 25 / 25
 
@@ -131,6 +131,14 @@ node tests/e2e_ui_modes.mjs                   # 25（真实 Electron + 离线 Ma
 ```
 
 `e2e_ui_modes.mjs` 在 `PHOTOSTUDIO_AI_BASE_URL=http://127.0.0.1:9/v1`（Magpie 不可达）下验证：默认全功能布局不变、顶栏「极简 / 全功能」切换器、极简模式隐藏工具栏 / 选项栏 / 右侧面板 / 状态栏并停靠 AI 对话栏、最少入口（打开 / 新建 / 导出 / 撤销 / 重做）、引导折叠后释放聊天区、本地规则快捷调整（黑白）离线生效且可撤销、极简「新建」打开新建文档对话框、切回全功能恢复界面与 AI 面板原展开状态、极简模式保持 AI 对话栏可见、刷新后保持极简偏好、1040×615 紧凑宽度下极简顶栏切换器与可读聊天区可用且全功能在文档标签栏右侧有切换入口、视图菜单命令可切换、0 外网请求、无 console error / pageerror。结果 JSON：`out/ui-modes-results.json`；截图：`out/ui_modes_minimal_1440.png`、`out/ui_modes_minimal_1040.png`、`out/ui_modes_full_1040.png`。
+
+## 6.4 思考深度（reasoning effort）— 19 / 19
+
+```bash
+node tests/test-ai-reasoning.mjs              # 19（纯 Node + 本地假 Magpie，无 Electron）
+```
+
+`test-ai-reasoning.mjs` 覆盖 `app/ai-harness.js` 的思考深度链路：`aiNormalizeReasoningEffort`（SDK 认可档位、大小写 / 空白、未知值拒绝）、`aiNormalizeReasoningLevels`（`reasoning_levels` 与 `supported_reasoning_levels: [{ effort }]`、去重、丢弃未知、`none → max` 规范排序、显式空数组优先）、`aiNormalizeModel`（`reasoning` / `reasoningLevels` 默认 `false` / `[]`，仅声明档位也视为支持思考）、`aiAgentModelSettings`（有效档位 → `{ reasoning: { effort } }`，空 / 未知 → `undefined`）；再注册真实 `registerAiHarness`（fake `ipcMain`）连接本地假 Magpie HTTP 服务：`ai:list-models` 把 `reasoning_levels` 透传到模型列表；`ai:run` 带 `reasoning: 'high'` 时真实 `@openai/agents` 0.25.0 的流式 Chat Completions 请求体含 `reasoning_effort: 'high'` 且返回 `reasoning: 'high'`；不带 `reasoning` 或传未知档位时请求体不含 `reasoning_effort`；`low` 原样透传。结果 JSON：`out/ai-reasoning-results.json`。
 
 ## 7. 其它
 

@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-23T16:07:03.166Z",
-  "passed": 28,
+  "at": "2026-12-27T06:26:16.639Z",
+  "passed": 31,
   "failed": 0,
-  "total": 28,
+  "total": 31,
   "checks": [
     {
       "name": "Agent tab opens the right-sidebar Agent view",
@@ -17,7 +17,7 @@
     {
       "name": "model list populated from Magpie and defaults to auto/glm-5.2",
       "ok": true,
-      "detail": "{\"count\":88,\"model\":\"auto/glm-5.2\",\"first\":[\"auto/glm-5.2\",\"auto/glm-5.3-flash\",\"litellm-local/glm-5.3-flash\"]}"
+      "detail": "{\"count\":72,\"model\":\"auto/glm-5.2\",\"first\":[\"auto/glm-5.2\",\"group/sensenova-flash-lite\",\"auto/glm-5.4\"]}"
     },
     {
       "name": "Agent view is in-flow inside the 292px right sidebar",
@@ -42,12 +42,12 @@
     {
       "name": "AI made real document changes through Agents SDK tool calls",
       "ok": true,
-      "detail": "[{\"name\":\"背景\",\"type\":\"image\"},{\"name\":\"辉光\",\"type\":\"effect\"},{\"name\":\"AURORA\",\"type\":\"text\",\"text\":{\"text\":\"AURORA\",\"x\":475,\"y\":70,\"align\":\"center\",\"fontSize\":150}}]"
+      "detail": "[{\"name\":\"背景\",\"type\":\"image\"},{\"name\":\"辉光\",\"type\":\"effect\"},{\"name\":\"AURORA\",\"type\":\"text\",\"text\":{\"text\":\"AURORA\",\"x\":497,\"y\":60,\"align\":\"center\",\"fontSize\":140}}]"
     },
     {
       "name": "title is centred at document midpoint x=800",
       "ok": true,
-      "detail": "{\"center\":799.9750061035156,\"bounds\":{\"x\":475,\"y\":70,\"w\":649.9500122070312,\"h\":183}}"
+      "detail": "{\"center\":800.3099975585938,\"bounds\":{\"x\":497,\"y\":60,\"w\":606.6199951171875,\"h\":170.79999999999998}}"
     },
     {
       "name": "tool activity rendered in chat",
@@ -57,7 +57,7 @@
     {
       "name": "assistant final reply is present",
       "ok": true,
-      "detail": "已经把图像调亮了：第2层“(背景)”的亮度增加了 +25，并添加了标题“AURORA”：大号、加粗、居中位于 x≈800、y=70（字号 150，白色），标题位于辉光层之上。"
+      "detail": "Done:\n\n- **Brightness**: raised the 背景 (background) layer brightness by +25. The 辉光 (glow) effect layer stayed as it was.\n- **Title**: added a large bold white \"AURORA\" text layer. It is centered (x=8"
     },
     {
       "name": "context chip follows the new active text layer",
@@ -82,7 +82,22 @@
     {
       "name": "Run settings shows step budget, context usage and model meta",
       "ok": true,
-      "detail": "{\"hidden\":false,\"steps\":\"8\",\"usage\":\"13.2k / 600k · 2%\",\"meta\":\"提供方 litellm-local · 1M 上下文 · 视觉 · 工具\"}"
+      "detail": "{\"hidden\":false,\"steps\":\"8\",\"usage\":\"13.3k / 600k · 2%\",\"meta\":\"提供方 workbuddy · 1M 上下文 · 视觉 · 工具\",\"ownedBy\":\"workbuddy\",\"levels\":[\"low\",\"high\",\"max\"],\"depth\":{\"disabled\":false,\"value\":\"\",\"options\":[\"\",\"low\",\"high\",\"max\"]}}"
+    },
+    {
+      "name": "thinking depth select lists the levels declared by the live gateway for the selected model",
+      "ok": true,
+      "detail": "{\"disabled\":false,\"value\":\"\",\"options\":[\"\",\"low\",\"high\",\"max\"]} levels=low,high,max"
+    },
+    {
+      "name": "choosing a thinking depth persists per model and shows in the model meta and option label",
+      "ok": true,
+      "detail": "{\"chosen\":\"max\",\"stored\":\"max\",\"value\":\"max\",\"meta\":\"提供方 workbuddy · 1M 上下文 · 视觉 · 工具 · 思考 最高\",\"label\":\"GLM-5.2 · 思考 最高\"}"
+    },
+    {
+      "name": "resetting the thinking depth to default clears the saved choice",
+      "ok": true,
+      "detail": "{\"inState\":false,\"stored\":\"{}\"}"
     },
     {
       "name": "step budget is adjustable and persisted",
@@ -92,7 +107,7 @@
     {
       "name": "Full screen chat expands over the workspace",
       "ok": true,
-      "detail": "{\"expanded\":true,\"w\":1436,\"iw\":1436}"
+      "detail": "{\"expanded\":true,\"w\":1440,\"iw\":1440}"
     },
     {
       "name": "New chat shows empty state",

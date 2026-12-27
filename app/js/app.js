@@ -309,6 +309,7 @@
       pendingAttachments: [],
       maxSteps: 8,
       autoCompact: true,
+      reasoning: {},
       stepsUsed: 0,
       activeMaxTurns: 8,
       approval: null,
@@ -345,7 +346,7 @@
       'ai-offline', 'ai-offline-msg', 'ai-retry', 'ai-new-chat', 'ai-history', 'ai-history-count',
       'ai-history-menu', 'ai-context', 'ai-chat-log', 'ai-input', 'ai-send', 'ai-stop',
       'ai-attach-screenshot', 'ai-status-line', 'ai-chat-title', 'ai-chat-title-text', 'ai-expand',
-      'ai-settings', 'ai-settings-menu', 'ai-max-steps', 'ai-auto-compact', 'ai-compact-now', 'ai-context-usage',
+      'ai-settings', 'ai-settings-menu', 'ai-max-steps', 'ai-reasoning', 'ai-auto-compact', 'ai-compact-now', 'ai-context-usage',
       'dialog-ai-approval', 'ai-approval-desc', 'ai-approval-tool', 'ai-approval-args', 'ai-approval-allow',
       'ai-approval-deny', 'ai-approval-x', 'ai-upload', 'ai-file-input', 'ai-attachments', 'ai-drop-overlay',
       'dialog-update', 'update-current', 'update-latest', 'update-status', 'update-progress',
@@ -3892,6 +3893,9 @@
   const AI_ATTACH_KEY = 'photostudio.ai.attach.v1';
   const AI_STEPS_KEY = 'photostudio.ai.steps.v1';
   const AI_AUTOCOMPACT_KEY = 'photostudio.ai.autocompact.v1';
+  const AI_REASONING_KEY = 'photostudio.ai.reasoning.v1';
+  const AI_REASONING_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  const AI_REASONING_LABELS = { none: '关闭', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' };
   const AI_DEFAULT_MODEL = 'auto/glm-5.2';
   const AI_DEFAULT_HOST = '127.0.0.1:3425';
   const AI_DEFAULT_MAX_STEPS = 8;
@@ -6431,6 +6435,72 @@
     return [4, 8, 16, 24].includes(n) ? n : AI_DEFAULT_MAX_STEPS;
   }
 
+  /* ---- thinking depth (reasoning effort), remembered per model ---- */
+
+  function aiLoadReasoningMap() {
+    const out = {};
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(AI_REASONING_KEY) || '{}');
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        Object.keys(raw).forEach((k) => {
+          const v = typeof raw[k] === 'string' ? raw[k].toLowerCase() : '';
+          if (AI_REASONING_LEVELS.includes(v)) out[k] = v;
+        });
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function aiSaveReasoningMap() {
+    try { window.localStorage.setItem(AI_REASONING_KEY, JSON.stringify(state.ai.reasoning || {})); } catch (_) {}
+  }
+
+  function aiReasoningLabel(level) { return AI_REASONING_LABELS[level] || String(level || ''); }
+
+  function aiModelReasoningLevels(modelId) {
+    const m = (state.ai.models || []).find((x) => x.id === modelId);
+    if (!m || !m.reasoning || !Array.isArray(m.reasoningLevels)) return [];
+    return m.reasoningLevels.filter((l) => AI_REASONING_LEVELS.includes(l));
+  }
+
+  function aiModelReasoning(modelId) {
+    const id = modelId || state.ai.model;
+    const v = (state.ai.reasoning || {})[id];
+    if (!v) return '';
+    return aiModelReasoningLevels(id).includes(v) ? v : '';
+  }
+
+  function aiSetModelReasoning(level) {
+    const ai = state.ai;
+    const id = ai.model;
+    if (!id) return '';
+    const v = aiModelReasoningLevels(id).includes(level) ? level : '';
+    if (!ai.reasoning || typeof ai.reasoning !== 'object') ai.reasoning = {};
+    if (v) ai.reasoning[id] = v; else delete ai.reasoning[id];
+    aiSaveReasoningMap();
+    return v;
+  }
+
+  function aiRenderReasoningUI() {
+    const sel = dom.aiReasoning;
+    if (!sel) return;
+    const ai = state.ai;
+    const m = (ai.models || []).find((x) => x.id === ai.model);
+    const levels = aiModelReasoningLevels(ai.model);
+    let html = '';
+    if (!m) html = '<option value="">模型不可用</option>';
+    else if (!m.reasoning) html = '<option value="">该模型不支持</option>';
+    else if (!levels.length) html = '<option value="">该模型未声明档位</option>';
+    else html = '<option value="">默认（模型自动）</option>' + levels.map((l) => '<option value="' + esc(l) + '">' + esc(aiReasoningLabel(l)) + '</option>').join('');
+    sel.innerHTML = html;
+    sel.value = levels.length ? (aiModelReasoning(ai.model) || '') : '';
+    if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+    sel.disabled = Boolean(ai.running) || !levels.length;
+    sel.title = levels.length
+      ? '给所选模型设定思考深度（reasoning effort），按模型记住；默认由模型自行决定'
+      : (m && m.reasoning ? '该模型没有声明可选的思考深度档位' : '该模型不支持思考深度');
+  }
+
   function aiModelContext() {
     const m = (state.ai.models || []).find((x) => x.id === state.ai.model);
     return m && Number(m.context) > 0 ? Number(m.context) : 0;
@@ -6468,7 +6538,11 @@
       if (!list.some((m) => m.id === ai.model)) ai.model = aiPickModel();
       const groups = new Map();
       list.forEach((m) => { const k = m.ownedBy || 'Magpie'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); });
-      const opt = (m) => '<option value="' + esc(m.id) + '">' + esc(m.displayName || m.id) + '</option>';
+      const opt = (m) => {
+        const effort = aiModelReasoning(m.id);
+        const label = (m.displayName || m.id) + (effort ? ' · 思考 ' + aiReasoningLabel(effort) : '');
+        return '<option value="' + esc(m.id) + '">' + esc(label) + '</option>';
+      };
       let html = '';
       if (groups.size > 1) {
         groups.forEach((arr, k) => { html += '<optgroup label="' + esc(k) + '">' + arr.map(opt).join('') + '</optgroup>'; });
@@ -6479,6 +6553,7 @@
       sel.value = ai.model;
     }
     aiRenderModelMeta();
+    aiRenderReasoningUI();
     aiUpdateRunningUI();
     aiUpdateContextUsage();
   }
@@ -6497,6 +6572,8 @@
     if (ctx) bits.push(ctx);
     bits.push(m.vision ? '视觉' : "无视觉");
     bits.push(m.tools ? '工具' : "无工具");
+    const effort = aiModelReasoning(ai.model);
+    if (effort) bits.push('思考 ' + aiReasoningLabel(effort));
     dom.aiModelMeta.innerHTML = "提供方 <strong>" + esc(m.ownedBy || '本地') + '</strong> · ' + esc(bits.join(' · '));
   }
 
@@ -6581,6 +6658,7 @@
     if (dom.aiRetry) dom.aiRetry.disabled = ai.running || ai.status === 'checking';
     if (dom.aiSettings) dom.aiSettings.disabled = ai.running;
     if (dom.aiMaxSteps) dom.aiMaxSteps.disabled = ai.running;
+    if (dom.aiReasoning) dom.aiReasoning.disabled = ai.running || !aiModelReasoningLevels(ai.model).length;
     if (dom.aiCompactNow) dom.aiCompactNow.disabled = ai.running || ai.compacting;
     if (dom.aiUpload) dom.aiUpload.disabled = ai.running;
     if (dom.aiFileInput) dom.aiFileInput.disabled = ai.running;
@@ -7005,6 +7083,7 @@
   function aiSyncSettingsUI() {
     if (dom.aiMaxSteps) dom.aiMaxSteps.value = String(aiNormalizeSteps(state.ai.maxSteps));
     if (dom.aiAutoCompact) dom.aiAutoCompact.checked = state.ai.autoCompact !== false;
+    aiRenderReasoningUI();
     aiUpdateContextUsage();
   }
 
@@ -7051,6 +7130,8 @@
       tools: AI_TOOLS.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters })),
       approvalTools: AI_APPROVAL_TOOLS.slice()
     };
+    const reasoningEffort = aiModelReasoning(ai.model);
+    if (reasoningEffort) payload.reasoning = reasoningEffort;
     let res = null;
     try { res = await aiClient().run(payload); }
     catch (err) { res = { ok: false, error: (err && err.message) || String(err) }; }
@@ -7257,7 +7338,19 @@
         state.ai.model = dom.aiModel.value;
         aiSaveModel(state.ai.model);
         aiRenderModelMeta();
+        aiRenderReasoningUI();
         aiUpdateContextUsage();
+      });
+    }
+    if (dom.aiReasoning) {
+      dom.aiReasoning.addEventListener('change', () => {
+        aiSetModelReasoning(dom.aiReasoning.value);
+        aiRenderModels();
+        const chosen = aiModelReasoning(state.ai.model);
+        const depthNote = '思考深度：' + (chosen ? aiReasoningLabel(chosen) : '默认');
+        aiSetStatusLine(depthNote, '');
+        // Only clear the depth note if it is still visible — a run message must not be overwritten.
+        setTimeout(() => { if (!state.ai.running && dom.aiStatusLine && dom.aiStatusLine.textContent === depthNote) aiSetStatusLine(aiIdleStatusLine(), ''); }, 1400);
       });
     }
     if (dom.aiAttachScreenshot) {
@@ -7400,6 +7493,7 @@
     let autoCompact = true;
     try { if (window.localStorage.getItem(AI_AUTOCOMPACT_KEY) === '0') autoCompact = false; } catch (_) {}
     ai.autoCompact = autoCompact;
+    ai.reasoning = aiLoadReasoningMap();
     const saved = aiSavedModel();
     ai.model = saved || AI_DEFAULT_MODEL;
     aiBindClientEvents();
@@ -7572,6 +7666,8 @@
       attachKey: AI_ATTACH_KEY,
       stepsKey: AI_STEPS_KEY,
       autoCompactKey: AI_AUTOCOMPACT_KEY,
+      reasoningKey: AI_REASONING_KEY,
+      reasoningLabel: aiReasoningLabel,
       approvalTools: AI_APPROVAL_TOOLS.slice(),
       reset: () => {
         const ai = state.ai;
@@ -7597,6 +7693,7 @@
         ai.pendingAttachments = [];
         ai.maxSteps = 8;
         ai.autoCompact = true;
+        ai.reasoning = {};
         ai.stepsUsed = 0;
         ai.activeMaxTurns = 8;
         ai.approval = null;

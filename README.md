@@ -134,7 +134,7 @@ cd app && npm run mcp
 | 文字 / 形状 | 独立可编辑文字图层（字体、字号、粗斜体、颜色、对齐）；矩形 / 椭圆形状层 |
 | 文件 | PNG / JPG / WebP 打开；PNG / JPG 导出；`.pstudio` 项目保存 / 另存 / 打开；拖拽打开 |
 | 历史 | 最多 40 步；点击跳转；撤销 / 重做；AI 轮次 checkpoint「撤销本轮」 |
-| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；39 个工具可用 |
+| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；按模型设定思考深度；39 个工具可用 |
 | 可验证编辑 | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`；断言失败可回滚；文档状态含 bbox / text_style |
 | 非破坏编辑 | 调整图层；从选区创建图层蒙版；图层组（显隐 / 折叠 / 分组） |
 | 选最佳照片 | 2–30 张同场景照片评分（清晰度 / 曝光 / 对比度 / 色彩 / 构图 / 噪点）、连拍相似分组、AI 精排（本机 Magpie，离线降级）、保留勾选 / 另存副本 / 打开为文档 |
@@ -185,11 +185,12 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
-| 应用内 selftest（1440 / 1040） | **389 / 389** · **394 / 394** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake + 更新对话框 + 极简界面 + 教程阅读器（分类 / 切换 / 搜索 / 离线来源 / Esc） |
+| 应用内 selftest（1440 / 1040） | **397 / 397** · **402 / 402** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake（含思考深度）+ 更新对话框 + 极简界面 + 教程阅读器（分类 / 切换 / 搜索 / 离线来源 / Esc） |
 | 打包版 selftest（1.2.0） | **369 / 369** | packaged macOS app（1440×900） |
 | 打包版 MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
-| 真实 Magpie AI E2E | **28 / 28** | 需要本机 Magpie（`127.0.0.1:3425`） |
+| 真实 Magpie AI E2E | **31 / 31** | 需要本机 Magpie（`127.0.0.1:3425`）；含思考深度档位与按模型持久化 |
+| 思考深度单测 | **19 / 19** | 纯 Node：档位归一化、`ai:list-models` 透传、真实 Agents SDK 请求体 `reasoning_effort` |
 | 上传 + 红框换图 E2E | **16 / 16** | 真实 Magpie；全合成样例看板 + STARFALL 替换图 |
 | AI 离线路径 | **4 / 4** | Magpie 不可达时优雅降级 |
 | MCP stdio E2E | **18 / 18** | 原 22 工具流程；无 LLM |
@@ -228,10 +229,11 @@ node tests/test-psd.mjs            # 111
 node tests/test-updater.mjs        # 63（纯 Node，mock HTTP）
 node tests/e2e_ui_updater.mjs      # 20（Playwright Electron + mock Releases）
 node tests/test-tutorials.mjs      # 13（纯 Node，教程数据 / 安全）
+node tests/test-ai-reasoning.mjs   # 19（纯 Node，思考深度 / reasoning_effort）
 node tests/e2e_ui_workspace_tutorials.mjs  # 21（Playwright Electron，极简界面 + 教程）
 node tests/e2e_ui_modes.mjs        # 25（Playwright Electron，界面风格：极简 / 全功能）
 node tests/e2e_ai_offline.mjs      # 4
-node tests/e2e_ai.mjs              # 28，需要本机 Magpie
+node tests/e2e_ai.mjs              # 31，需要本机 Magpie
 node tests/e2e_ai_upload.mjs       # 16，需要本机 Magpie
 
 # 应用内 selftest（1440 / 1040）

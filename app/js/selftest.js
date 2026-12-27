@@ -855,7 +855,7 @@
       const PS = window.PhotoStudioEngine;
       const AI = D.ai;
       const aiState = AI.state;
-      const AI_STORE_KEYS = [AI.storageKey, AI.modelKey, AI.attachKey, AI.stepsKey, AI.autoCompactKey];
+      const AI_STORE_KEYS = [AI.storageKey, AI.modelKey, AI.attachKey, AI.stepsKey, AI.autoCompactKey, AI.reasoningKey];
       const storeSnapshot = AI_STORE_KEYS.map((k) => { try { return localStorage.getItem(k); } catch (_) { return null; } });
       AI_STORE_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
       AI.reset();
@@ -865,10 +865,10 @@
         return pred();
       };
       const fakeModels = [
-        { id: 'text-only/model', displayName: 'Text Only', ownedBy: 'testlab', context: 8000, vision: false, tools: true },
-        { id: 'vision/no-tools', displayName: 'Vision No Tools', ownedBy: 'testlab', context: 32000, vision: true, tools: false },
-        { id: 'auto/glm-5.2', displayName: 'GLM-5.2', ownedBy: 'litellm-local', context: 1000000, vision: true, tools: true },
-        { id: 'other/vision', displayName: 'Other Vision', ownedBy: 'other', context: 128000, vision: true, tools: true }
+        { id: 'text-only/model', displayName: 'Text Only', ownedBy: 'testlab', context: 8000, vision: false, tools: true, reasoning: false, reasoningLevels: [] },
+        { id: 'vision/no-tools', displayName: 'Vision No Tools', ownedBy: 'testlab', context: 32000, vision: true, tools: false, reasoning: false, reasoningLevels: [] },
+        { id: 'auto/glm-5.2', displayName: 'GLM-5.2', ownedBy: 'litellm-local', context: 1000000, vision: true, tools: true, reasoning: true, reasoningLevels: ['low', 'high', 'max'] },
+        { id: 'other/vision', displayName: 'Other Vision', ownedBy: 'other', context: 128000, vision: true, tools: true, reasoning: false, reasoningLevels: [] }
       ];
       const fake = {
         online: true,
@@ -925,7 +925,7 @@
         check('compact Agent drawer fits the 1040 layout', aiPanelRect.width >= 280 && aiPanelRect.width <= 341 && aiPanelRect.right <= window.innerWidth + 1 && aiPanelRect.left >= 0, 'panel ' + Math.round(aiPanelRect.left) + '-' + Math.round(aiPanelRect.right) + ' w' + Math.round(aiPanelRect.width));
       }
       check('Agent panel fits the window without horizontal overflow', aiPanelRect.left >= 0 && aiPanelRect.right <= window.innerWidth + 1 && aiPanelRect.bottom <= window.innerHeight + 1 && dom.aiPanel.scrollWidth <= dom.aiPanel.clientWidth + 1, 'scrollW ' + dom.aiPanel.scrollWidth + ' clientW ' + dom.aiPanel.clientWidth);
-      const aiIds = ['ai-panel', 'ai-close', 'ai-status', 'ai-model-select', 'ai-refresh-models', 'ai-new-chat', 'ai-history', 'ai-context', 'ai-chat-log', 'ai-input', 'ai-send', 'ai-attach-screenshot', 'ai-retry', 'ai-expand', 'ai-settings', 'ai-max-steps', 'ai-compact-now', 'ai-context-usage', 'ai-chat-title'];
+      const aiIds = ['ai-panel', 'ai-close', 'ai-status', 'ai-model-select', 'ai-refresh-models', 'ai-new-chat', 'ai-history', 'ai-context', 'ai-chat-log', 'ai-input', 'ai-send', 'ai-attach-screenshot', 'ai-retry', 'ai-expand', 'ai-settings', 'ai-max-steps', 'ai-reasoning', 'ai-compact-now', 'ai-context-usage', 'ai-chat-title'];
       const missingAiIds = aiIds.filter((id) => (id === 'ai-panel' ? !(dom.aiPanel.getAttribute('data-testid') === 'ai-panel') : !dom.aiPanel.querySelector('[data-testid="' + id + '"]')));
       check('Agent panel exposes the required data-testids', missingAiIds.length === 0, missingAiIds.join(','));
 
@@ -967,6 +967,19 @@
       dom.aiSettings.click(); await raf();
       check('Run settings closes on the settings button', dom.aiSettingsMenu.hidden === true && dom.aiSettings.getAttribute('aria-expanded') === 'false');
       setSelect(dom.aiMaxSteps, '8'); await raf();
+
+      // --- thinking depth (reasoning effort) per selected model ---
+      dom.aiSettings.click(); await raf();
+      const depthOpts = Array.from(dom.aiReasoning.options).map((o) => o.value);
+      check('Run settings lists the thinking depth levels of the selected model', Boolean(dom.aiReasoning) && dom.aiReasoning.disabled === false && depthOpts.join(',') === ',low,high,max' && dom.aiReasoning.value === '' && /默认/.test(dom.aiReasoning.options[0].textContent) && /高/.test(dom.aiReasoning.options[2].textContent), depthOpts.join(','));
+      setSelect(dom.aiReasoning, 'high'); await raf();
+      const depthStored = JSON.parse(localStorage.getItem(AI.reasoningKey) || '{}');
+      check('choosing a thinking depth updates state and persists it for the model', aiState.reasoning['auto/glm-5.2'] === 'high' && depthStored['auto/glm-5.2'] === 'high' && /思考 高/.test(dom.aiModelMeta.textContent) && /思考 高/.test(dom.aiModel.options[dom.aiModel.selectedIndex].textContent), dom.aiModelMeta.textContent);
+      setSelect(dom.aiModel, 'other/vision'); await raf();
+      check('a model without reasoning levels disables the thinking depth select', dom.aiReasoning.disabled === true && dom.aiReasoning.options.length === 1 && /不支持/.test(dom.aiReasoning.options[0].textContent) && !('other/vision' in aiState.reasoning), dom.aiReasoning.options[0].textContent);
+      setSelect(dom.aiModel, 'auto/glm-5.2'); await raf();
+      check('switching back restores the saved thinking depth', dom.aiReasoning.disabled === false && dom.aiReasoning.value === 'high' && aiState.reasoning['auto/glm-5.2'] === 'high', dom.aiReasoning.value);
+      dom.aiSettings.click(); await raf();
 
       // --- context bar, empty state, suggestions ---
       const ctxText = dom.aiContext.textContent;
@@ -1152,6 +1165,7 @@
       dom.aiSend.click();
       await waitAi(() => aiState.running === true, 1000); await raf();
       check('sending shows Stop and disables New chat while running', aiState.running === true && dom.aiStop.hidden === false && dom.aiSend.hidden === true && dom.aiNewChat.disabled === true);
+      check('thinking depth select is disabled while a run is in progress', dom.aiReasoning.disabled === true);
       await waitAi(() => dom.aiChatLog.textContent.includes('Working on it…'), 2000); await raf();
       check('streamed text appears before the run finishes', aiState.running === true && dom.aiChatLog.textContent.includes('Working on it…'));
       check('step progress is shown while running', aiState.stepsUsed === 1 && /第 1 \/ 8/.test(dom.aiStatusLine.textContent), dom.aiStatusLine.textContent);
@@ -1162,6 +1176,7 @@
       const firstPayload = fake.runCalls[0] || {};
       check('run payload carries model, system prompt, 39 tools and step budget', firstPayload.model === 'auto/glm-5.2' && /PhotoStudio/.test(firstPayload.systemPrompt || '') && /Reply in the same language/.test(firstPayload.systemPrompt || '') && Array.isArray(firstPayload.tools) && firstPayload.tools.length === 39 && firstPayload.maxTurns === 8, firstPayload.model);
       check('run payload marks delete_layer and crop_document for approval', Array.isArray(firstPayload.approvalTools) && firstPayload.approvalTools.includes('delete_layer') && firstPayload.approvalTools.includes('crop_document') && firstPayload.approvalTools.length === 2, JSON.stringify(firstPayload.approvalTools));
+      check('run payload carries the thinking depth chosen for the model', firstPayload.reasoning === 'high', firstPayload.reasoning);
       const firstUser = (firstPayload.input || [])[0] || {};
       const firstContent = Array.isArray(firstUser.content) ? firstUser.content : [];
       check('user item carries text, document summary and a JPEG screenshot', firstUser.type === 'message' && firstUser.role === 'user' && firstContent.length === 2 && firstContent[0].type === 'input_text' && firstContent[0].text.includes('Invert the image') && /\[Current document\]/.test(firstContent[0].text) && /"name":"ai-loop"/.test(firstContent[0].text) && firstContent[1].type === 'input_image' && /^data:image\/jpeg;base64,/.test(firstContent[1].image || ''), JSON.stringify(firstContent[0]).slice(0, 120));
@@ -1191,6 +1206,8 @@
       check('redo can bring the AI turn back and the checkpoint returns', ld.historyIndex === histAfterRun && Boolean(dom.aiChatLog.querySelector('[data-testid="ai-undo-turn"]')), ld.historyIndex);
 
       // --- second turn: old screenshots stripped; history carried ---
+      setSelect(dom.aiReasoning, ''); await raf();
+      check('clearing the thinking depth forgets the saved value for the model', !('auto/glm-5.2' in aiState.reasoning) && !('auto/glm-5.2' in JSON.parse(localStorage.getItem(AI.reasoningKey) || '{}')) && dom.aiReasoning.value === '' && !/思考/.test(dom.aiModelMeta.textContent), JSON.stringify(aiState.reasoning));
       fake.queue.push(async (payload) => {
         fake.emit({ type: 'text-delta', delta: 'You’re welcome.' });
         return { ok: true, stopReason: 'done', maxTurns: payload.maxTurns, finalText: 'You’re welcome.', history: payload.input.concat([{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'You’re welcome.' }] }]) };
@@ -1203,6 +1220,7 @@
       check('older screenshots are stripped from history; only the newest message carries an image', secondReq.input.length === 3 && typeof secondReq.input[0].content === 'string' && secondReq.input[0].content.includes('Invert the image') && secondReq.input[0].content.includes('Earlier screenshots or uploaded images omitted') && Array.isArray(secondReq.input[2].content) && secondReq.input[2].content.some((p) => p.type === 'input_image') && secondReq.input[2].content[0].text.includes('Thanks!'), 'input ' + secondReq.input.length);
       const asstBubbles = dom.aiChatLog.querySelectorAll('[data-testid="ai-message-assistant"] .ai-bubble');
       check('second turn appends the assistant reply', asstBubbles.length === 2 && asstBubbles[1].textContent.includes('You’re welcome.'), asstBubbles.length);
+      check('run payload omits thinking depth when it is left at default', !('reasoning' in secondReq) && secondReq.model === 'auto/glm-5.2', Object.prototype.hasOwnProperty.call(secondReq, 'reasoning'));
       check('session items grow after the second turn', AI.getSession().items.length === 4, AI.getSession().items.length);
 
       // --- adjustable step budget ---

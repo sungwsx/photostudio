@@ -56,9 +56,10 @@ Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
 
 - `cd app && npm run build` — syntax checks include `tutorials.js`,
   `js/feature-workspace.js` and `js/feature-tutorials.js`.
-- `cd app && npm run selftest` — **389 / 389** at 1440;
-  `npm run selftest -- --size=1040x615` — **394 / 394**.
+- `cd app && npm run selftest` — **397 / 397** at 1440;
+  `npm run selftest -- --size=1040x615` — **402 / 402**.
 - `node tests/test-tutorials.mjs` — **13 / 13**.
+- `node tests/test-ai-reasoning.mjs` — **19 / 19**.
 - `node tests/e2e_ui_modes.mjs` — **25 / 25**.
 - `node tests/e2e_ui_workspace_tutorials.mjs` — **21 / 21**.
 - Run the full existing suite before tagging; keep the new payload files in

@@ -1,0 +1,103 @@
+{
+  "suite": "ai-reasoning",
+  "passed": 19,
+  "total": 19,
+  "checks": [
+    {
+      "name": "aiNormalizeReasoningEffort accepts the SDK effort names, case-insensitively",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "aiNormalizeReasoningEffort rejects unknown or empty values",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "aiNormalizeReasoningLevels reads reasoning_levels, de-dupes, drops junk and sorts canonically",
+      "ok": true,
+      "detail": "[\"low\",\"high\",\"max\"]"
+    },
+    {
+      "name": "aiNormalizeReasoningLevels reads supported_reasoning_levels objects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "aiNormalizeReasoningLevels keeps none → max order and empty declarations",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "an explicit empty reasoning_levels list wins over supported_reasoning_levels",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "aiNormalizeModel keeps the model capabilities and its reasoning levels",
+      "ok": true,
+      "detail": "{\"id\":\"auto/glm-5.2\",\"displayName\":\"GLM-5.2\",\"ownedBy\":\"litellm-local\",\"context\":1000000,\"vision\":true,\"tools\":true,\"reasoning\":true,\"reasoningLevels\":[\"low\",\"high\",\"max\"]}"
+    },
+    {
+      "name": "models without reasoning metadata default to no levels",
+      "ok": true,
+      "detail": "{\"id\":\"plain/text\",\"displayName\":\"plain/text\",\"ownedBy\":\"other\",\"context\":null,\"vision\":false,\"tools\":false,\"reasoning\":false,\"reasoningLevels\":[]}"
+    },
+    {
+      "name": "declared levels imply reasoning even without the reasoning flag",
+      "ok": true,
+      "detail": "{\"id\":\"m/levels\",\"displayName\":\"m/levels\",\"ownedBy\":\"\",\"context\":null,\"vision\":false,\"tools\":false,\"reasoning\":true,\"reasoningLevels\":[\"high\"]}"
+    },
+    {
+      "name": "a reasoning flag with no levels stays on with an empty level list",
+      "ok": true,
+      "detail": "{\"id\":\"m/flag\",\"displayName\":\"m/flag\",\"ownedBy\":\"\",\"context\":null,\"vision\":false,\"tools\":false,\"reasoning\":true,\"reasoningLevels\":[]}"
+    },
+    {
+      "name": "aiAgentModelSettings maps a valid depth to Agent modelSettings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "aiAgentModelSettings leaves the model default alone for empty or unknown depths",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ai:list-models passes reasoning levels from the gateway through to the renderer",
+      "ok": true,
+      "detail": "{\"id\":\"auto/glm-5.2\",\"displayName\":\"GLM-5.2\",\"ownedBy\":\"litellm-local\",\"context\":1000000,\"vision\":true,\"tools\":true,\"reasoning\":true,\"reasoningLevels\":[\"low\",\"high\",\"max\"]}"
+    },
+    {
+      "name": "ai:list-models marks models without reasoning metadata as unsupported",
+      "ok": true,
+      "detail": "{\"id\":\"other/vision\",\"displayName\":\"Other Vision\",\"ownedBy\":\"other\",\"context\":128000,\"vision\":true,\"tools\":true,\"reasoning\":false,\"reasoningLevels\":[]}"
+    },
+    {
+      "name": "ai:run with a thinking depth finishes and reports the depth it used",
+      "ok": true,
+      "detail": "{\"ok\":true,\"stopReason\":\"done\",\"reasoning\":\"high\",\"finalText\":\"OK\"}"
+    },
+    {
+      "name": "the Agents SDK sends reasoning_effort in the streaming chat completions request",
+      "ok": true,
+      "detail": "{\"reasoning_effort\":\"high\",\"model\":\"auto/glm-5.2\",\"stream\":true}"
+    },
+    {
+      "name": "without a thinking depth the request carries no reasoning_effort and the run still works",
+      "ok": true,
+      "detail": "{\"keys\":[\"model\",\"messages\",\"stream\",\"stream_options\"]}"
+    },
+    {
+      "name": "an unknown thinking depth is ignored instead of being forwarded to the gateway",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "a different depth is forwarded as-is (low)",
+      "ok": true,
+      "detail": "{\"reasoning\":\"low\",\"reasoning_effort\":\"low\"}"
+    }
+  ],
+  "finishedAt": "2026-12-27T06:31:15.758Z"
+}

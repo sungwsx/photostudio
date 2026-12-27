@@ -4,6 +4,7 @@
 
 ### Added
 
+- **思考深度（reasoning effort）**：AI 助手「运行设置」新增「思考深度」下拉，按所选模型在 Magpie `/v1/models` 声明的 `reasoning_levels`（或 `supported_reasoning_levels`）列出可选档位（关闭 / 极低 / 低 / 中 / 高 / 超高 / 最高），默认「默认（模型自动）」不发送；按模型记住（`photostudio.ai.reasoning.v1`）。`ai:run` 把 `reasoning` 经 `Agent.modelSettings.reasoning.effort` 透传，Chat Completions 请求体带 `reasoning_effort`；未声明档位或不支持思考的模型禁用该下拉，运行中禁用。选中的档位显示在模型信息与模型下拉选项（`· 思考 高`）。`ai:summarize` 与 `ai:rank-photos` 保持模型默认。测试：`tests/test-ai-reasoning.mjs`（19 项，含真实 Agents SDK 对本地假网关请求体的 `reasoning_effort` 断言）、应用内 selftest 新增 8 项（**397 / 402**，1440 / 1040）、`tests/e2e_ai.mjs` 扩至 31 项（真实 Magpie 档位列表、按模型持久化与重置）。
 - **极简 / 全功能界面风格**：顶栏新增可持久化的布局切换器（1040 紧凑宽度下全功能模式在文档标签栏右侧也有切换入口；「视图」菜单与原生菜单同样可切换）。极简模式只保留画布与 AI 助手，隐藏 Photoshop 风格的菜单、工具栏和面板，顶栏只留「打开 / 新建 / 导出 / 撤销 / 重做」最少入口，并提供打开照片、自然语言快捷指令、教程入口和导出引导；另有一排**离线可用的本地规则快捷调整**（更亮 / 更暗 / 更多对比 / 黑白 / 暖色 / 锐化 / 反相 / 撤销），不依赖 Magpie；全功能模式恢复完整工作区。
 - **内置摄影教程**：新增离线教程阅读器（`app/tutorials.js` + `app/js/feature-tutorials.js`），包含 5 个分类、9 节原创中文教程，覆盖曝光三要素、对焦景深、构图、光线、色彩、人像、风光、后期工作流和导出备份；支持按标题与正文全文搜索，每节带练习、检查清单与 Adobe / Nikon / Canon / Cambridge in Colour 权威来源。
 - 教程入口：顶栏「教程」、应用内「帮助 → 摄影教程…」和原生帮助菜单。教程完全内嵌，不打开外部页面。

@@ -4,6 +4,8 @@
 
 > 2026-12-23 增补：新增独立的 **MCP stdio server**（`--mcp`）供豆包等外部 Agent 调用，并新增 Windows x64 包。它与本文件的 in-app Agents SDK harness 相互独立；详见 [MCP.md](<MCP.md>) 与 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)。  
 > 2026-12-24 · 1.1.0：MCP 增至 **55 tools**（1.1.0 的 30 个 + `photo_pick_best` + 滤镜 `photo_list_filters` / `photo_apply_filter`；并加 loopback Streamable HTTP）；in-app harness 增至 **39 tools**（snapshot / inspect / assert / diff / update_text / resize、调整图层、蒙版、组、OCR、抠图、PSD、配方 / 批处理、滤镜 `list_filters` / `apply_filter`）。
+>
+> 2026-12-27 · 思考深度：Run settings 新增「思考深度」下拉，按所选模型声明的 `reasoning_levels` 选档（默认不发送），按模型记住（`photostudio.ai.reasoning.v1`），`ai:run` 以 `Agent.modelSettings.reasoning.effort` 透传为请求体 `reasoning_effort`。
 
 ## 结论
 
@@ -18,6 +20,13 @@ PhotoStudio 内置 AI 助手现在用 **OpenAI Agents SDK 0.25.0** 作为 agent 
 - **红框换图**：新增 3 个工具 → 共 37 个。`find_red_boxes` 以红色连通域检测红色矩形框，返回 outer / border / inner（最大内容连通域）/ background / border_color。`replace_red_boxes_with_image` 新建一个 copy-doc 不透明图层（避免缩放时边界透出旧红框），填背景清掉外框，再把上传图按 cover/contain/stretch 画进 inner；默认 `remove_boxes:true`；一步 `AI: 替换红框图片`。`replace_region_with_image` 是通用矩形版本。系统 prompt 已明确：不要回答“不能导入桌面图片”，直接调用这两个工具。
 - **实测**：合成样例看板（1333×604，2 个红框）+ STARFALL 替换图（269×260）→ 真实 auto/glm-5.2 → replace_red_boxes_with_image（模型有时会先调 find_red_boxes 看坐标）→ 两处替换 + 红框消失 + 框外像素 0 变化；E2E 16/16。
 - **新 E2E / 测试**：`tests/e2e_ai_upload.mjs`（16 checks，结果 `tests/out/ai-upload-results.json`）；selftest 增 20 项（上传/文本/附件卡片/红框检测/替换/通用区域/错误/undo + 3 个中文规则检查），总数 346→366 / 351→371。
+
+## 增补：思考深度 / reasoning effort（2026-12-27）
+
+- **模型元数据**：`ai:list-models` 的 `aiNormalizeModel` 新增 `reasoning`（bool）与 `reasoningLevels`（来自 Magpie `/v1/models` 的 `reasoning_levels`，或 `supported_reasoning_levels: [{ effort }]`；只保留 SDK 认可的 `none / minimal / low / medium / high / xhigh / max`，去重并按 `none → max` 排序）。`reasoning: true` 但没有档位的模型视为支持思考但无档位可选。
+- **UI**：Run settings 的 `#ai-reasoning`（`data-testid="ai-reasoning"`）列出「默认（模型自动）」+ 该模型的档位（关闭 / 极低 / 低 / 中 / 高 / 超高 / 最高）。选择按模型存进 `photostudio.ai.reasoning.v1`（`{modelId: effort}`）；模型信息与模型下拉选项显示 `思考 高`。模型不支持 / 无档位 / 运行中时禁用。未在模型列表里的旧保存值不会显示也不会发送（发送前用当前模型的档位列表校验）。
+- **透传**：renderer 只在设置了档位时给 `ai:run` payload 加 `reasoning`；main 用 `aiAgentModelSettings(p.reasoning)` 生成 `{ reasoning: { effort } }` 并设到 `Agent.modelSettings`（未知值丢弃，不发 `reasoning_effort`）；`ai:run` 返回值带 `reasoning`。Agents SDK 0.25.0 的 Chat Completions 路径把它合并进 `providerData.reasoning_effort` → 请求体 `reasoning_effort`。`ai:summarize`（上下文压缩）与 `ai:rank-photos`（AI 精排）保持模型默认，不发送。
+- **测试**：`tests/test-ai-reasoning.mjs`（19 项：纯函数 + fake `ipcMain` 注册真实 harness + 本地假 Magpie，断言真实 Agents SDK 的流式请求体 `reasoning_effort`）；selftest 新增 8 项（397 / 402）；`tests/e2e_ai.mjs` 扩至 31 项（真实 Magpie 的档位列表、按模型持久化与重置；模型信息的提供方改从模型列表 `owned_by` 读取，避免网关提供方改名导致误报）。
 
 ## 架构
 

@@ -18,6 +18,8 @@ const AI_RANK_MAX_PHOTOS = 12;
 const AI_TOOL_TIMEOUT_MS = 120000;
 const AI_DEFAULT_MAX_TURNS = 8;
 const AI_DEFAULT_MAX_TOOL_CALLS = 20;
+// Thinking depth (OpenAI Chat Completions `reasoning_effort`) values the Agents SDK accepts.
+const AI_REASONING_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 let sdkPromise = null;
 function loadAgentsSdk() {
@@ -72,19 +74,49 @@ function aiHumanError(err, cfg) {
   return 'AI 请求失败（' + host + '）：' + msg.slice(0, 500);
 }
 
+function aiNormalizeReasoningEffort(value) {
+  const v = String(value == null ? '' : value).trim().toLowerCase();
+  return AI_REASONING_LEVELS.includes(v) ? v : '';
+}
+
+/* Magpie lists the thinking-depth levels a model accepts as `reasoning_levels` (or
+ * `supported_reasoning_levels: [{ effort }]`). Keep only known efforts, de-duplicated and
+ * in canonical order from none → max. */
+function aiNormalizeReasoningLevels(raw) {
+  const m = raw && typeof raw === 'object' ? raw : {};
+  const declared = Array.isArray(m.reasoning_levels) ? m.reasoning_levels
+    : (Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels : []);
+  const levels = [];
+  for (const item of declared) {
+    const v = aiNormalizeReasoningEffort(typeof item === 'string' ? item : (item && typeof item === 'object' ? item.effort : ''));
+    if (v && !levels.includes(v)) levels.push(v);
+  }
+  levels.sort((a, b) => AI_REASONING_LEVELS.indexOf(a) - AI_REASONING_LEVELS.indexOf(b));
+  return levels;
+}
+
+/* Agent modelSettings for a chosen thinking depth; undefined leaves the model default alone. */
+function aiAgentModelSettings(reasoning) {
+  const effort = aiNormalizeReasoningEffort(reasoning);
+  return effort ? { reasoning: { effort } } : undefined;
+}
+
 function aiNormalizeModel(raw) {
   const m = raw && typeof raw === 'object' ? raw : {};
   const id = String(m.id || '');
   const inputs = m.modalities && Array.isArray(m.modalities.input) ? m.modalities.input : [];
   const contextRaw = m.context_length || m.context_window || (m.top_provider && m.top_provider.context_length) || (m.meta && m.meta.context_length) || 0;
   const context = Number(contextRaw) > 0 ? Math.round(Number(contextRaw)) : null;
+  const reasoningLevels = aiNormalizeReasoningLevels(m);
   return {
     id,
     displayName: String(m.display_name || m.displayName || m.name || id),
     ownedBy: String(m.owned_by || m.ownedBy || ''),
     context,
     vision: inputs.includes('image'),
-    tools: m.tool_call === true
+    tools: m.tool_call === true,
+    reasoning: Boolean(m.reasoning) || reasoningLevels.length > 0,
+    reasoningLevels
   };
 }
 
@@ -351,6 +383,7 @@ function registerAiHarness(options) {
     const maxTurns = aiInt(p.maxTurns, AI_DEFAULT_MAX_TURNS, 1, 60);
     const maxToolCalls = aiInt(p.maxToolCalls, AI_DEFAULT_MAX_TOOL_CALLS, 1, 200);
     const approvalTools = new Set(Array.isArray(p.approvalTools) ? p.approvalTools.map(String) : []);
+    const modelSettings = aiAgentModelSettings(p.reasoning);
     const win = (options.windowFromEvent && options.windowFromEvent(event)) || getWindow();
     const run = {
       id: runId, win, controller: new AbortController(), aborted: false,
@@ -373,12 +406,14 @@ function registerAiHarness(options) {
       const provider = new sdk.OpenAIProvider({ apiKey: cfg.key, baseURL: cfg.baseUrl, useResponses: false });
       const runner = new sdk.Runner({ modelProvider: provider, tracingDisabled: true });
       const tools = buildTools(sdk, run, p.tools, approvalTools);
-      const agent = new sdk.Agent({
+      const agentOptions = {
         name: 'PhotoStudio AI',
         instructions: String(p.systemPrompt || 'You are the AI editor inside PhotoStudio.'),
         model,
         tools
-      });
+      };
+      if (modelSettings) agentOptions.modelSettings = modelSettings;
+      const agent = new sdk.Agent(agentOptions);
       stream = await runner.run(agent, p.input, { stream: true, maxTurns, signal: run.controller.signal });
       let consumed = await consumeStream(stream, run, maxTurns);
       accumulated += consumed.text;
@@ -438,7 +473,8 @@ function registerAiHarness(options) {
       history: history || p.input,
       finalText,
       toolCalls: run.toolCalls,
-      maxTurns
+      maxTurns,
+      reasoning: modelSettings ? modelSettings.reasoning.effort : undefined
     };
   });
 
@@ -573,4 +609,4 @@ function registerAiHarness(options) {
   };
 }
 
-module.exports = { registerAiHarness, aiResolveConfig, aiParseRanking };
+module.exports = { registerAiHarness, aiResolveConfig, aiParseRanking, aiNormalizeModel, aiNormalizeReasoningEffort, aiNormalizeReasoningLevels, aiAgentModelSettings };

@@ -30,7 +30,7 @@ jobs:
         run: |
           node scripts/check-links.mjs
           node scripts/check-hygiene.mjs
-      - name: Pure-Node unit tests (HTTP transport, PSD, best photo, filters, updater, tutorials)
+      - name: Pure-Node unit tests (HTTP transport, PSD, best photo, filters, updater, tutorials, AI reasoning)
         run: |
           node tests/test-mcp-http.mjs
           node tests/test-psd.mjs
@@ -38,6 +38,7 @@ jobs:
           node tests/test-filters.mjs
           node tests/test-updater.mjs
           node tests/test-tutorials.mjs
+          node tests/test-ai-reasoning.mjs
 
   mcp-e2e:
     name: MCP + v1.1 E2E (Linux xvfb)

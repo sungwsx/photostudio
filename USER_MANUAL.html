@@ -485,8 +485,9 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 <li><strong>撤销本轮</strong>：每条回复下的一次性 checkpoint，把整轮 AI 修改一起回退。</li>
 <li><strong>逐步撤销</strong>：<code>⌘Z</code> 仍然可以一步步撤。</li>
 <li><strong>上下文压缩</strong>：对话太长时会自动把较早轮次经 Magpie 总结成摘要；也可以在 <strong>运行设置 → 立即压缩上下文</strong> 手动触发。</li>
-<li><strong>运行设置</strong>（滑杆按钮）：模型信息、步数预算（4 / 8 / 16 / 24，默认 8）、上下文用量、自动压缩长对话、立即压缩上下文、刷新模型。</li>
+<li><strong>运行设置</strong>（滑杆按钮）：模型信息、步数预算（4 / 8 / 16 / 24，默认 8）、思考深度、上下文用量、自动压缩长对话、立即压缩上下文、刷新模型。</li>
 <li><strong>模型选择</strong>：下拉列表只显示同时支持图片输入和工具调用的模型；默认 <code>auto/glm-5.2</code>。</li>
+<li><strong>思考深度（reasoning effort）</strong>：<strong>运行设置 → 思考深度</strong> 按所选模型在 Magpie 里声明的档位列出可选值（关闭 / 极低 / 低 / 中 / 高 / 超高 / 最高），默认「默认（模型自动）」由模型自行决定。每个模型分别记住自己的档位，选中的档位会显示在模型信息和模型下拉里（例如「GLM-5.2 · 思考 高」）。档位越高，模型思考得越久、越仔细，适合复杂修图或多步任务；简单修图用默认或低档即可。模型不支持思考或没有声明档位时该下拉禁用；一次运行进行中也不能改。</li>
 <li>状态点变红 / 显示「Magpie 未连接」时：确认 Magpie 在 3425 端口运行，点 banner 里的 <strong>重试</strong> 或运行设置里的 <strong>刷新模型</strong>。</li>
 </ul>
 <h3>8.6 隐私与边界</h3>
@@ -718,7 +719,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 <li>只有 <strong>AI 助手</strong> 发送消息时，才经 <code>127.0.0.1:3425</code> 的 Magpie 网关发送：提示词、文档摘要、画布 JPEG（截图开关开启时）、你上传的附件。</li>
 <li><strong>自动更新</strong> 由主进程访问 GitHub（<code>api.github.com</code> / <code>github.com</code>）检查版本、下载更新包和 <code>SHA256SUMS.txt</code>；不发送文档或任何编辑内容。可以在更新对话框里选择“跳过此版本”。</li>
 <li>Magpie 是本地网关，但可能路由到云端模型；敏感数据请按你的合规要求处理，或关掉截图 / 不加附件。</li>
-<li>会话记录、上传的附件、模型选择存在本机浏览器存储（localStorage）里；不会上传到其它地方。</li>
+<li>会话记录、上传的附件、模型选择与思考深度偏好存在本机浏览器存储（localStorage）里；不会上传到其它地方。</li>
 <li><strong>MCP 模式</strong>完全本地：无模型调用、无网络；它只会读写你通过工具传入的本地路径。</li>
 <li>没有遥测、账号、云同步。</li>
 </ul>
