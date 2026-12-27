@@ -2,6 +2,8 @@
 
 ## [1.3.1] — 2026-12-27
 
+正式发布：[v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1)。
+
 ### Fixed
 
 - **自动更新下载链路**：主进程改用 Electron `net.request`（Chromium 网络栈），会遵循系统代理与平台 TLS 配置，并逐跳校验重定向地址，修复 GitHub Release 资产跳转到 `release-assets.githubusercontent.com` 后出现 `TLSV1_ALERT_INTERNAL_ERROR` 的问题。API、`SHA256SUMS.txt` 与安装包下载遇到可重试的临时网络 / TLS / HTTP 错误时最多尝试 3 次（指数退避）；下载中断会删除半包后重试，TLS / 代理 / 连接中断错误会显示可操作的中文提示。更新地址仍强制 HTTPS（仅测试用 loopback HTTP 例外）。

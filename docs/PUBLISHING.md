@@ -5,7 +5,7 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0` and `v1.3.0`; `v1.3.1` publication is in progress — update this line after upload).
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0` and `v1.3.1`).
 - The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
   scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
   for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`

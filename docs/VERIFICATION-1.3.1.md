@@ -35,7 +35,7 @@
 - `cd app && npm run build` — 通过（最终源码 `node --check`）。
 - `node scripts/check-links.mjs` — 265 个本地链接全部可解析（最终文档复跑）。
 - `node scripts/check-hygiene.mjs` — 通过（最终工作树）。
-- GitHub Actions CI — TODO(最终 run URL 与结论)。
+- GitHub Actions CI — [52082240536](https://github.com/sungwsx/photostudio/actions/runs/52082240536) 通过（Linux xvfb E2E + 纯 Node 单测 + 链接 / 隐私检查）。
 
 ## 打包与发布验证
 
@@ -64,17 +64,19 @@ Release: <https://github.com/sungwsx/photostudio/releases/tag/v1.3.1>
 | `PhotoStudio-1.3.1-win-x64.zip` | 246,661,670 | `a22304910c03780836b12bd9fffe46d0ffdbd23a3b182e13ea5f9dc1f367e8db` |
 | `SHA256SUMS.txt` | 288 | `7e011c1336cce651183e0548b77e980b38e12aa97f3b57690bcb830f8dc4aa79` |
 
+GitHub Release API 返回的四个资产 `digest` 与本地 SHA-256 完全一致。
+
 ## 自动更新真实验收
 
 修复链路烟测（使用 v1.3.0 Release 资产，完整记录见 [VERIFICATION-UPDATER.md](VERIFICATION-UPDATER.md)）：Electron 45.8.2 的真实 `net.request` 适配器从 GitHub 流式下载 `PhotoStudio-1.3.0-mac-x64.zip` 220,520,003 bytes，SHA-256 与 Release 资产一致，证明 Chromium 网络栈在当前系统代理环境下可完成检查 → 逐跳重定向校验 → 校验文件 → 安装包下载链路。
 
-最终 v1.3.1 发布验收（待 Release 上传后执行）：
+最终 v1.3.1 发布验收：
 
 | 当前版本 | 预期结果 | 实际结果 |
 | --- | --- | --- |
-| `1.3.0`（darwin / x64） | `update-available`；latest = `1.3.1`；选择 `PhotoStudio-1.3.1-mac-x64.zip`；`checksumAvailable=true`；`canInstall=true` | TODO(最终结果) |
-| `1.3.1`（darwin / x64） | `up-to-date`；latest = `1.3.1` | TODO(最终结果) |
-| 真实下载 | 流式下载字节数与 SHA-256 均匹配 v1.3.1 Release 资产 | TODO(最终字节数 / SHA-256 / digest 对照) |
+| `1.3.0`（darwin / x64） | `update-available`；latest = `1.3.1`；选择 `PhotoStudio-1.3.1-mac-x64.zip`；`checksumAvailable=true`；`canInstall=true` | **通过**：`update-available`，latest `1.3.1`，资产与安装标志均符合 |
+| `1.3.1`（darwin / x64） | `up-to-date`；latest = `1.3.1` | **通过**：`up-to-date`，latest `1.3.1` |
+| 真实下载 | 流式下载字节数与 SHA-256 均匹配 v1.3.1 Release 资产 | **通过**：220,526,755 bytes，SHA-256 `b66bb3fbbf28765f663229ea58d00fe10c3b3e6b657a241a8dab89fc32fca589`，与 GitHub API `digest` 完全一致 |
 
 ## 历史记录
 

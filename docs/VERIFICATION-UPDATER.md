@@ -52,17 +52,17 @@ UI E2E 使用真实 Electron 与本地 mock GitHub Releases，覆盖：
 
 这证明修复后的 Electron 网络栈能够在当前系统代理环境下完成从检查版本到下载、校验的完整链路；它不是 1.3.1 发布资产的最终验收。
 
-## 1.3.1 发布资产复测（待最终结果）
+## 1.3.1 发布资产复测
 
-最终 v1.3.1 Release 上传后，需用 `app/updater.js` + Electron 45.8.2 `net.request` 再跑一次：
+最终 v1.3.1 Release 上传后，用 `app/updater.js` + Electron 45.8.2 `net.request` 完成复测：
 
 | 检查 | 结果 |
 | --- | --- |
-| `1.3.0 → latest` | TODO(最终结果)：`update-available`，`1.3.1` |
-| 选择资产 | TODO(最终结果)：`PhotoStudio-1.3.1-mac-x64.zip`，`checksumAvailable=true`，`canInstall=true` |
-| 流式下载 | TODO(最终字节数) |
-| SHA-256 | TODO(最终 SHA-256) |
-| 与 v1.3.1 Release 资产摘要 | TODO(最终 GitHub API digest 对照) |
-| `1.3.1 → latest` | TODO(最终结果)：`up-to-date` |
+| `1.3.0 → latest` | `update-available`，`1.3.1` |
+| 选择资产 | `PhotoStudio-1.3.1-mac-x64.zip`，`checksumAvailable=true`，`canInstall=true` |
+| 流式下载 | **220,526,755 bytes** |
+| SHA-256 | `b66bb3fbbf28765f663229ea58d00fe10c3b3e6b657a241a8dab89fc32fca589` |
+| 与 v1.3.1 Release 资产摘要 | 完全一致（GitHub API `digest` 对照通过） |
+| `1.3.1 → latest` | `up-to-date` |
 
 最终发布资产哈希、大小和完整验收记录见 [VERIFICATION-1.3.1.md](VERIFICATION-1.3.1.md)。
