@@ -92,8 +92,8 @@ node tests/e2e_ai_offline.mjs
 
 ```bash
 cd app
-npm run selftest                                  # 379 / 379
-npm run selftest -- --size=1040x615               # 384 / 384
+npm run selftest                                  # 389 / 389
+npm run selftest -- --size=1040x615               # 394 / 394
 # 打包版（先 npm run package）
 ./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 369 / 369（1440×900）
 ```
@@ -111,16 +111,18 @@ node tests/e2e_ui_updater.mjs      # 20（真实 Electron + mock GitHub Releases
 
 `e2e_ui_updater.mjs` 启动真实 Electron（`PHOTOSTUDIO_E2E_HIDDEN=1` 隐藏窗口、`PHOTOSTUDIO_USER_DATA_DIR` 隔离配置、`PHOTOSTUDIO_UPDATE_API_BASE` 指向 mock Releases）：帮助菜单项、手动检查、版本 / 更新说明 / 下载进度 / 100% 校验通过、开发模式只提示不安装、跳过此版本写入 `updater.json` 并在下次自动检查时生效、校验失败拒绝安装、稍后关闭、离线优雅提示、延迟自动检查弹出对话框；每个场景都断言渲染层 0 个 HTTP(S) 请求、0 console error / pageerror。结果 JSON：`out/updater-results.json`、`out/ui-updater-results.json`。
 
-## 6.2 极简界面 / 内置摄影教程 — 13 / 13 + 17 / 17
+## 6.2 极简界面 / 内置摄影教程 — 13 / 13 + 21 / 21
 
 ```bash
 node tests/test-tutorials.mjs                 # 13（纯 Node 数据与安全测试）
-node tests/e2e_ui_workspace_tutorials.mjs     # 17（真实 Electron UI）
+node tests/e2e_ui_workspace_tutorials.mjs     # 21（真实 Electron UI）
 ```
 
 `test-tutorials.mjs` 校验 5 个分类、9 节原创中文教程、章节深度、练习与检查清单、Adobe / Nikon / Canon / Cambridge in Colour 的 https 来源白名单，以及数据中不存在脚本、iframe、`javascript:`、`http://`，渲染器也不含外跳或网络 API。
 
-`e2e_ui_workspace_tutorials.mjs` 覆盖顶栏极简 / 全功能切换、布局持久化、极简模式隐藏专业工具栏并展开 AI 面板、自然语言快捷指令只填入不自动发送、极简引导中的教程入口、恢复全功能、教程入口、9 节教程与 6 个分类、1040×615 紧凑窗口适配、分类筛选不重置、教程切换、弹窗焦点进入 / 返回、无外部锚点 / 无跳转、渲染层 0 外网请求、无 pageerror / console error。
+`e2e_ui_workspace_tutorials.mjs` 覆盖顶栏极简 / 全功能切换、布局持久化、极简模式隐藏专业工具栏并展开 AI 面板、自然语言快捷指令只填入不自动发送、极简引导中的教程入口、恢复全功能、教程入口、9 节教程与 6 个分类、1040×615 紧凑窗口适配、分类筛选不重置、教程切换、全文搜索与分类交集、无结果提示、输入焦点保持、恶意搜索词转义、输入法组合态 Escape、双向 Tab 焦点陷阱、弹窗焦点进入 / 返回、无外部锚点 / 无跳转、渲染层 0 外网请求、无 pageerror / console error。
+
+应用内 selftest 另有「tutorials」小节 10 项（1440 下 389 / 389、1040 下 394 / 394）：模块与阅读器加载、`tutorials-dialog` 命令打开（6 分类 / 9 节 / 完整文章 / 状态栏）、27 条参考来源均为白名单 https 纯文本且弹窗内无 `a[href]` / iframe / script、分类筛选、切换教程并记住上次、全文搜索、搜索 × 分类交集与空结果提示、切回全部恢复、搜索框内 Esc 先清空不关窗、再按 Esc 关闭并清空 modal 状态。
 
 ## 6.3 界面风格（极简 / 全功能）— 25 / 25
 

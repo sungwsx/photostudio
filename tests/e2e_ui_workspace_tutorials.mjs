@@ -182,6 +182,116 @@ try {
   }));
   check('selecting a filtered tutorial updates the reader without resetting the category', filteredSelection.heading && filteredSelection.heading !== firstHeading && filteredSelection.count === 1 && filteredSelection.activeCategory === 'composition' && filteredSelection.current === 'true' && filteredSelection.itemFocused, JSON.stringify({ firstHeading, ...filteredSelection }));
 
+  await page.fill('[data-testid="tutorials-search"]', '白平衡');
+  await page.waitForTimeout(60);
+  const searchEmpty = await page.evaluate(() => ({
+    count: document.querySelectorAll('.tutorial-item').length,
+    activeCategory: document.querySelector('.tutorial-cat.active')?.dataset.tutorialCat || '',
+    emptyList: document.querySelector('#tutorials-list .tutorial-empty')?.textContent || '',
+    emptyReader: document.querySelector('#tutorials-content .tutorial-empty')?.textContent || '',
+    searchFocused: document.activeElement?.id === 'tutorials-search'
+  }));
+  check('tutorial search combines with the active category and explains an empty result', searchEmpty.count === 0 && searchEmpty.activeCategory === 'composition' && searchEmpty.emptyList.includes('白平衡') && searchEmpty.emptyReader.includes('当前分类没有匹配') && searchEmpty.searchFocused, JSON.stringify(searchEmpty));
+
+  await page.click('[data-tutorial-cat="all"]');
+  await page.waitForTimeout(60);
+  const allSearch = await page.evaluate(() => ({
+    count: document.querySelectorAll('.tutorial-item').length,
+    heading: document.querySelector('.tutorial-article-head h2')?.textContent || '',
+    query: document.querySelector('#tutorials-search').value
+  }));
+  await page.fill('[data-testid="tutorials-search"]', '三分法');
+  await page.waitForTimeout(60);
+  const preciseSearch = await page.evaluate(() => ({
+    count: document.querySelectorAll('.tutorial-item').length,
+    heading: document.querySelector('.tutorial-article-head h2')?.textContent || '',
+    searchFocused: document.activeElement?.id === 'tutorials-search',
+    liveStatus: document.querySelector('#tutorials-status')?.textContent || ''
+  }));
+  await page.fill('[data-testid="tutorials-search"]', '');
+  await page.waitForTimeout(60);
+  const clearedSearch = await page.evaluate(() => ({
+    count: document.querySelectorAll('.tutorial-item').length,
+    query: document.querySelector('#tutorials-search').value,
+    searchFocused: document.activeElement?.id === 'tutorials-search'
+  }));
+  check('tutorial search covers lesson text, keeps input focus and clears back to all lessons', allSearch.count === 2 && allSearch.heading.includes('白平衡') && allSearch.query === '白平衡' && preciseSearch.count === 1 && preciseSearch.heading.includes('构图') && preciseSearch.searchFocused && preciseSearch.liveStatus.includes('找到 1 篇') && clearedSearch.count === 9 && clearedSearch.query === '' && clearedSearch.searchFocused, JSON.stringify({ allSearch, preciseSearch, clearedSearch }));
+
+  const maliciousQuery = '<img src=x onerror="window.__tutorialXss=1">';
+  await page.fill('[data-testid="tutorials-search"]', maliciousQuery);
+  await page.waitForTimeout(60);
+  const safeSearch = await page.evaluate((query) => {
+    const search = document.querySelector('#tutorials-search');
+    const reader = document.querySelector('#tutorials-content');
+    const stateBefore = window.PhotoStudioTutorialsUI.state().query;
+    search.focus();
+    search.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true
+    }));
+    return {
+      query,
+      hasInjectedElement: Boolean(document.querySelector('#dialog-tutorials img, #dialog-tutorials script')),
+      xssFlag: window.__tutorialXss,
+      emptyListText: document.querySelector('#tutorials-list .tutorial-empty')?.textContent || '',
+      readerLabel: reader.getAttribute('aria-label') || '',
+      readerLabelledBy: reader.getAttribute('aria-labelledby'),
+      stateBefore,
+      stateAfterComposingEscape: window.PhotoStudioTutorialsUI.state().query,
+      dialogOpen: document.querySelector('#dialog-tutorials').hidden === false
+    };
+  }, maliciousQuery);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(60);
+  const afterSearchEscape = await page.evaluate(() => {
+    const reader = document.querySelector('#tutorials-content');
+    const labelledBy = reader.getAttribute('aria-labelledby');
+    return {
+      query: document.querySelector('#tutorials-search').value,
+      count: document.querySelectorAll('.tutorial-item').length,
+      dialogOpen: document.querySelector('#dialog-tutorials').hidden === false,
+      readerLabel: reader.getAttribute('aria-label'),
+      labelledBy,
+      headingExists: Boolean(labelledBy && document.getElementById(labelledBy)),
+      searchFocused: document.activeElement?.id === 'tutorials-search'
+    };
+  });
+  check('tutorial search escapes hostile input, respects IME composition and clears before closing', safeSearch.hasInjectedElement === false && safeSearch.xssFlag === undefined && safeSearch.emptyListText.includes(maliciousQuery) && safeSearch.readerLabel === '教程搜索结果' && safeSearch.readerLabelledBy === null && safeSearch.stateBefore === maliciousQuery && safeSearch.stateAfterComposingEscape === maliciousQuery && safeSearch.dialogOpen && afterSearchEscape.query === '' && afterSearchEscape.count === 9 && afterSearchEscape.dialogOpen && afterSearchEscape.readerLabel === null && afterSearchEscape.labelledBy === 'tutorial-current-title' && afterSearchEscape.headingExists && afterSearchEscape.searchFocused, JSON.stringify({ safeSearch, afterSearchEscape }));
+
+  const focusTrapStart = await page.evaluate(() => {
+    const dialog = document.querySelector('#dialog-tutorials');
+    const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter((element) => element.getClientRects().length > 0 && !element.hidden);
+    focusable[focusable.length - 1].focus();
+    return {
+      count: focusable.length,
+      lastFocused: document.activeElement === focusable[focusable.length - 1]
+    };
+  });
+  await page.keyboard.press('Tab');
+  const wrappedForward = await page.evaluate(() => {
+    const dialog = document.querySelector('#dialog-tutorials');
+    const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter((element) => element.getClientRects().length > 0 && !element.hidden);
+    return document.activeElement === focusable[0];
+  });
+  await page.evaluate(() => {
+    const dialog = document.querySelector('#dialog-tutorials');
+    const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter((element) => element.getClientRects().length > 0 && !element.hidden);
+    focusable[0].focus();
+  });
+  await page.keyboard.press('Shift+Tab');
+  const wrappedBackward = await page.evaluate(() => {
+    const dialog = document.querySelector('#dialog-tutorials');
+    const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter((element) => element.getClientRects().length > 0 && !element.hidden);
+    return document.activeElement === focusable[focusable.length - 1];
+  });
+  check('tutorial dialog traps Tab focus in both directions without targeting SVG links', focusTrapStart.count >= 4 && focusTrapStart.lastFocused && wrappedForward && wrappedBackward, JSON.stringify({ focusTrapStart, wrappedForward, wrappedBackward }));
+
   await page.click('#dialog-tutorials [data-close]');
   await waitUntil(() => document.querySelector('#dialog-tutorials').hidden === true);
   await page.waitForTimeout(30);

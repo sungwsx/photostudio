@@ -30,14 +30,14 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **中文用户 / 豆包友好。** 全中文界面与文档，App 内「接入 MCP」向导覆盖豆包 / Claude Desktop / Cursor / Codex / HTTP；也带豆包分步接入指南。
 - **内置 AI 助手。** OpenAI Agents SDK harness + 本机 Magpie 网关；流式、工具调用、破坏性操作审批、整轮撤销、上下文压缩。
 - **两种界面风格。** 顶栏可随时切换「极简 / 全功能」：极简模式只保留画布和 AI 自然语言对话，适合不想学 Photoshop 操作的人；全功能模式保留完整工具栏、菜单和面板。
-- **内置摄影教程。** 9 节原创中文教程，覆盖曝光、对焦、构图、光线、色彩、人像、风光、后期与导出；在 App 内直接阅读，不跳转，参考 Adobe、Nikon、Canon、Cambridge in Colour 等权威来源。
+- **内置摄影教程。** 9 节原创中文教程，覆盖曝光、对焦、构图、光线、色彩、人像、风光、后期与导出；支持标题与正文全文搜索，在 App 内直接阅读，不跳转，参考 Adobe、Nikon、Canon、Cambridge in Colour 等权威来源。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
 
 ## 未发布新增：极简界面 · 内置摄影教程
 
 - **极简 / 全功能界面切换**：顶栏的「极简 / 全功能」开关会记住选择（1040 紧凑宽度下，全功能模式在文档标签栏右侧也有切换入口）。极简模式隐藏 Photoshop 风格的工具栏、菜单和面板，自动展开 AI 助手，只保留「打开 / 新建 / 导出 / 撤销 / 重做」最少入口，并提供「打开照片 → 直接说需求 → 导出」的新手引导、自然语言快捷指令、教程入口，以及一排**本地快速调整**（更亮 / 更暗 / 更多对比 / 黑白 / 暖色 / 锐化 / 反相 / 撤销）——走本地规则，**Magpie 离线时也能用**；全功能模式恢复完整工作区。视图菜单也有「界面风格：极简 / 全功能」。
-- **摄影教程模块**：顶栏「教程」或「帮助 → 摄影教程…」打开 App 内阅读器，包含 5 个分类、9 节原创中文教程、练习与检查清单，以及可核对的权威参考来源。内容随应用离线提供，不打开外部页面、不发起网络请求。
-- 测试：`tests/test-tutorials.mjs`（13 项数据/安全/来源检查）、`tests/e2e_ui_workspace_tutorials.mjs`（17 项真实 Electron UI 检查）与 `tests/e2e_ui_modes.mjs`（25 项界面风格 E2E：1440 / 1040、持久化、引导折叠、AI 状态恢复、离线本地指令、无外网请求）。
+- **摄影教程模块**：顶栏「教程」或「帮助 → 摄影教程…」打开 App 内阅读器，包含 5 个分类、9 节原创中文教程、全文搜索、练习与检查清单，以及可核对的权威参考来源。内容随应用离线提供，不打开外部页面、不发起网络请求。
+- 测试：`tests/test-tutorials.mjs`（13 项数据/安全/来源检查）、`tests/e2e_ui_workspace_tutorials.mjs`（21 项真实 Electron UI 检查）与 `tests/e2e_ui_modes.mjs`（25 项界面风格 E2E：1440 / 1040、持久化、引导折叠、AI 状态恢复、离线本地指令、无外网请求）。
 
 ## 1.2.0 新增：自动更新 · AI 选最佳照片 · 滤镜库
 
@@ -185,7 +185,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
-| 应用内 selftest（1440 / 1040） | **379 / 379** · **384 / 384** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake + 更新对话框 + 极简界面 |
+| 应用内 selftest（1440 / 1040） | **389 / 389** · **394 / 394** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake + 更新对话框 + 极简界面 + 教程阅读器（分类 / 切换 / 搜索 / 离线来源 / Esc） |
 | 打包版 selftest（1.2.0） | **369 / 369** | packaged macOS app（1440×900） |
 | 打包版 MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
@@ -207,7 +207,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **自动更新单测** | **63 / 63** | 纯 Node + mock HTTP：semver、资产选择、校验和、下载进度、跳过版本、暂存安装 / 助手脚本 |
 | **自动更新 UI E2E** | **20 / 20** | 真实 Electron + mock Releases：菜单 / 对话框 / 下载进度 / 开发模式提示 / 校验失败拒绝安装 / 离线提示 / 自动检查与跳过 / 渲染层 0 外网请求 |
 | **摄影教程数据测试** | **13 / 13** | 纯 Node：分类 / 章节深度、练习与检查清单、权威 https 来源白名单、离线安全 |
-| **极简界面 / 教程 UI E2E** | **17 / 17** | 真实 Electron：极简 / 全功能切换与持久化、AI 面板、快捷指令、教程阅读器、1040×615 适配、0 外网请求 |
+| **极简界面 / 教程 UI E2E** | **21 / 21** | 真实 Electron：极简 / 全功能切换与持久化、AI 面板、快捷指令、教程全文搜索 / 注入转义 / 焦点陷阱、1040×615 适配、0 外网请求 |
 | **界面风格 UI E2E** | **25 / 25** | 真实 Electron + 离线 Magpie：默认全功能、极简最少入口、引导折叠与 1040×615 聊天区、AI 展开状态恢复、本地规则快捷调整、重载持久化、0 外网请求 |
 
 ```bash
@@ -228,7 +228,7 @@ node tests/test-psd.mjs            # 111
 node tests/test-updater.mjs        # 63（纯 Node，mock HTTP）
 node tests/e2e_ui_updater.mjs      # 20（Playwright Electron + mock Releases）
 node tests/test-tutorials.mjs      # 13（纯 Node，教程数据 / 安全）
-node tests/e2e_ui_workspace_tutorials.mjs  # 17（Playwright Electron，极简界面 + 教程）
+node tests/e2e_ui_workspace_tutorials.mjs  # 21（Playwright Electron，极简界面 + 教程）
 node tests/e2e_ui_modes.mjs        # 25（Playwright Electron，界面风格：极简 / 全功能）
 node tests/e2e_ai_offline.mjs      # 4
 node tests/e2e_ai.mjs              # 28，需要本机 Magpie

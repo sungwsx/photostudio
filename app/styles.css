@@ -1264,6 +1264,18 @@ details.ai-tool[open] .ai-tool-chev { transform:rotate(180deg); }
 .tutorials-side-head { flex:0 0 auto; padding:1px 4px 2px; }
 .tutorials-side-head strong { display:block; font-size:13px; color:#f1f5f8; }
 .tutorials-side-head p { margin:4px 0 0; font-size:10.5px; color:#8f9aa5; }
+.tutorials-search-wrap {
+  flex:0 0 auto; display:flex; align-items:center; gap:6px; height:28px; padding:0 8px;
+  border:1px solid #454d55; border-radius:7px; background:#1f2327; color:#8a96a2;
+}
+.tutorials-search-wrap:focus-within { border-color:#5e9fe7; color:#bcd8f5; box-shadow:0 0 0 2px rgba(94,159,231,.18); }
+.tutorials-search-wrap .icon { width:13px; height:13px; flex:0 0 auto; }
+.tutorials-search {
+  flex:1 1 auto; min-width:0; height:24px; padding:0; border:0; outline:0;
+  background:transparent; color:#e3eaf1; font-size:11px; font-family:inherit;
+}
+.tutorials-search::placeholder { color:#77848f; }
+.tutorials-search::-webkit-search-cancel-button { cursor:pointer; }
 .tutorials-cats { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:4px; }
 .tutorial-cat {
   height:24px; padding:0 8px; display:inline-flex; align-items:center; gap:5px;

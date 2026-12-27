@@ -1469,6 +1469,92 @@
         UI.applyStoredStyle(); await raf();
       }
 
+      /* ============ P2. Built-in tutorials reader (offline, in-app) ============ */
+      section('tutorials');
+      {
+        const TU = window.PhotoStudioTutorialsUI;
+        const TD = window.PhotoStudioTutorials;
+        const dialog = document.getElementById('dialog-tutorials');
+        const search = document.getElementById('tutorials-search');
+        const content = document.getElementById('tutorials-content');
+        const list = document.getElementById('tutorials-list');
+        const cats = document.getElementById('tutorials-cats');
+        const statusEl = document.getElementById('tutorials-status');
+        const heading = () => { const h = content.querySelector('#tutorial-current-title'); return h ? h.textContent : ''; };
+        const itemCount = () => list.querySelectorAll('.tutorial-item').length;
+        const activeCat = () => { const c = cats.querySelector('.tutorial-cat.active'); return c ? c.dataset.tutorialCat : ''; };
+        const catBtn = (id) => cats.querySelector('[data-tutorial-cat="' + id + '"]');
+        let prevLast = null;
+        try { prevLast = localStorage.getItem('photostudio.tutorial.last'); } catch (_) { prevLast = null; }
+
+        check('tutorials module and reader are loaded', Boolean(TU) && Boolean(TD) && Array.isArray(TD.tutorials) && TD.tutorials.length === 9 && Array.isArray(TD.categories) && TD.categories.length === 5 && typeof TU.open === 'function' && Boolean(search) && Boolean(dialog), (TD && TD.tutorials ? TD.tutorials.length : 'n/a') + ' tutorials');
+
+        D.dispatchCommand('tutorials-dialog'); await raf(); await sleep(40);
+        const selectedId = TU.state().selectedId;
+        const selectedData = TD.tutorials.find((t) => t.id === selectedId) || {};
+        const opened = {
+          hidden: dialog.hidden, modal: D.state.modal,
+          cats: cats.querySelectorAll('[data-tutorial-cat]').length, items: itemCount(),
+          title: heading(), expected: selectedData.title || '',
+          activeTitle: (list.querySelector('.tutorial-item.active .tutorial-item-title') || {}).textContent || '',
+          sections: content.querySelectorAll('.tutorial-section').length,
+          keyPoints: content.querySelectorAll('.tutorial-keypoints li').length,
+          steps: content.querySelectorAll('.tutorial-practice-steps li').length,
+          refs: content.querySelectorAll('.tutorial-references .tutorial-source-url').length,
+          status: statusEl ? statusEl.textContent : ''
+        };
+        check('tutorials-dialog command opens the reader with categories, lessons and a full article', opened.hidden === false && opened.modal === 'dialog-tutorials' && opened.cats === 6 && opened.items === 9 && opened.title.length > 0 && opened.title === opened.expected && opened.title === opened.activeTitle && opened.sections >= 2 && opened.keyPoints >= 1 && opened.steps >= 1 && opened.refs === 3 && opened.status.indexOf('正在阅读') === 0, JSON.stringify(opened));
+
+        const allowedHosts = ['www.adobe.com', 'www.cambridgeincolour.com', 'www.nikonusa.com', 'www.canon.co.uk'];
+        const allRefs = [];
+        TD.tutorials.forEach((t) => (t.references || []).forEach((r) => allRefs.push(r.url)));
+        const refsOk = allRefs.length === 27 && allRefs.every((url) => { try { const u = new URL(url); return u.protocol === 'https:' && allowedHosts.indexOf(u.hostname) !== -1; } catch (_) { return false; } });
+        const externalCount = dialog.querySelectorAll('a[href], iframe, object, embed, script, link').length;
+        check('tutorial reader stays offline: plain-text authoritative sources, no links, frames or scripts', refsOk && externalCount === 0, 'refs=' + allRefs.length + ' external=' + externalCount);
+
+        catBtn('composition').click(); await raf();
+        const catView = { items: itemCount(), active: activeCat(), title: heading() };
+        check('category filter narrows the lesson list and opens its first lesson', catView.items === 1 && catView.active === 'composition' && catView.title === '构图：先让画面有一个明确的重点', JSON.stringify(catView));
+
+        catBtn('all').click(); await raf();
+        const otherBtn = Array.from(list.querySelectorAll('.tutorial-item')).find((el) => el.dataset.tutorialId !== TD.tutorials[0].id);
+        if (otherBtn) otherBtn.click();
+        await raf();
+        const otherId = otherBtn ? otherBtn.dataset.tutorialId : '';
+        const otherData = TD.tutorials.find((t) => t.id === otherId) || {};
+        const currentBtn = list.querySelector('.tutorial-item[aria-current="true"]');
+        const picked = { items: itemCount(), title: heading(), stored: localStorage.getItem('photostudio.tutorial.last'), current: currentBtn ? currentBtn.dataset.tutorialId : '' };
+        check('selecting another lesson updates the article and remembers the last lesson', picked.items === 9 && picked.title === otherData.title && picked.stored === otherId && picked.current === otherId, JSON.stringify(picked));
+
+        search.value = '白平衡';
+        search.dispatchEvent(new Event('input', { bubbles: true })); await raf();
+        const found = { items: itemCount(), title: heading(), status: statusEl ? statusEl.textContent : '', active: activeCat() };
+        check('search filters lessons by full text and opens the first match', found.items === 2 && found.title === '光线：方向、质感与白平衡' && found.status.indexOf('找到 2 篇') !== -1 && found.active === 'all', JSON.stringify(found));
+
+        catBtn('composition').click(); await raf();
+        const empty = {
+          items: itemCount(), active: activeCat(),
+          listText: (list.querySelector('.tutorial-empty') || {}).textContent || '',
+          readerText: (content.querySelector('.tutorial-empty') || {}).textContent || ''
+        };
+        check('search intersects the active category and explains an empty result', empty.items === 0 && empty.active === 'composition' && empty.listText.indexOf('白平衡') !== -1 && empty.readerText.indexOf('当前分类没有匹配') !== -1, JSON.stringify(empty));
+
+        catBtn('all').click(); await raf();
+        const backToAll = { items: itemCount(), title: heading() };
+        check('switching back to all categories restores the search matches', backToAll.items === 2 && backToAll.title === '光线：方向、质感与白平衡', JSON.stringify(backToAll));
+
+        search.focus();
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await raf();
+        const cleared = { query: search.value, items: itemCount(), open: dialog.hidden === false, title: heading() };
+        check('Escape in a non-empty search clears the query without closing the dialog', cleared.query === '' && cleared.items === 9 && cleared.open && cleared.title === '光线：方向、质感与白平衡', JSON.stringify(cleared));
+
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await raf(); await sleep(40);
+        const closed = { hidden: dialog.hidden, modal: D.state.modal };
+        check('Escape closes the tutorial dialog and clears the modal state', closed.hidden === true && closed.modal === null, JSON.stringify(closed));
+
+        try { if (prevLast == null) localStorage.removeItem('photostudio.tutorial.last'); else localStorage.setItem('photostudio.tutorial.last', prevLast); } catch (_) { /* ignore */ }
+      }
+
       /* ============ Q. Final sanity ============ */
       section('final');
       check('no uncaught page errors recorded', window.__photoStudioPageErrors === undefined || window.__photoStudioPageErrors.length === 0, JSON.stringify(window.__photoStudioPageErrors || []));

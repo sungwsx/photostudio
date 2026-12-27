@@ -352,11 +352,11 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 ## 12. Self-test
 
 ```bash
-./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 379 checks
-./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 384 checks
+./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 389 checks
+./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 394 checks
 ```
 
-`js/selftest.js` exposes `window.__photoStudioSelfTest()`. It uses the real DOM (clicks, synthetic `PointerEvent` / `KeyboardEvent` drags, range/number inputs) and checks state and pixels through `window.PhotoStudioDebug`. Coverage: startup demo document and required `data-testid`s, layout overflow, new-document dialog and validation, all 14 tool shortcuts and their options, every layer operation, brush/eraser/bucket/eyedropper/shapes/text/move, selection modes and clipping, crop, all six adjustments (preview, cancel, apply, scope), prompt rules and toasts, zoom/pan, history depth (21 strokes → 20 undos → 20 redos), project save/open round-trip, PNG/JPG export, drag-and-drop, menus, info dialogs, the compact Layers drawer, the OpenAI Agents SDK Agent harness (fake client: Agent tab + sidebar layout, models/status, offline + Retry, context chip, suggestions, all 15 tools with pixel checks including `add_text` anchor maths, streamed text + step progress, tool-call → renderer execution → tool-result IPC round-trip, tool summaries/details, per-turn Undo checkpoint, old-screenshot stripping, adjustable step budget + max-turns note, error + Retry, Stop keeping applied edits, real approval Allow/Deny paths, compaction, New chat / History, corrupt-storage tolerance, full screen and shortcut), and the attachment + red-box workflow (file-input upload, text file, pending tray remove, unsupported type, attachment catalog, input_image payload, find_red_boxes, replace_red_boxes_with_image, replace_region_with_image, undo, missing attachment error). The AI checks use a fake client, never the real Magpie gateway.
+`js/selftest.js` exposes `window.__photoStudioSelfTest()`. It uses the real DOM (clicks, synthetic `PointerEvent` / `KeyboardEvent` drags, range/number inputs) and checks state and pixels through `window.PhotoStudioDebug`. Coverage: startup demo document and required `data-testid`s, layout overflow, new-document dialog and validation, all 14 tool shortcuts and their options, every layer operation, brush/eraser/bucket/eyedropper/shapes/text/move, selection modes and clipping, crop, all six adjustments (preview, cancel, apply, scope), prompt rules and toasts, zoom/pan, history depth (21 strokes → 20 undos → 20 redos), project save/open round-trip, PNG/JPG export, drag-and-drop, menus, info dialogs, the compact Layers drawer, the OpenAI Agents SDK Agent harness (fake client: Agent tab + sidebar layout, models/status, offline + Retry, context chip, suggestions, all 15 tools with pixel checks including `add_text` anchor maths, streamed text + step progress, tool-call → renderer execution → tool-result IPC round-trip, tool summaries/details, per-turn Undo checkpoint, old-screenshot stripping, adjustable step budget + max-turns note, error + Retry, Stop keeping applied edits, real approval Allow/Deny paths, compaction, New chat / History, corrupt-storage tolerance, full screen and shortcut), and the attachment + red-box workflow (file-input upload, text file, pending tray remove, unsupported type, attachment catalog, input_image payload, find_red_boxes, replace_red_boxes_with_image, replace_region_with_image, undo, missing attachment error), the built-in tutorials reader (open via `tutorials-dialog`, 6 categories / 9 lessons / full article, plain-text whitelisted references with no links or frames, category filter, lesson switch + last-lesson persistence, full-text search, search × category intersection and empty state, Escape clears a non-empty search before closing), and the minimal/full interface style. The AI checks use a fake client, never the real Magpie gateway.
 
 `main.js` adds runtime facts to the result (`runtime.consoleIssues`, `runtime.consoleErrors`, `runtime.networkRequests`, `runtime.artifacts`) and exits non-zero if any check fails, any console error/warning occurs, any external request is attempted, or an artefact is missing. Dev runs write artefacts to `shots/` (`selftest-project.pstudio`, `selftest-export.png`, `selftest-export.jpg`); the packaged app writes them to a temp folder.
 
@@ -364,8 +364,8 @@ Latest results on the build machine:
 
 | Run | Result | Console issues | Network requests |
 | --- | --- | --- | --- |
-| dev, 1440×900 | 379 / 379 passed | 0 | 0 |
-| dev, 1040×615 (compact) | 384 / 384 passed | 0 | 0 |
+| dev, 1440×900 | 389 / 389 passed | 0 | 0 |
+| dev, 1040×615 (compact) | 394 / 394 passed | 0 | 0 |
 | packaged app, 1440×900 | 369 / 369 passed | 0 | 0 |
 
 ## 13. Project layout

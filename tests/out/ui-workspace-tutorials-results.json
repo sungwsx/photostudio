@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-27T05:53:19.923Z",
-  "passed": 17,
+  "at": "2026-12-27T06:00:47.922Z",
+  "passed": 21,
   "failed": 0,
-  "total": 17,
+  "total": 21,
   "checks": [
     {
       "name": "workspace and tutorial modules load in the renderer",
@@ -65,6 +65,26 @@
       "detail": "{\"firstHeading\":\"曝光三要素：光圈、快门与 ISO 的平衡\",\"heading\":\"构图：先让画面有一个明确的重点\",\"count\":1,\"activeCategory\":\"composition\",\"current\":\"true\",\"itemFocused\":true}"
     },
     {
+      "name": "tutorial search combines with the active category and explains an empty result",
+      "ok": true,
+      "detail": "{\"count\":0,\"activeCategory\":\"composition\",\"emptyList\":\"没有找到与“白平衡”匹配的教程。\",\"emptyReader\":\"当前分类没有匹配的教程。可以换个关键词，或选择“全部教程”。\",\"searchFocused\":true}"
+    },
+    {
+      "name": "tutorial search covers lesson text, keeps input focus and clears back to all lessons",
+      "ok": true,
+      "detail": "{\"allSearch\":{\"count\":2,\"heading\":\"光线：方向、质感与白平衡\",\"query\":\"白平衡\"},\"preciseSearch\":{\"count\":1,\"heading\":\"构图：先让画面有一个明确的重点\",\"searchFocused\":true,\"liveStatus\":\"搜索“三分法”：找到 1 篇教程\"},\"clearedSearch\":{\"count\":9,\"query\":\"\",\"searchFocused\":true}}"
+    },
+    {
+      "name": "tutorial search escapes hostile input, respects IME composition and clears before closing",
+      "ok": true,
+      "detail": "{\"safeSearch\":{\"query\":\"<img src=x onerror=\\\"window.__tutorialXss=1\\\">\",\"hasInjectedElement\":false,\"emptyListText\":\"没有找到与“<img src=x onerror=\\\"window.__tutorialXss=1\\\">”匹配的教程。\",\"readerLabel\":\"教程搜索结果\",\"readerLabelledBy\":null,\"stateBefore\":\"<img src=x onerror=\\\"window.__tutorialXss=1\\\">\",\"stateAfterComposingEscape\":\"<img src=x onerror=\\\"window.__tutorialXss=1\\\">\",\"dialogOpen\":true},\"afterSearchEscape\":{\"query\":\"\",\"count\":9,\"dialogOpen\":true,\"readerLabel\":null,\"labelledBy\":\"tutorial-current-title\","
+    },
+    {
+      "name": "tutorial dialog traps Tab focus in both directions without targeting SVG links",
+      "ok": true,
+      "detail": "{\"focusTrapStart\":{\"count\":18,\"lastFocused\":true},\"wrappedForward\":true,\"wrappedBackward\":true}"
+    },
+    {
       "name": "tutorial dialog closes cleanly and returns focus to its trigger",
       "ok": true,
       "detail": ""
@@ -87,7 +107,7 @@
     {
       "name": "document has no horizontal overflow",
       "ok": true,
-      "detail": "1436>1436"
+      "detail": "1440>1440"
     }
   ]
 }

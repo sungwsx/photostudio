@@ -14,8 +14,9 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch])));
   const STORAGE_KEY = 'photostudio.tutorial.last';
-  const state = { category: 'all', selectedId: null, returnFocus: null };
+  const state = { category: 'all', selectedId: null, query: '', returnFocus: null };
   const els = {};
+  const haystacks = new Map();
 
   function $(id) { return document.getElementById(id); }
 
@@ -24,20 +25,64 @@
     return category ? category.name : id;
   }
 
+  function normalizeText(value) {
+    return String(value == null ? '' : value).normalize('NFKC').toLowerCase();
+  }
+
+  function normalizeQuery(value) {
+    return String(value == null ? '' : value).normalize('NFKC').trim();
+  }
+
   function tutorialById(id) {
     return T.tutorials.find((item) => item.id === id) || null;
   }
 
+  function haystack(item) {
+    let text = haystacks.get(item.id);
+    if (text) return text;
+    const parts = [item.title, item.summary, item.level, categoryName(item.category)];
+    (item.objectives || []).forEach((value) => parts.push(value));
+    (item.sections || []).forEach((section) => {
+      parts.push(section.heading);
+      (section.paragraphs || []).forEach((value) => parts.push(value));
+      (section.keyPoints || []).forEach((value) => parts.push(value));
+    });
+    if (typeof item.practice === 'string') parts.push(item.practice);
+    else if (item.practice) {
+      parts.push(item.practice.title || '');
+      (item.practice.steps || []).forEach((value) => parts.push(value));
+      (item.practice.checklist || []).forEach((value) => parts.push(value));
+    }
+    (item.references || []).forEach((reference) => {
+      parts.push(reference.name || '', reference.title || '');
+    });
+    text = normalizeText(parts.join(' '));
+    haystacks.set(item.id, text);
+    return text;
+  }
+
+  function searchTerms() {
+    return normalizeText(state.query).split(/\s+/).filter(Boolean);
+  }
+
+  function searching() { return searchTerms().length > 0; }
+
+  function matchesQuery(item) {
+    const terms = searchTerms();
+    if (!terms.length) return true;
+    const text = haystack(item);
+    return terms.every((term) => text.includes(term));
+  }
+
   function filteredTutorials() {
-    return T.tutorials.filter((item) => state.category === 'all' || item.category === state.category);
+    return T.tutorials.filter((item) =>
+      (state.category === 'all' || item.category === state.category) && matchesQuery(item)
+    );
   }
 
   function ensureSelected() {
     const list = filteredTutorials();
-    if (!list.length) {
-      state.selectedId = null;
-      return null;
-    }
+    if (!list.length) return null;
     if (!list.some((item) => item.id === state.selectedId)) {
       state.selectedId = list[0].id;
     }
@@ -47,11 +92,12 @@
   function renderCategories() {
     if (!els.categories) return;
     const categories = [{ id: 'all', name: '全部教程' }].concat(T.categories || []);
+    const queryMatches = searching() ? T.tutorials.filter(matchesQuery) : T.tutorials;
     els.categories.innerHTML = categories.map((category) => {
       const active = category.id === state.category;
       const count = category.id === 'all'
-        ? T.tutorials.length
-        : T.tutorials.filter((item) => item.category === category.id).length;
+        ? queryMatches.length
+        : queryMatches.filter((item) => item.category === category.id).length;
       return `<button type="button" class="tutorial-cat${active ? ' active' : ''}" aria-pressed="${active}" data-tutorial-cat="${esc(category.id)}"><span>${esc(category.name)}</span><small>${count}</small></button>`;
     }).join('');
   }
@@ -60,7 +106,10 @@
     if (!els.list) return;
     const list = filteredTutorials();
     if (!list.length) {
-      els.list.innerHTML = '<div class="tutorial-empty">这个分类下暂时没有教程。</div>';
+      const message = state.query
+        ? `没有找到与“${esc(state.query)}”匹配的教程。`
+        : '这个分类下暂时没有教程。';
+      els.list.innerHTML = `<div class="tutorial-empty">${message}</div>`;
       return;
     }
     els.list.innerHTML = list.map((item) => {
@@ -99,9 +148,16 @@
   function renderArticle(tutorial) {
     if (!els.content) return;
     if (!tutorial) {
-      els.content.innerHTML = '<div class="tutorial-empty">请选择左侧教程。</div>';
+      const message = state.query
+        ? '当前分类没有匹配的教程。可以换个关键词，或选择“全部教程”。'
+        : '请选择左侧教程。';
+      els.content.removeAttribute('aria-labelledby');
+      els.content.setAttribute('aria-label', '教程搜索结果');
+      els.content.innerHTML = `<div class="tutorial-empty">${esc(message)}</div>`;
       return;
     }
+    els.content.removeAttribute('aria-label');
+    els.content.setAttribute('aria-labelledby', 'tutorial-current-title');
     const sections = (tutorial.sections || []).map((section, index) => `
       <section class="tutorial-section">
         <h3><span>${String(index + 1).padStart(2, '0')}</span>${esc(section.heading)}</h3>
@@ -124,12 +180,18 @@
   }
 
   function render() {
-    ensureSelected();
+    const selected = ensureSelected();
     renderCategories();
     renderList();
-    const selected = tutorialById(state.selectedId);
     renderArticle(selected);
-    if (els.status) els.status.textContent = selected ? `正在阅读：${selected.title}` : '';
+    if (els.status) {
+      if (searching()) {
+        const count = filteredTutorials().length;
+        els.status.textContent = `搜索“${state.query}”：找到 ${count} 篇教程`;
+      } else {
+        els.status.textContent = selected ? `正在阅读：${selected.title}` : '';
+      }
+    }
   }
 
   function selectTutorial(id, persist = true) {
@@ -155,7 +217,7 @@
 
   function focusableElements() {
     if (!els.dialog) return [];
-    return Array.from(els.dialog.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+    return Array.from(els.dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
       .filter((element) => element.getClientRects().length > 0 && !element.hidden);
   }
 
@@ -177,6 +239,8 @@
       state.selectedId = tutorial.id;
       state.category = 'all';
     }
+    state.query = '';
+    if (els.search) els.search.value = '';
     D.openModal('dialog-tutorials');
     render();
     focusSelectedTutorial();
@@ -192,7 +256,27 @@
     els.list = $('tutorials-list');
     els.content = $('tutorials-content');
     els.status = $('tutorials-status');
+    els.search = $('tutorials-search');
     if (!els.dialog || !els.categories || !els.list || !els.content) return;
+    if (els.search) {
+      els.search.addEventListener('input', () => {
+        state.query = normalizeQuery(els.search.value);
+        render();
+      });
+      els.search.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (event.isComposing) {
+          event.stopPropagation();
+          return;
+        }
+        if (!state.query) return;
+        event.preventDefault();
+        event.stopPropagation();
+        state.query = '';
+        els.search.value = '';
+        render();
+      });
+    }
     els.categories.addEventListener('click', (event) => {
       const button = event.target.closest('[data-tutorial-cat]');
       if (!button) return;
