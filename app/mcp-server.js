@@ -23,6 +23,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const WorkflowPack = require('./workflow-pack');
 const Platform = require('./js/platform');
+const complianceLib = require('./compliance');
 
 const PROTOCOL_VERSION = '2025-06-18';
 const PACKAGE_VERSION = require('./package.json').version;
@@ -47,14 +48,15 @@ const READ_ONLY_TOOLS = new Set([
   'photo_permission_status', 'photo_search_tools', 'photo_get_guide', 'photo_task_list',
   'photo_task_status', 'photo_list_candidates', 'photo_get_selection_context', 'photo_list_comments',
   'photo_probe_raw_tools', 'photo_read_metadata', 'photo_privacy_preview', 'photo_probe_generation',
-  'photo_validate_recipe', 'photo_validate_skill_pack', 'photo_analyze_text_style'
+  'photo_validate_recipe', 'photo_validate_skill_pack', 'photo_analyze_text_style', 'photo_check_ecommerce_compliance'
 ]);
 const DESTRUCTIVE_TOOLS = new Set([
   'photo_export_image', 'photo_export_psd', 'photo_save_project', 'photo_export_report',
   'photo_delete_layer', 'photo_crop_document', 'photo_apply_recipe', 'photo_batch_apply',
   'photo_import_generated_layer', 'photo_restore_snapshot', 'photo_goto_history',
   'photo_import_raw', 'photo_write_metadata', 'photo_strip_metadata',
-  'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack'
+  'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack',
+  'photo_fix_ecommerce_compliance'
 ]);
 const UNDOABLE_TOOLS = new Set([
   'photo_apply_adjustment', 'photo_apply_filter', 'photo_set_layer_properties', 'photo_add_layer',
@@ -373,8 +375,11 @@ function createMcpCore(options) {
 
   function getTools() {
     if (!toolsPromise) {
-      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) =>
-        (Array.isArray(tools) ? tools : []).map((tool) => {
+      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) => {
+        const list = Array.isArray(tools) ? tools.slice() : [];
+        const have = new Set(list.map((t) => t && t.name));
+        for (const def of complianceLib.COMPLIANCE_TOOLS) if (!have.has(def.name)) list.push(def);
+        return list.map((tool) => {
           const meta = toolCatalogMeta(tool);
           return Object.assign({}, tool, {
             annotations: Object.assign({}, tool.annotations || {}, {
@@ -385,10 +390,85 @@ function createMcpCore(options) {
             }),
             metadata: meta
           });
-        })
-      );
+        });
+      });
     }
     return toolsPromise;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 电商主图合规检查 / 一键修复（P0 · trbb0h）                            */
+  /* ------------------------------------------------------------------ */
+
+  async function captureActivePng() {
+    const exp = await execute('window.PhotoStudioMcp.exportData("png")');
+    if (!exp || exp.ok === false || !exp.dataUrl) throw new Error((exp && exp.error) || '无法导出当前文档。');
+    const m = String(exp.dataUrl).match(/^data:([^;,]+)?(?:;[^,]*)?;base64,(.*)$/s);
+    if (!m) throw new Error('导出数据无效。');
+    return Buffer.from(m[2], 'base64');
+  }
+
+  async function ecommerceOcrText(args) {
+    if (args && args.ocr === false) return null;
+    try {
+      const r = await callTool('photo_detect_text', {});
+      if (r && r.ok !== false && Array.isArray(r.lines)) return r.lines.map((l) => l.text || '').filter(Boolean);
+    } catch (_) { /* OCR is optional */ }
+    return null;
+  }
+
+  async function runEcommerceCompliance(args) {
+    const buf = await captureActivePng();
+    const { PNG } = require('pngjs');
+    const png = PNG.sync.read(buf);
+    const ocrText = await ecommerceOcrText(args);
+    const report = complianceLib.checkEcommerceCompliance({
+      width: png.width, height: png.height, rgba: png.data, ocrText,
+      preset: args.preset, options: args,
+      bytes: args.bytes, format: args.format
+    });
+    try {
+      const st = await callTool('photo_get_document_state', {});
+      if (st && st.ok !== false) report.document = st.name || null;
+    } catch (_) { /* optional */ }
+    report.ocr_ran = Array.isArray(ocrText);
+    return report;
+  }
+
+  async function fixEcommerceCompliance(args) {
+    const cfg = complianceLib.resolveConfig(args.preset, args);
+    const size = Math.max(64, Math.min(4000, Math.round(Number(args.size) || cfg.targetSize)));
+    const before = await runEcommerceCompliance(Object.assign({}, args, { ocr: true }));
+    const actions = [];
+    const whiteCheck = before.checks.find((c) => c.id === 'white_background');
+    const transCheck = before.checks.find((c) => c.id === 'no_transparency');
+    if ((whiteCheck && !whiteCheck.ok) || (transCheck && !transCheck.ok)) {
+      // Remove the background (keeps the subject, makes the background transparent);
+      // composeOnWhiteSquare below then composites it over pure white.
+      const rm = await callTool('photo_remove_background', {});
+      if (rm && rm.ok !== false) actions.push('photo_remove_background → 透明背景（随后合成到白底）');
+      else actions.push('photo_remove_background 未能自动抠图（' + ((rm && rm.error) || 'unknown') + '）；继续按白底方图合成。');
+    }
+    const buf = await captureActivePng();
+    const outBuf = complianceLib.composeOnWhiteSquare(buf, size, { margin: 0.04 });
+    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'photostudio-compliance-'));
+    const tmpPath = path.join(tmpDir, 'ecommerce-square-' + size + '.png');
+    await fsp.writeFile(tmpPath, outBuf);
+    const opened = await callTool('photo_open_image', { path: tmpPath });
+    if (!opened || opened.ok === false) {
+      return { ok: false, error: (opened && opened.error) || '无法打开修复后的图片。', before, actions, output_path: tmpPath };
+    }
+    actions.push('白底方图合成 ' + size + '×' + size + '（4% 边距）');
+    const after = await runEcommerceCompliance(Object.assign({}, args, { ocr: true }));
+    return {
+      ok: after.ok === true,
+      fixed: after.ok === true,
+      preset: cfg.key,
+      size,
+      before, after, actions,
+      output_path: tmpPath,
+      document: after.document || null
+    };
   }
 
   async function callTool(name, args) {
@@ -399,6 +479,9 @@ function createMcpCore(options) {
     if (permission.paused && !['photo_permission_status', 'photo_set_permission_mode', 'photo_approve_action', 'photo_task_list', 'photo_task_status', 'photo_task_cancel', 'photo_search_tools', 'photo_get_guide'].includes(name)) {
       return { ok: false, error: 'MCP 权限处于 paused 状态。先调用 photo_set_permission_mode 恢复。' };
     }
+
+    if (name === 'photo_check_ecommerce_compliance') return await runEcommerceCompliance(args);
+    if (name === 'photo_fix_ecommerce_compliance') return await fixEcommerceCompliance(args);
 
     if (name === 'photo_permission_status') return Object.assign({ ok: true }, permissionPublic());
 
