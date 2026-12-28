@@ -23,6 +23,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const WorkflowPack = require('./workflow-pack');
 const Platform = require('./js/platform');
+const catalogLib = require('./catalog');
 
 const PROTOCOL_VERSION = '2025-06-18';
 const PACKAGE_VERSION = require('./package.json').version;
@@ -47,7 +48,8 @@ const READ_ONLY_TOOLS = new Set([
   'photo_permission_status', 'photo_search_tools', 'photo_get_guide', 'photo_task_list',
   'photo_task_status', 'photo_list_candidates', 'photo_get_selection_context', 'photo_list_comments',
   'photo_probe_raw_tools', 'photo_read_metadata', 'photo_privacy_preview', 'photo_probe_generation',
-  'photo_validate_recipe', 'photo_validate_skill_pack'
+  'photo_validate_recipe', 'photo_validate_skill_pack',
+  'photo_scan_catalog', 'photo_recent_files'
 ]);
 const DESTRUCTIVE_TOOLS = new Set([
   'photo_export_image', 'photo_export_psd', 'photo_save_project', 'photo_export_report',
@@ -373,8 +375,11 @@ function createMcpCore(options) {
 
   function getTools() {
     if (!toolsPromise) {
-      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) =>
-        (Array.isArray(tools) ? tools : []).map((tool) => {
+      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) => {
+        const list = Array.isArray(tools) ? tools.slice() : [];
+        const have = new Set(list.map((t) => t && t.name));
+        for (const def of catalogLib.CATALOG_TOOLS) if (!have.has(def.name)) list.push(def);
+        return list.map((tool) => {
           const meta = toolCatalogMeta(tool);
           return Object.assign({}, tool, {
             annotations: Object.assign({}, tool.annotations || {}, {
@@ -385,10 +390,50 @@ function createMcpCore(options) {
             }),
             metadata: meta
           });
-        })
-      );
+        });
+      });
     }
     return toolsPromise;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 轻量目录 / 最近文件（P2 · todyvp）                                    */
+  /* ------------------------------------------------------------------ */
+
+  const recentStoreDir = options.app && typeof options.app.getPath === 'function' ? options.app.getPath('userData') : os.tmpdir();
+  const recentStore = new catalogLib.RecentStore(path.join(recentStoreDir, 'recent-files.json'), 50);
+
+  async function scanCatalogTool(args) {
+    if (!args.dir) return { ok: false, error: 'photo_scan_catalog 需要 dir（绝对目录路径）。' };
+    const dir = resolveUserPath(args.dir);
+    return await catalogLib.scanFolder(dir, {
+      recursive: args.recursive === true,
+      limit: args.limit,
+      include_raw: args.include_raw === true,
+      include_other: args.include_other === true
+    });
+  }
+
+  function recentFilesTool(args) {
+    const action = String(args.action || 'list').trim().toLowerCase();
+    if (action === 'add') {
+      if (!args.path) return { ok: false, error: 'photo_recent_files add 需要 path。' };
+      const p = resolveUserPath(args.path);
+      recentStore.add(p);
+      return { ok: true, action: 'add', count: recentStore.items.length, items: recentStore.list(args.limit) };
+    }
+    if (action === 'remove') {
+      if (!args.path) return { ok: false, error: 'photo_recent_files remove 需要 path。' };
+      recentStore.remove(resolveUserPath(args.path));
+      return { ok: true, action: 'remove', count: recentStore.items.length, items: recentStore.list(args.limit) };
+    }
+    if (action === 'clear') {
+      recentStore.clear();
+      return { ok: true, action: 'clear', count: 0, items: [] };
+    }
+    if (action !== 'list') return { ok: false, error: '未知 action：' + action + '（可用 list / add / remove / clear）' };
+    const items = recentStore.list(args.limit);
+    return { ok: true, action: 'list', count: items.length, store: recentStore.file, items };
   }
 
   async function callTool(name, args) {
@@ -563,12 +608,14 @@ function createMcpCore(options) {
       if (ext === '.pstudio') {
         let json;
         try { json = JSON.parse(await fsp.readFile(p, 'utf8')); } catch (err) { return { ok: false, error: '无法解析 .pstudio 项目：' + (err && err.message || err) }; }
-        permission.source_path = p;
+      permission.source_path = p;
+        try { recentStore.add(p); } catch (_) { /* best effort */ }
         return await execute('window.PhotoStudioMcp.openProjectData(' + JSON.stringify({ json, filePath: p, name: path.basename(p) }) + ')');
       }
       if (ext === '.psd') return await callTool('photo_import_psd', { path: p });
       const img = await fileToDataUrl(p);
       permission.source_path = p;
+      try { recentStore.add(p); } catch (_) { /* best effort */ }
       return await execute('window.PhotoStudioMcp.openImage(' + JSON.stringify({ dataUrl: img.dataUrl, name: path.basename(p), filePath: p }) + ')');
     }
 
@@ -855,6 +902,9 @@ function createMcpCore(options) {
         note: '这是预览；真正发布前请对图片副本调用 photo_strip_metadata。'
       };
     }
+
+    if (name === 'photo_scan_catalog') return await scanCatalogTool(args);
+    if (name === 'photo_recent_files') return recentFilesTool(args);
 
     if (name === 'photo_export_metadata_manifest') {
       if (!args.path) return { ok: false, error: 'photo_export_metadata_manifest 需要 path。' };

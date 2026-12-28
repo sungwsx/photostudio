@@ -33,6 +33,7 @@ jobs:
       - name: Pure-Node unit tests (platform, P1/P2 modules, HTTP transport, PSD, filters, tutorials, AI)
         run: |
           node tests/test-platform.mjs
+          node tests/test-catalog.mjs
           node tests/test-p1.mjs
           node tests/test-interop.mjs
           node tests/test-mcp-p2.mjs
@@ -62,6 +63,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: MCP stdio E2E (18 checks, no LLM)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp.mjs
+      - name: Catalog + recent files MCP E2E (19 checks)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_catalog.mjs
       - name: MCP v1.1 feature E2E (54 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_v11.mjs
       - name: MCP loopback HTTP E2E (8 checks)

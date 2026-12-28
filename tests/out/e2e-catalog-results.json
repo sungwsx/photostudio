@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-28T15:17:44.460Z",
+  "passed": 19,
+  "failed": 0,
+  "total": 19,
+  "checks": [
+    {
+      "name": "initialize succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools/list includes catalog tools",
+      "ok": true,
+      "detail": "photo_scan_catalog,photo_recent_files"
+    },
+    {
+      "name": "tools/list keeps existing tools",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scan catalog lists 2 images with dimensions",
+      "ok": true,
+      "detail": "{\"ok\":true,\"dir\":\"<repo>/tests/out/e2e-catalog/library\",\"count\":2,\"truncated\":false,\"total_bytes\":227,\"skipped\":2,\"items\":[{\"name\":\"one.png\",\"path\":\"<repo>/tests/"
+    },
+    {
+      "name": "scan catalog skips non-images and reports sizes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recursive scan includes subfolder",
+      "ok": true,
+      "detail": "[\"one.png\",\"three.png\",\"two.png\"]"
+    },
+    {
+      "name": "include_raw adds the RAW file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "limit caps results and sets truncated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "missing dir returns ok:false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clear resets recent files",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open first image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_open_image records recent file",
+      "ok": true,
+      "detail": "{\"ok\":true,\"action\":\"list\",\"count\":1,\"store\":\"<home> Support/PhotoStudio/recent-files.json\",\"items\":[{\"path\":\"<repo>/tests/out/e2e-catalog/library/one.png\",\"name\":\"on"
+    },
+    {
+      "name": "open second image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recent files newest first",
+      "ok": true,
+      "detail": "[\"two.png\",\"one.png\"]"
+    },
+    {
+      "name": "add dedupes and moves to front",
+      "ok": true,
+      "detail": "[\"one.png\",\"two.png\"]"
+    },
+    {
+      "name": "remove drops the entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "limit works on list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clear empties recent files",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown action returns ok:false",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
