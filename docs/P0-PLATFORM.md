@@ -90,3 +90,7 @@ worker and the UI task center.
 ```bash
 node tests/test-platform.mjs
 ```
+
+## Windows verification
+
+See [VERIFICATION-WINDOWS.md](VERIFICATION-WINDOWS.md): GitHub Actions `windows.yml` (unit / selftest / MCP + batch E2E / UI E2E) and the local `scripts/windows-smoke.ps1`.

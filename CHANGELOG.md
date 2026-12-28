@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **P0/P1/P2 平台基础（commit 5707926）**：`app/js/platform.js`（证据包、权限、工具发现、可观测批量任务）、`app/metadata.js`（EXIF/GPS/缩略图读取与剥离）、`app/raw-bridge.js`（RAW 桥接）、`app/generation-bridge.js`（本地生成模型桥接）、`app/selection-v2.js`（选片 2.0）、`app/learning-loop.js`（学-评-修）、`app/workflow-pack.js`（配方 2.0 / 技能包 / 品牌 profile）、`app/js/agent-bridge.js`（双向选择桥）、10 个 community 配方、`app/skills/photostudio-workflows/` 技能包、`docs/P0-PLATFORM.md` / `docs/P1-INTELLIGENCE.md` / `docs/COMMUNITY_TEMPLATES.md` / `docs/ENGLISH.md`。MCP 工具 **55 → 91**（证据包 `photo_edit_report`/`photo_export_report`、权限 `photo_permission_*`/`photo_approve_action`、工具发现 `photo_search_tools`/`photo_get_guide`、批量任务 `photo_task_*`/`photo_batch_report`、隐私 `photo_privacy_preview`/`photo_strip_metadata`、配方 2.0、候选、RAW/元数据/生成桥接等）；`--watch` 监听目录、`--batch` 写 `batch-report.json/html`。
+- **Windows 验证**：新增 `.github/workflows/windows.yml`（`windows-latest` 四个 job：unit / selftest / mcp / ui）、`scripts/windows-smoke.ps1`（Windows 本机 `-Quick` / 默认 / `-Full` 冒烟）与 `docs/VERIFICATION-WINDOWS.md`（CI 说明、本机步骤、打包版手动验收清单、已知限制）。
+- 文档同步：README / README.en / MCP.md 工具数 55 → 91，新增 Windows CI badge；`docs/P0-PLATFORM.md` 增加 Windows 验证链接。
+
 ## [1.3.1] — 2026-12-27
 
 正式发布：[v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1)。
