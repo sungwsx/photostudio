@@ -1354,6 +1354,13 @@ details.ai-tool[open] .ai-tool-chev { transform:rotate(180deg); }
 .tutorials-foot { align-items:center; }
 .tutorials-foot-note { margin-right:auto; font-size:10px; color:#8996a3; }
 .tutorial-empty { padding:22px 12px; text-align:center; color:#8f9ba7; font-size:11px; }
+.evidence-box { margin-top:10px; padding:10px; border:1px solid var(--border,#3c424a); border-radius:8px; background:rgba(255,255,255,.025); }
+.evidence-box .btn { width:100%; justify-content:center; }
+.evidence-box .field-note { margin:8px 0 0; line-height:1.5; }
+.evidence-box .evidence-ok { color:#7dd3a7; }
+.evidence-box .evidence-bad { color:#ff8a80; }
+.evidence-box .evidence-actions { display:flex; gap:6px; margin-top:8px; }
+.evidence-box .evidence-actions .btn { flex:1; }
 @media (max-width: 860px) {
   .tutorials-shell { grid-template-columns:230px minmax(0, 1fr); }
   .tutorials-content { padding:22px 22px 32px; }

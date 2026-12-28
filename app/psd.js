@@ -12,9 +12,11 @@
  * 图层 dataUrl 约定：readPsdFile 返回的 dataUrl 统一是文档尺寸（width×height）的 RGBA PNG，
  * 图层按其 left/top 偏移摆进文档画布（越界部分裁剪），与 PhotoStudio 的整幅 canvas 图层模型一致。
  *
- * 只完整支持 RGB / 8-bit 的普通像素图层。组被展平（组名进入图层名前缀，组不透明度折进
- * 子图层，组隐藏状态继承给子图层）；蒙版、图层样式、剪贴蒙版、调整图层、智能对象等
- * 不支持的特性不会抛异常，而是在 warnings 中说明。
+ * 默认返回兼容的展平图层列表（组名进入图层名前缀，组不透明度折进子图层）。
+ * 需要保真往返时使用 readPsdFile(path, {preserveStructure:true}) 与
+ * writePsdFile(path, {preserveStructure:true, structure})：结构模式保留组、文字样式、
+ * 蒙版、调整层、效果、剪贴关系和混合模式，并在 fidelityReport 中列出仍为 best-effort
+ * 的矢量/智能对象等特性。不支持的特性不会抛异常，而是在 warnings 中说明。
  */
 'use strict';
 
@@ -104,6 +106,229 @@ function createWarningCollector(limit = 200) {
       if (omitted > 0) list.push('…另有 ' + omitted + ' 条警告未列出。');
       return list;
     }
+  };
+}
+
+function cloneJsonSafe(value, depth = 0) {
+  if (depth > 20) return undefined;
+  if (value == null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneJsonSafe(item, depth + 1)).filter((item) => item !== undefined);
+  }
+  if (typeof value !== 'object') return undefined;
+  if (value instanceof Uint8Array || value instanceof Uint8ClampedArray || value instanceof Uint16Array || value instanceof Float32Array) {
+    return Array.from(value);
+  }
+  if (value instanceof Date) return value.toISOString();
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'imageData' || key === 'canvas' || key === 'rawData' || key === 'children') continue;
+    const cloned = cloneJsonSafe(item, depth + 1);
+    if (cloned !== undefined) out[key] = cloned;
+  }
+  return out;
+}
+
+function maskToModel(mask, warn) {
+  if (!mask || typeof mask !== 'object') return undefined;
+  const out = cloneJsonSafe(mask) || {};
+  if (mask.imageData) {
+    const rgba = imageDataToRgba(mask.imageData);
+    if (rgba) {
+      try {
+        out.dataUrl = encodePngDataUrl(mask.imageData.width, mask.imageData.height, rgba);
+        out.width = mask.imageData.width;
+        out.height = mask.imageData.height;
+      } catch (err) {
+        warn('蒙版像素无法编码，已仅保留蒙版参数：' + (err && err.message ? err.message : String(err)));
+      }
+    }
+  }
+  return out;
+}
+
+function modelToMask(mask, warn) {
+  if (!mask || typeof mask !== 'object') return undefined;
+  const out = cloneJsonSafe(mask) || {};
+  if (mask.dataUrl) {
+    try {
+      const png = decodePngDataUrl(mask.dataUrl);
+      out.imageData = { width: png.width, height: png.height, data: png.data };
+      delete out.dataUrl;
+      delete out.width;
+      delete out.height;
+    } catch (err) {
+      warn('结构中的蒙版 dataUrl 无效，已忽略蒙版像素：' + (err && err.message ? err.message : String(err)));
+      delete out.dataUrl;
+    }
+  }
+  return out;
+}
+
+function normalizedStructureOpacity(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 1;
+  return clamp01(n > 1 ? n / 100 : n);
+}
+
+function blendModeForStructure(value) {
+  if (value == null || value === '') return 'normal';
+  return blendModeFromValue(value) || String(value);
+}
+
+function buildPreservedStructure(psd, docWidth, docHeight, warn) {
+  const counts = {
+    nodes: 0,
+    groups: 0,
+    pixelLayers: 0,
+    textLayers: 0,
+    adjustmentLayers: 0,
+    maskedLayers: 0,
+    effectsLayers: 0,
+    vectorLayers: 0,
+    smartObjects: 0
+  };
+
+  function visit(children) {
+    if (!Array.isArray(children)) return [];
+    const out = [];
+    // PSD children are top -> bottom; structure is drawing order (bottom -> top).
+    for (let i = children.length - 1; i >= 0; i--) {
+      const layer = children[i];
+      if (!layer || typeof layer !== 'object') continue;
+      counts.nodes++;
+      const name = typeof layer.name === 'string' && layer.name.length ? layer.name : '未命名图层';
+      const common = {
+        name,
+        hidden: layer.hidden === true,
+        opacity: layer.opacity == null ? 1 : clamp01(Number(layer.opacity)),
+        psdBlendMode: layer.blendMode || 'normal',
+        blendMode: blendModeForStructure(layer.blendMode),
+        clipping: layer.clipping === true,
+        left: Number.isFinite(layer.left) ? Math.trunc(layer.left) : 0,
+        top: Number.isFinite(layer.top) ? Math.trunc(layer.top) : 0
+      };
+      if (layer.fillOpacity != null) common.fillOpacity = Number(layer.fillOpacity);
+      if (layer.opened != null) common.opened = Boolean(layer.opened);
+      if (layer.layerColor != null) common.layerColor = cloneJsonSafe(layer.layerColor);
+      if (layer.protected != null) common.protected = cloneJsonSafe(layer.protected);
+      if (layer.effects) {
+        counts.effectsLayers++;
+        common.effects = cloneJsonSafe(layer.effects);
+      }
+      if (layer.mask || layer.realMask) {
+        counts.maskedLayers++;
+        if (layer.mask) common.mask = maskToModel(layer.mask, warn);
+        if (layer.realMask) common.realMask = maskToModel(layer.realMask, warn);
+      }
+      if (layer.vectorMask || layer.vectorFill || layer.vectorStroke) {
+        counts.vectorLayers++;
+        if (layer.vectorMask) common.vectorMask = cloneJsonSafe(layer.vectorMask);
+        if (layer.vectorFill) common.vectorFill = cloneJsonSafe(layer.vectorFill);
+        if (layer.vectorStroke) common.vectorStroke = cloneJsonSafe(layer.vectorStroke);
+      }
+      if (layer.placedLayer) {
+        counts.smartObjects++;
+        common.placedLayer = cloneJsonSafe(layer.placedLayer);
+      }
+
+      if (Array.isArray(layer.children)) {
+        counts.groups++;
+        out.push({
+          ...common,
+          kind: 'group',
+          children: visit(layer.children)
+        });
+        continue;
+      }
+
+      if (layer.adjustment) {
+        counts.adjustmentLayers++;
+        out.push({
+          ...common,
+          kind: 'adjustment',
+          adjustment: cloneJsonSafe(layer.adjustment)
+        });
+        continue;
+      }
+
+      const isText = !!(layer.text && typeof layer.text === 'object');
+      let dataUrl = null;
+      let bounds = null;
+      if (layer.imageData) {
+        const rgba = imageDataToRgba(layer.imageData);
+        if (rgba) {
+          try {
+            dataUrl = encodePngDataUrl(layer.imageData.width, layer.imageData.height, rgba);
+            bounds = {
+              left: Number.isFinite(layer.left) ? Math.trunc(layer.left) : 0,
+              top: Number.isFinite(layer.top) ? Math.trunc(layer.top) : 0,
+              width: layer.imageData.width,
+              height: layer.imageData.height
+            };
+          } catch (err) {
+            warn('图层“' + name + '”的像素无法编码，保真结构仅保留元数据：' + (err && err.message ? err.message : String(err)));
+          }
+        }
+      }
+
+      if (isText) {
+        counts.textLayers++;
+        out.push({
+          ...common,
+          kind: 'text',
+          type: 'text',
+          text: cloneJsonSafe(layer.text),
+          textStyle: cloneJsonSafe(layer.text.style || null),
+          dataUrl,
+          bounds
+        });
+      } else {
+        counts.pixelLayers++;
+        out.push({
+          ...common,
+          kind: 'raster',
+          type: 'raster',
+          dataUrl,
+          bounds
+        });
+      }
+    }
+    return out;
+  }
+
+  return { tree: visit(psd.children || []), counts };
+}
+
+function fidelityReportFor(counts, preserveStructure, warnings) {
+  const preserved = preserveStructure
+    ? ['groups', 'textStyle', 'masks', 'adjustmentLayers', 'effects', 'blendModes', 'layerBounds']
+    : ['pixelContent', 'layerOrder', 'visibility', 'opacity', 'blendModes', 'textContent'];
+  const downgraded = preserveStructure
+    ? [
+        ...(counts.vectorLayers ? ['vectorAttributesBestEffort'] : []),
+        ...(counts.smartObjects ? ['smartObjectLinksBestEffort'] : []),
+        ...(warnings.length ? ['otherWarnings'] : [])
+      ]
+    : [
+        ...(counts.groups ? ['groupsFlattened'] : []),
+        ...(counts.adjustmentLayers ? ['adjustmentLayersSkipped'] : []),
+        ...(counts.textLayers ? ['textStyleRasterized'] : []),
+        ...(counts.maskedLayers ? ['masksIgnored'] : []),
+        ...(counts.effectsLayers ? ['effectsIgnored'] : []),
+        ...(counts.vectorLayers ? ['vectorAttributesDropped'] : []),
+        ...(counts.smartObjects ? ['smartObjectLinksDropped'] : [])
+      ];
+  return {
+    version: 1,
+    mode: preserveStructure ? 'preserved' : 'flattened',
+    preserved,
+    downgraded,
+    counts: { ...counts },
+    warnings: warnings.slice(),
+    note: preserveStructure
+      ? '结构模式保留组、文字样式、蒙版、调整层、效果与混合模式；矢量/智能对象链接仍以 ag-psd 可写字段为限。'
+      : '默认模式保持 PhotoStudio 展平图层兼容性；需要保真往返请使用 preserveStructure:true。'
   };
 }
 
@@ -379,12 +604,14 @@ function flattenPsdLayers(psd, docWidth, docHeight, warn) {
  * 读取 PSD 文件并展平为 PhotoStudio 图层数组。
  *
  * @param {string} filePath 相对（相对 process.cwd()）或绝对路径
+ * @param {{preserveStructure?: boolean}} [options]
  * @returns {Promise<{ok:true,width:number,height:number,resolution?:number,layers:Array, warnings:string[]}>}
  *   layers 为绘制顺序（底 → 顶）；每层 {name,dataUrl,visible,opacity,blendMode,type,text?}；
  *   dataUrl 为文档尺寸的 RGBA PNG data URL。损坏 / 不存在 / 非 PSD 时抛出可读的 Error。
  */
-async function readPsdFile(filePath) {
+async function readPsdFile(filePath, options = {}) {
   const abs = resolvePathArg(filePath, 'readPsdFile');
+  const preserveStructure = options.preserveStructure === true;
 
   let stat;
   try {
@@ -433,7 +660,12 @@ async function readPsdFile(filePath) {
   }
 
   const resolution = resolutionFromPsd(psd, warn);
-  let layers = flattenPsdLayers(psd, width, height, warn);
+  const preserved = buildPreservedStructure(psd, width, height, warn);
+  // The compatibility layer list is still produced in both modes. In
+  // preserve mode its flattening warnings would contradict the preserved
+  // structure report, so keep that report's warnings focused on real losses.
+  const flattenWarn = preserveStructure ? () => {} : warn;
+  let layers = flattenPsdLayers(psd, width, height, flattenWarn);
 
   // 平铺 PSD（没有真实图层）或所有图层都被跳过时：用合成图作为“背景”兜底。
   if (layers.length === 0 && psd.imageData) {
@@ -454,7 +686,10 @@ async function readPsdFile(filePath) {
   const result = { ok: true, width, height };
   if (resolution !== undefined) result.resolution = resolution;
   result.layers = layers;
-  result.warnings = wc.finish();
+  const warnings = wc.finish();
+  result.warnings = warnings;
+  result.fidelityReport = fidelityReportFor(preserved.counts, preserveStructure, warnings);
+  if (preserveStructure) result.structure = preserved.tree;
   return result;
 }
 
@@ -610,11 +845,220 @@ function readDimension(value, name) {
   return n;
 }
 
+function countStructureNodes(nodes) {
+  let nodesCount = 0;
+  let leaves = 0;
+  function visit(list) {
+    for (const node of Array.isArray(list) ? list : []) {
+      nodesCount++;
+      if (node && Array.isArray(node.children)) visit(node.children);
+      else leaves++;
+    }
+  }
+  visit(nodes);
+  return { nodes: nodesCount, leaves };
+}
+
+function structureBlendMode(node, warn) {
+  const raw = node.psdBlendMode != null ? node.psdBlendMode : node.blendMode;
+  if (raw == null || raw === '') return 'normal';
+  const mapped = blendModeFromValue(raw);
+  if (mapped) return BLEND_TO_PSD[mapped];
+  if (typeof raw === 'string' && /^[a-z ]+$/i.test(raw)) return raw.toLowerCase();
+  warn('图层“' + (node.name || '未命名') + '”的混合模式“' + raw + '”无法识别，已按 normal 写入。');
+  return 'normal';
+}
+
+function decodeStructureLayer(node, warn) {
+  if (!node || typeof node !== 'object') return null;
+  if (!node.dataUrl) return null;
+  let png;
+  try {
+    png = decodePngDataUrl(node.dataUrl);
+  } catch (err) {
+    warn('图层“' + (node.name || '未命名') + '”的 dataUrl 无效，已跳过：' + (err && err.message ? err.message : String(err)));
+    return null;
+  }
+  const bounds = node.bounds && typeof node.bounds === 'object' ? node.bounds : null;
+  const left = bounds && Number.isFinite(Number(bounds.left)) ? Math.trunc(Number(bounds.left)) : (Number.isFinite(Number(node.left)) ? Math.trunc(Number(node.left)) : 0);
+  const top = bounds && Number.isFinite(Number(bounds.top)) ? Math.trunc(Number(bounds.top)) : (Number.isFinite(Number(node.top)) ? Math.trunc(Number(node.top)) : 0);
+  return { png, left, top };
+}
+
+function commonPsdLayerProps(node, warn) {
+  const out = {
+    name: node.name == null ? '未命名图层' : String(node.name),
+    hidden: node.hidden === true,
+    opacity: normalizedStructureOpacity(node.opacity),
+    blendMode: structureBlendMode(node, warn)
+  };
+  if (node.clipping) out.clipping = true;
+  if (node.fillOpacity != null && Number.isFinite(Number(node.fillOpacity))) out.fillOpacity = clamp01(Number(node.fillOpacity));
+  if (node.opened != null) out.opened = Boolean(node.opened);
+  if (node.layerColor) out.layerColor = cloneJsonSafe(node.layerColor);
+  if (node.protected) out.protected = cloneJsonSafe(node.protected);
+  if (node.effects) out.effects = cloneJsonSafe(node.effects);
+  if (node.mask) out.mask = modelToMask(node.mask, warn);
+  if (node.realMask) out.realMask = modelToMask(node.realMask, warn);
+  if (node.vectorMask) out.vectorMask = cloneJsonSafe(node.vectorMask);
+  if (node.vectorFill) out.vectorFill = cloneJsonSafe(node.vectorFill);
+  if (node.vectorStroke) out.vectorStroke = cloneJsonSafe(node.vectorStroke);
+  return out;
+}
+
+function structureNodeToPsd(node, context) {
+  const { warn } = context;
+  if (!node || typeof node !== 'object') throw new Error('writePsdFile: preserveStructure 中存在无效节点。');
+  const props = commonPsdLayerProps(node, warn);
+
+  if (Array.isArray(node.children)) {
+    return {
+      ...props,
+      children: node.children.slice().reverse().map((child) => structureNodeToPsd(child, context))
+    };
+  }
+
+  if (node.adjustment) {
+    return {
+      ...props,
+      adjustment: cloneJsonSafe(node.adjustment)
+    };
+  }
+
+  if (node.placedLayer) {
+    warn('图层“' + props.name + '”的智能对象链接未写回；已按可用的像素/文字内容降级。');
+  }
+
+  const decoded = decodeStructureLayer(node, warn);
+  if (!decoded) {
+    if (node.kind === 'adjustment') return { ...props, adjustment: cloneJsonSafe(node.adjustment || {}) };
+    if (node.kind === 'text' && node.text) {
+      const transparent = new Uint8ClampedArray(4);
+      warn('文字图层“' + props.name + '”没有预览像素，已写入 1×1 透明占位预览。');
+      return {
+        ...props,
+        text: cloneJsonSafe(node.text),
+        top: Number.isFinite(Number(node.top)) ? Math.trunc(Number(node.top)) : 0,
+        left: Number.isFinite(Number(node.left)) ? Math.trunc(Number(node.left)) : 0,
+        imageData: { width: 1, height: 1, data: transparent }
+      };
+    }
+    throw new Error('writePsdFile: preserveStructure 中图层“' + props.name + '”缺少 dataUrl。');
+  }
+
+  const imageData = { width: decoded.png.width, height: decoded.png.height, data: decoded.png.data };
+  if (node.kind === 'text' || node.text) {
+    if (!node.text) warn('图层“' + props.name + '”标记为文字但没有 text 数据，已按像素图层写入。');
+    return {
+      ...props,
+      ...(node.text ? { text: cloneJsonSafe(node.text) } : {}),
+      left: decoded.left,
+      top: decoded.top,
+      imageData
+    };
+  }
+  return { ...props, left: decoded.left, top: decoded.top, imageData };
+}
+
+function collectStructureComposite(nodes, context, parentVisible, parentOpacity, entries) {
+  const { width, height, warn } = context;
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (!node || typeof node !== 'object') continue;
+    const ownVisible = parentVisible && node.hidden !== true;
+    const ownOpacity = parentOpacity * normalizedStructureOpacity(node.opacity);
+    if (Array.isArray(node.children)) {
+      collectStructureComposite(node.children, context, ownVisible, ownOpacity, entries);
+      continue;
+    }
+    if (node.adjustment) {
+      warn('合成预览未计算调整图层“' + (node.name || '未命名') + '”；PSD 图层本身会保留，Photoshop 中按调整层显示。');
+      continue;
+    }
+    const decoded = decodeStructureLayer(node, warn);
+    if (!decoded) continue;
+    const placed = placeInDocument(decoded.png.data, decoded.png.width, decoded.png.height, decoded.left, decoded.top, width, height);
+    entries.push({
+      data: placed.data,
+      opacity: Math.round(clamp01(ownOpacity) * 100),
+      blendMode: blendModeForStructure(node.psdBlendMode != null ? node.psdBlendMode : node.blendMode),
+      visible: ownVisible
+    });
+  }
+}
+
+async function writePreservedPsdFile(abs, payload, width, height, resolution, warn) {
+  const structure = payload.structure;
+  if (!Array.isArray(structure) || structure.length === 0) {
+    throw new Error('writePsdFile: preserveStructure=true 时 payload.structure 必须是非空数组。');
+  }
+  const context = { width, height, warn };
+  const children = structure.slice().reverse().map((node) => structureNodeToPsd(node, context));
+  const compositeEntries = [];
+  collectStructureComposite(structure, context, true, 1, compositeEntries);
+  const composite = compositeLayers(width, height, compositeEntries);
+  const psd = {
+    width,
+    height,
+    children,
+    imageData: { width, height, data: composite },
+    imageResources: {
+      versionInfo: { hasRealMergedData: true, writerName: 'PhotoStudio 1.3.1', readerName: 'PhotoStudio 1.3.1', fileVersion: 1 }
+    }
+  };
+  if (resolution !== undefined) {
+    psd.imageResources.resolutionInfo = {
+      horizontalResolution: resolution,
+      horizontalResolutionUnit: 'PPI',
+      widthUnit: 'Inches',
+      verticalResolution: resolution,
+      verticalResolutionUnit: 'PPI',
+      heightUnit: 'Inches'
+    };
+  }
+
+  let buffer;
+  try {
+    buffer = writePsdBuffer(psd, { noBackground: true });
+  } catch (err) {
+    throw new Error('writePsdFile: 生成保真 PSD 数据失败：' + (err && err.message ? err.message : String(err)));
+  }
+  try {
+    await fsp.mkdir(path.dirname(abs), { recursive: true });
+    await fsp.writeFile(abs, buffer);
+  } catch (err) {
+    throw new Error('writePsdFile: 无法写入 PSD 文件：' + abs + '（' + (err && err.message ? err.message : String(err)) + '）');
+  }
+
+  let check;
+  try {
+    check = await readPsdFile(abs, { preserveStructure: true });
+  } catch (err) {
+    throw new Error('writePsdFile: PSD 已写入但保真校验读取失败：' + (err && err.message ? err.message : String(err)));
+  }
+  if (check.width !== width || check.height !== height) {
+    throw new Error('writePsdFile: 校验失败 — 读回尺寸 ' + check.width + '×' + check.height + '，期望 ' + width + '×' + height + '。');
+  }
+  const counts = countStructureNodes(check.structure || []);
+  const expected = countStructureNodes(structure);
+  if (counts.nodes !== expected.nodes) {
+    throw new Error('writePsdFile: 保真校验失败 — 读回 ' + counts.nodes + ' 个节点，期望 ' + expected.nodes + ' 个。');
+  }
+  return {
+    ok: true,
+    bytes: buffer.length,
+    layers: counts.leaves,
+    nodes: counts.nodes,
+    warnings: warn.finish ? warn.finish() : [],
+    verified: true,
+    fidelityReport: check.fidelityReport
+  };
+}
+
 /**
  * 写入 PSD 文件，并在写入后调用 readPsdFile 校验可读。
  *
  * @param {string} filePath 相对（相对 process.cwd()）或绝对路径
- * @param {{width:number,height:number,resolution?:number,layers:Array}} payload
+ * @param {{width:number,height:number,resolution?:number,layers?:Array,preserveStructure?:boolean,structure?:Array}} payload
  *   layers 按绘制顺序（底 → 顶）：{name, visible, opacity(0-100), blendMode, dataUrl, type?}
  *   dataUrl 为 PNG data URL；尺寸与文档不同时按左上角对齐并补透明 / 裁剪。
  * @returns {Promise<{ok:true,bytes:number,layers:number,warnings:string[],verified:true}>}
@@ -631,7 +1075,12 @@ async function writePsdFile(filePath, payload) {
     throw new Error('writePsdFile: PSD 画布最大 30000×30000 像素（收到 ' + width + '×' + height + '）。');
   }
 
-  if (!Array.isArray(payload.layers) || payload.layers.length === 0) {
+  const preserveStructure = payload.preserveStructure === true;
+  if (preserveStructure) {
+    if (!Array.isArray(payload.structure) || payload.structure.length === 0) {
+      throw new Error('writePsdFile: preserveStructure=true 时 payload.structure 必须是非空数组。');
+    }
+  } else if (!Array.isArray(payload.layers) || payload.layers.length === 0) {
     throw new Error('writePsdFile: payload.layers 必须是非空数组。');
   }
 
@@ -652,6 +1101,13 @@ async function writePsdFile(filePath, payload) {
       throw new Error('writePsdFile: resolution 必须是 0–30000 之间的正数（收到 ' + JSON.stringify(payload.resolution) + '）。');
     }
     resolution = r;
+  }
+
+  if (preserveStructure) {
+    const finishWarnings = wc.finish.bind(wc);
+    const preserveWarn = (message) => warn(message);
+    const result = await writePreservedPsdFile(abs, payload, width, height, resolution, Object.assign(preserveWarn, { finish: finishWarnings }));
+    return result;
   }
 
   const prepared = [];

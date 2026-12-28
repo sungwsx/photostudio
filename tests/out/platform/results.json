@@ -1,0 +1,427 @@
+{
+  "checks": [
+    {
+      "name": "sha256 matches known vectors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pure sha256 matches known vectors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sha256 accepts bytes and ArrayBuffer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "canonicalize sorts object keys recursively",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "canonicalize keeps array order and omits undefined",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "canonicalize rejects circular values",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hashCanonical is stable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "analyzeRgba counts alpha classes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "analyzeRgba reports visible bbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "analyzeRgba reports dominant color",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "analyzeRgba keeps 16 luminance bins",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diffRgba finds exact changed pixel and bbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diffRgba threshold excludes small changes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diffRgba reports size mismatch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "makeDiffHeatmap returns same-size RGBA",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "makeDiffHeatmap highlights changed pixel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacyPreview removes EXIF/GPS/thumbnail",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacyPreview preserves non-sensitive fields",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacyPreview is non-mutating",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "OriginalByteGuard captures an immutable copy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "OriginalByteGuard verifies current bytes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planOutputPath blocks source overwrite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "planOutputPath handles conflict policies",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence schema/id/hash populated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence stores artifact hashes and metrics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence strips sensitive document metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence verifies clean bundle",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence accepts report-schema aliases",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence detects tampering",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence binds id into the hash",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence hash is deterministic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence JSON export is parseable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence HTML is self-contained with CSP",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence HTML escapes markup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "evidence HTML escapes hostile strings",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft is default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft allows in-memory edit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft blocks original overwrite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft blocks network",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approval mode returns a pending request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "repeated approval request is deduplicated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pending approval is auditable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approved action is allowed once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approval token is single-use",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "denied approval stays blocked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "controlled allows scoped save",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "controlled allows nested scoped path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "controlled blocks outside scope",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "controlled allows document scope",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "controlled blocks network until granted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "controlled network scope can be granted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "paused blocks edit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "paused allows status only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resume restores prior mode",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "permission state round-trips",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "permission audit has events",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog registers and lists tools",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog search ranks name matches",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog infers destructive/undoable metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog recommends curated evidence flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog contact sheet trims metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog validates required/type/bounds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog validates minLength",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog can be built from MCP descriptors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task enqueue starts queued",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task success updates progress/log/hash",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task summary counts states",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failed task records error and logs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "retry requeues failed task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "retried task succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel aborts running task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pause aborts into paused state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resume returns paused task to queue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rollback records state/result/log",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "executor respects concurrency",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkpoint restores queued work",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkpoint marks interrupted task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restored checkpoint can resume",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task report contains summary and tasks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task report JSON parses",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task report HTML escapes title and embeds JSON",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failures list is empty after recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failures list exposes failed task details",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "retryFailed returns task ids",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": 0,
+  "passed": 84,
+  "ok": true
+}

@@ -20,6 +20,9 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const crypto = require('node:crypto');
+const WorkflowPack = require('./workflow-pack');
+const Platform = require('./js/platform');
 
 const PROTOCOL_VERSION = '2025-06-18';
 const PACKAGE_VERSION = require('./package.json').version;
@@ -36,6 +39,57 @@ const INSTRUCTIONS = [
   '本地 OCR：photo_detect_text 识别当前文档文字；photo_replace_text 原位改字；photo_redact_sensitive 隐私打码。抠图：photo_select_subject → photo_remove_background / photo_replace_background。',
   '每次编辑后可用 photo_get_preview 看效果，photo_undo 可撤销一步。PhotoStudio 窗口默认隐藏，无需用户手动操作界面。'
 ].join('\n');
+
+const READ_ONLY_TOOLS = new Set([
+  'photo_list_documents', 'photo_get_document_state', 'photo_get_preview', 'photo_find_red_boxes',
+  'photo_list_snapshots', 'photo_inspect', 'photo_assert', 'photo_diff', 'photo_edit_report',
+  'photo_detect_text', 'photo_list_filters', 'photo_list_templates', 'photo_pick_best',
+  'photo_permission_status', 'photo_search_tools', 'photo_get_guide', 'photo_task_list',
+  'photo_task_status', 'photo_list_candidates', 'photo_get_selection_context', 'photo_list_comments',
+  'photo_probe_raw_tools', 'photo_read_metadata', 'photo_privacy_preview', 'photo_probe_generation',
+  'photo_validate_recipe', 'photo_validate_skill_pack'
+]);
+const DESTRUCTIVE_TOOLS = new Set([
+  'photo_export_image', 'photo_export_psd', 'photo_save_project', 'photo_export_report',
+  'photo_delete_layer', 'photo_crop_document', 'photo_apply_recipe', 'photo_batch_apply',
+  'photo_import_generated_layer', 'photo_restore_snapshot', 'photo_goto_history',
+  'photo_import_raw', 'photo_write_metadata', 'photo_strip_metadata',
+  'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack'
+]);
+const UNDOABLE_TOOLS = new Set([
+  'photo_apply_adjustment', 'photo_apply_filter', 'photo_set_layer_properties', 'photo_add_layer',
+  'photo_duplicate_layer', 'photo_delete_layer', 'photo_add_text', 'photo_add_shape',
+  'photo_move_layer', 'photo_crop_document', 'photo_set_selection', 'photo_update_text',
+  'photo_resize_document', 'photo_add_adjustment_layer', 'photo_update_adjustment_layer',
+  'photo_add_mask', 'photo_remove_mask', 'photo_create_group', 'photo_set_group_properties',
+  'photo_set_layer_group', 'photo_remove_group', 'photo_select_subject', 'photo_remove_background',
+  'photo_replace_background', 'photo_replace_text', 'photo_redact_sensitive',
+  'photo_replace_region_with_image', 'photo_replace_red_boxes_with_image', 'photo_restore_snapshot',
+  'photo_import_generated_layer', 'photo_generate_layer'
+]);
+
+function toolCatalogMeta(tool) {
+  const name = String(tool && tool.name || '');
+  const readOnly = READ_ONLY_TOOLS.has(name);
+  const destructive = DESTRUCTIVE_TOOLS.has(name);
+  const noDocument = new Set([
+    'photo_open_image', 'photo_list_documents', 'photo_import_psd', 'photo_new_document',
+    'photo_close_document', 'photo_export_report', 'photo_pick_best', 'photo_list_templates',
+    'photo_probe_raw_tools', 'photo_import_raw', 'photo_read_metadata', 'photo_write_metadata',
+    'photo_strip_metadata', 'photo_privacy_preview', 'photo_export_metadata_manifest',
+    'photo_probe_generation', 'photo_validate_recipe', 'photo_validate_skill_pack',
+    'photo_export_skill_pack', 'photo_search_tools', 'photo_get_guide'
+  ]);
+  return {
+    readOnly,
+    destructive,
+    undoable: UNDOABLE_TOOLS.has(name),
+    requires_document: !noDocument.has(name) && !name.startsWith('photo_task_') && !name.startsWith('photo_permission_'),
+    preconditions: name === 'photo_replace_text' || name === 'photo_redact_sensitive' ? ['先调用 photo_detect_text 或提供 bbox'] :
+      (name === 'photo_assert' || name === 'photo_diff' || name === 'photo_edit_report') ? ['先打开文档，最好先创建 photo_snapshot'] :
+      (name === 'photo_restore_snapshot' || name === 'photo_goto_history') ? ['提供有效 snapshot_id 或 history_index'] : []
+  };
+}
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
@@ -81,6 +135,13 @@ async function writeDataUrl(target, dataUrl) {
   return { bytes: parsed.buf.length, mime: parsed.mime };
 }
 
+async function writeFileAtomic(target, data) {
+  await fsp.mkdir(path.dirname(target), { recursive: true });
+  const tmp = target + '.tmp-' + process.pid + '-' + Date.now();
+  await fsp.writeFile(tmp, data);
+  await fsp.rename(tmp, target);
+}
+
 function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
 
 function substituteVars(value, vars) {
@@ -96,6 +157,195 @@ function createMcpCore(options) {
   const execute = (expr) => win.webContents.executeJavaScript(expr, true);
   let readyPromise = null;
   let toolsPromise = null;
+  const permission = {
+    mode: 'draft',
+    roots: [],
+    tokens: new Map(),
+    source_path: null,
+    paused: false,
+    updated_at: new Date().toISOString()
+  };
+  const batchTasks = new Map();
+  let batchTaskSeq = 0;
+
+  function batchTaskPublic(task) {
+    return {
+      task_id: task.id,
+      kind: task.kind,
+      status: task.status,
+      created_at: task.created_at,
+      updated_at: task.updated_at,
+      started_at: task.started_at,
+      finished_at: task.finished_at,
+      paused: Boolean(task.paused),
+      cancel_requested: Boolean(task.cancel_requested),
+      progress: {
+        total: task.items.length,
+        queued: task.items.filter((i) => i.status === 'queued').length,
+        running: task.items.filter((i) => i.status === 'running').length,
+        succeeded: task.items.filter((i) => i.status === 'succeeded').length,
+        failed: task.items.filter((i) => i.status === 'failed').length,
+        skipped: task.items.filter((i) => i.status === 'skipped').length
+      },
+      output_dir: task.output_dir,
+      artifacts: task.artifacts || null,
+      items: task.items.map((i) => ({
+        id: i.id, input: i.input, output: i.output, status: i.status,
+        attempts: i.attempts, error: i.error || null,
+        started_at: i.started_at || null, finished_at: i.finished_at || null,
+        width: i.width || null, height: i.height || null, bytes: i.bytes || null
+      }))
+    };
+  }
+
+  function batchTaskSummary(task) {
+    const p = batchTaskPublic(task);
+    return Object.assign({ ok: task.status === 'succeeded' || task.status === 'partial' || task.status === 'running' || task.status === 'queued' || task.status === 'paused' || task.status === 'cancelled' }, p);
+  }
+
+  function permissionPublic() {
+    const now = Date.now();
+    for (const [key, token] of permission.tokens) if (token.expires_at_ms <= now) permission.tokens.delete(key);
+    return {
+      mode: permission.mode,
+      paused: permission.paused,
+      roots: permission.roots.slice(),
+      approvals: Array.from(permission.tokens.values()).map((t) => ({ token: t.token, action: t.action, path: t.path, expires_at: new Date(t.expires_at_ms).toISOString() })),
+      updated_at: permission.updated_at,
+      policy: {
+        draft: '可编辑画布和生成新文件；禁止覆盖原文件或已有目标。',
+        approval: '保存、导出、覆盖、批量写入需先调用 photo_approve_action 获取 approval_token。',
+        controlled: '仅允许写入 roots 指定目录。',
+        paused: '暂停 MCP 文件写入与编辑工具，仅保留状态/恢复工具。'
+      }
+    };
+  }
+
+  function permissionCheckPath(rawTarget) {
+    if (!permission.roots.length) return false;
+    const target = path.resolve(rawTarget);
+    return permission.roots.some((root) => {
+      const rel = path.relative(path.resolve(root), target);
+      return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+    });
+  }
+
+  function permissionRequire(action, target, args) {
+    if (permission.paused) return { ok: false, error: 'MCP 权限处于 paused 状态，文件操作已暂停。调用 photo_set_permission_mode 可恢复。' };
+    const abs = target ? path.resolve(target) : null;
+    if (permission.mode === 'controlled' && abs && !permissionCheckPath(abs)) {
+      return { ok: false, error: '受控编辑模式只允许写入已授权目录：' + permission.roots.join(', ') };
+    }
+    if (args && args._internal_approved) return { ok: true };
+    if (permission.mode === 'approval') {
+      const tokenText = String((args && (args.approval_token || args.approvalToken)) || '');
+      const token = tokenText ? permission.tokens.get(tokenText) : null;
+      if (!token || token.expires_at_ms <= Date.now() || token.action !== action || (token.path && abs && path.resolve(token.path) !== abs)) {
+        return { ok: false, error: '当前是 approval 模式：请先调用 photo_approve_action，并在本次操作传入 approval_token。' };
+      }
+      permission.tokens.delete(tokenText);
+    }
+    if (permission.mode === 'draft' && abs && permission.source_path && path.resolve(permission.source_path) === abs) {
+      return { ok: false, error: '草稿模式禁止覆盖原文件：' + abs + '。请换新路径，或切到 approval/controlled 并完成审批。' };
+    }
+    return { ok: true };
+  }
+
+  function permissionRequireFresh(action, target, args, options = {}) {
+    const abs = path.resolve(target);
+    const perm = permissionRequire(action, abs, args);
+    if (!perm.ok) return perm;
+    const exists = fs.existsSync(abs);
+    if (exists && args.overwrite !== true) {
+      return { ok: false, error: '输出文件已存在；如需覆盖请显式传入 overwrite:true：' + abs };
+    }
+    if (exists && permission.mode === 'draft') {
+      return { ok: false, error: '草稿模式禁止覆盖已有文件：' + abs + '。请换新路径，或切到 approval/controlled 并完成审批。' };
+    }
+    if (options.sourcePath && path.resolve(options.sourcePath) === abs && permission.mode === 'draft') {
+      return { ok: false, error: '草稿模式禁止覆盖源文件：' + abs };
+    }
+    return { ok: true, exists };
+  }
+
+  function networkPermission(action, args, context) {
+    if (args.allow_network === false) return { ok: false, error: 'allow_network:false 已禁用本次生成后端连接。' };
+    if (!context.local && args.allow_network !== true) {
+      return {
+        ok: false,
+        error: '该端点位于网络地址（' + context.host + '），请求会离开本机。请确认后显式传入 allow_network:true。',
+        safety: {
+          local: false,
+          dataPath: context.dataPath,
+          privacyNotice: context.privacyNotice,
+          licenseHint: context.licenseHint
+        }
+      };
+    }
+    const perm = permissionRequire(action, null, args);
+    if (!perm.ok) return perm;
+    return { ok: true };
+  }
+
+  async function loadRecipe(args, validationOptions = {}) {
+    args = args || {};
+    let recipe = args.recipe;
+    if (typeof recipe === 'string') {
+      const p = resolveUserPath(recipe);
+      try { recipe = JSON.parse(await fsp.readFile(p, 'utf8')); }
+      catch (err) { return { error: '无法读取配方文件：' + p + ' — ' + (err && err.message || err) }; }
+    }
+    if (!recipe && args.template_id) {
+      const templateId = String(args.template_id);
+      if (!/^[A-Za-z0-9._-]+$/.test(templateId)) return { error: 'template_id 格式无效：' + templateId };
+      const p = path.join(__dirname, 'recipes', templateId + '.json');
+      try { recipe = JSON.parse(await fsp.readFile(p, 'utf8')); }
+      catch (err) { return { error: '找不到模板：' + args.template_id }; }
+    }
+    if (!recipe || !isObj(recipe)) return { error: '缺少 recipe（对象或 .psrecipe 文件路径）或 template_id。' };
+    const checked = WorkflowPack.validateRecipe(recipe, validationOptions);
+    if (!checked.ok) return { error: '配方校验失败：' + checked.errors.join('；'), validation: checked };
+    const normalized = checked.recipe;
+    const steps = Array.isArray(normalized.steps) ? normalized.steps : [];
+    const outputs = Array.isArray(normalized.outputs) && normalized.outputs.length ? normalized.outputs : null;
+    const vars = Object.assign({}, normalized.vars || {}, normalized.variables || {});
+    return {
+      name: normalized.name || null, description: normalized.description || '',
+      steps, outputs, vars, recipe: normalized, validation: checked
+    };
+  }
+
+  async function runRecipeAssertions(assertions, context) {
+    const list = Array.isArray(assertions) ? assertions : [];
+    if (!list.length) return { ok: true, passed: 0, failed: 0, checks: [] };
+    const nativeTypes = new Set(['size', 'pixel', 'region_color', 'no_red_boxes', 'layer_exists', 'layer_count', 'history_contains']);
+    const native = [];
+    const generic = [];
+    for (const assertion of list) {
+      const type = String(assertion && assertion.type || '').toLowerCase();
+      const isNative = nativeTypes.has(type) || (type === 'text_contains' && assertion.path == null && assertion.actual == null);
+      if (isNative) native.push(assertion);
+      else generic.push(assertion);
+    }
+    let nativeResult = null;
+    if (native.length) {
+      nativeResult = await callTool('photo_assert', { checks: native, rollback_on_fail: false });
+    }
+    const genericChecks = generic.map((assertion) => WorkflowPack.evaluateAssertion(assertion, context || {}));
+    const checks = []
+      .concat(nativeResult && Array.isArray(nativeResult.checks) ? nativeResult.checks : [])
+      .concat(genericChecks);
+    const failed = checks.filter((check) => check && check.ok === false).length
+      + (nativeResult && nativeResult.ok === false && !(nativeResult.checks || []).some((check) => check.ok === false) ? 1 : 0);
+    return {
+      ok: failed === 0,
+      passed: checks.filter((check) => check && check.ok !== false).length,
+      failed,
+      checks,
+      native: nativeResult,
+      generic: genericChecks
+    };
+  }
 
   async function waitForRenderer() {
     const start = Date.now();
@@ -122,33 +372,188 @@ function createMcpCore(options) {
   }
 
   function getTools() {
-    if (!toolsPromise) toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()'));
+    if (!toolsPromise) {
+      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) =>
+        (Array.isArray(tools) ? tools : []).map((tool) => {
+          const meta = toolCatalogMeta(tool);
+          return Object.assign({}, tool, {
+            annotations: Object.assign({}, tool.annotations || {}, {
+              readOnlyHint: meta.readOnly,
+              destructiveHint: meta.destructive,
+              idempotentHint: meta.readOnly || tool.name === 'photo_export_image' || tool.name === 'photo_export_report',
+              openWorldHint: tool.name === 'photo_probe_generation' || tool.name === 'photo_generate_layer'
+            }),
+            metadata: meta
+          });
+        })
+      );
+    }
     return toolsPromise;
-  }
-
-  async function loadRecipe(args) {
-    args = args || {};
-    let recipe = args.recipe;
-    if (typeof recipe === 'string') {
-      const p = resolveUserPath(recipe);
-      try { recipe = JSON.parse(await fsp.readFile(p, 'utf8')); }
-      catch (err) { return { error: '无法读取配方文件：' + p + ' — ' + (err && err.message || err) }; }
-    }
-    if (!recipe && args.template_id) {
-      const p = path.join(__dirname, 'recipes', String(args.template_id) + '.json');
-      try { recipe = JSON.parse(await fsp.readFile(p, 'utf8')); }
-      catch (err) { return { error: '找不到模板：' + args.template_id }; }
-    }
-    if (!recipe || !isObj(recipe)) return { error: '缺少 recipe（对象或 .psrecipe 文件路径）或 template_id。' };
-    const steps = Array.isArray(recipe.steps) ? recipe.steps : [];
-    const outputs = Array.isArray(recipe.outputs) ? recipe.outputs : null;
-    return { name: recipe.name || null, description: recipe.description || '', steps, outputs, vars: recipe.vars || {}, recipe };
   }
 
   async function callTool(name, args) {
     await ensureReady();
     args = isObj(args) ? args : {};
     name = String(name || '');
+
+    if (permission.paused && !['photo_permission_status', 'photo_set_permission_mode', 'photo_approve_action', 'photo_task_list', 'photo_task_status', 'photo_task_cancel', 'photo_search_tools', 'photo_get_guide'].includes(name)) {
+      return { ok: false, error: 'MCP 权限处于 paused 状态。先调用 photo_set_permission_mode 恢复。' };
+    }
+
+    if (name === 'photo_permission_status') return Object.assign({ ok: true }, permissionPublic());
+
+    if (name === 'photo_set_permission_mode') {
+      const mode = String(args.mode || '').toLowerCase();
+      if (!['draft', 'approval', 'controlled', 'paused'].includes(mode)) return { ok: false, error: 'mode 只能是 draft / approval / controlled / paused。' };
+      permission.mode = mode;
+      permission.paused = mode === 'paused';
+      if (Array.isArray(args.roots)) {
+        permission.roots = args.roots.map((r) => resolveUserPath(r));
+      } else if (args.root) {
+        permission.roots = [resolveUserPath(args.root)];
+      }
+      permission.tokens.clear();
+      permission.updated_at = new Date().toISOString();
+      return Object.assign({ ok: true }, permissionPublic());
+    }
+
+    if (name === 'photo_approve_action') {
+      const action = String(args.action || '').trim();
+      if (!action) return { ok: false, error: 'photo_approve_action 需要 action，例如 photo_export_image / photo_save_project / photo_batch_apply。' };
+      const ttl = Math.max(1000, Math.min(3600000, Number(args.ttl_ms) || 600000));
+      const token = crypto.randomBytes(18).toString('base64url');
+      const target = args.path ? resolveUserPath(args.path) : null;
+      const entry = { token, action, path: target, expires_at_ms: Date.now() + ttl, created_at: new Date().toISOString() };
+      permission.tokens.set(token, entry);
+      return { ok: true, approval_token: token, action, path: target, expires_at: new Date(entry.expires_at_ms).toISOString(), one_time: true };
+    }
+
+    if (name === 'photo_task_list') {
+      return { ok: true, tasks: Array.from(batchTasks.values()).slice(-50).reverse().map(batchTaskSummary) };
+    }
+
+    if (name === 'photo_task_status') {
+      const task = batchTasks.get(String(args.task_id || ''));
+      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      return batchTaskSummary(task);
+    }
+
+    if (name === 'photo_task_cancel') {
+      const task = batchTasks.get(String(args.task_id || ''));
+      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      task.cancel_requested = true;
+      task.updated_at = new Date().toISOString();
+      for (const item of task.items) if (item.status === 'queued') item.status = 'skipped';
+      return batchTaskSummary(task);
+    }
+
+    if (name === 'photo_task_pause') {
+      const task = batchTasks.get(String(args.task_id || ''));
+      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      task.paused = true;
+      if (task.status === 'running') task.status = 'paused';
+      task.updated_at = new Date().toISOString();
+      return batchTaskSummary(task);
+    }
+
+    if (name === 'photo_task_resume') {
+      const task = batchTasks.get(String(args.task_id || ''));
+      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      task.paused = false;
+      task.cancel_requested = false;
+      task.updated_at = new Date().toISOString();
+      if (task.status === 'paused' && !task.running) {
+        task.running = true;
+        runBatchTask(task).catch((err) => {
+          task.status = 'failed'; task.error = (err && err.message) || String(err); task.finished_at = new Date().toISOString();
+        });
+      } else if (task.status === 'paused') task.status = 'running';
+      return batchTaskSummary(task);
+    }
+
+    if (name === 'photo_task_retry') {
+      const task = batchTasks.get(String(args.task_id || ''));
+      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      for (const item of task.items) if (item.status === 'failed' || item.status === 'skipped') {
+        item.status = 'queued'; item.error = null; item.started_at = null; item.finished_at = null;
+      }
+      task.cancel_requested = false; task.paused = false; task.finished_at = null; task.status = 'queued';
+      if (!task.running) {
+        task.running = true;
+        if (args.wait === false) runBatchTask(task).catch(() => {});
+        else await runBatchTask(task);
+      }
+      return batchTaskSummary(task);
+    }
+
+    if (name === 'photo_batch_report') {
+      const task = batchTasks.get(String(args.task_id || ''));
+      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      if (args.directory) {
+        const dir = resolveUserPath(args.directory);
+        const perm = permissionRequire('photo_batch_report', dir, args);
+        if (!perm.ok) return perm;
+        const artifacts = await writeBatchReport(task, dir);
+        task.artifacts = artifacts;
+        return Object.assign({ ok: true }, batchTaskSummary(task), { artifacts });
+      }
+      return Object.assign({ ok: true }, batchTaskSummary(task));
+    }
+
+    if (name === 'photo_search_tools') {
+      const query = String(args.query || '').trim().toLowerCase();
+      const limit = Math.max(1, Math.min(30, Math.round(Number(args.limit) || 12)));
+      const tools = await getTools();
+      const terms = query.split(/[\s,，。;/]+/).filter(Boolean);
+      const ranked = tools.map((tool) => {
+        const hayName = String(tool.name || '').toLowerCase();
+        const hayTitle = String(tool.title || '').toLowerCase();
+        const hayDesc = String(tool.description || '').toLowerCase();
+        let score = query ? 0 : 1;
+        if (query && hayName.includes(query)) score += 12;
+        if (query && hayTitle.includes(query)) score += 8;
+        if (query && hayDesc.includes(query)) score += 4;
+        for (const term of terms) {
+          if (hayName.includes(term)) score += 7;
+          if (hayTitle.includes(term)) score += 4;
+          if (hayDesc.includes(term)) score += 2;
+        }
+        return { tool, score };
+      }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name)).slice(0, limit);
+      return {
+        ok: true, query, count: ranked.length,
+        tools: ranked.map(({ tool }) => ({
+          name: tool.name, title: tool.title, description: tool.description,
+          inputSchema: tool.inputSchema, annotations: tool.annotations, metadata: tool.metadata
+        })),
+        note: '找到工具后先看 metadata.preconditions；修改类任务建议按 preview → measure → edit → verify → rollback 循环执行。'
+      };
+    }
+
+    if (name === 'photo_get_guide') {
+      const task = String(args.task || '').trim().toLowerCase();
+      const guides = [
+        { match: /改字|文字|replace text|ocr/, title: '智能改字 / 锁版式改稿', steps: ['photo_open_image', 'photo_detect_text', 'photo_analyze_text_style', 'photo_snapshot', 'photo_replace_text(auto_style=true, keep_layout=true)', 'photo_assert(text_contains)', 'photo_edit_report', 'photo_export_report'] },
+        { match: /脱敏|隐私|redact|privacy/, title: '发布前隐私脱敏', steps: ['photo_open_image', 'photo_privacy_preview', 'photo_detect_text', 'photo_redact_sensitive', 'photo_strip_metadata', 'photo_assert(text_contains)', 'photo_edit_report', 'photo_export_report'] },
+        { match: /电商|白底|主图|合规|ecommerce/, title: '电商主图合规', steps: ['photo_open_image', 'photo_check_ecommerce_compliance', 'photo_remove_background / photo_replace_background', 'photo_resize_document', 'photo_check_ecommerce_compliance', 'photo_edit_report'] },
+        { match: /批量|batch|流水线|watch/, title: '可观测批量流水线', steps: ['photo_permission_status', 'photo_task_list', 'photo_batch_apply(async=true)', 'photo_task_status', 'photo_task_cancel / photo_task_retry', 'photo_batch_report'] },
+        { match: /选片|best|pick|cull/, title: '选片 2.0', steps: ['photo_pick_best(preset=portrait, include_face=true, include_sequence=true)', 'photo_pick_best(blind=true)', 'photo_write_metadata', 'photo_export_metadata_manifest', 'photo_apply_recipe'] },
+        { match: /证据|报告|receipt|verify|审计/, title: '可验证修改证据包', steps: ['photo_snapshot', '执行修改工具', 'photo_assert(rollback_on_fail=true)', 'photo_edit_report', 'photo_export_report', '失败时 photo_restore_snapshot / photo_goto_history'] },
+        { match: /配方|技能|skill|recipe|workflow/, title: '配方 2.0 / 技能包', steps: ['photo_validate_recipe', 'photo_permission_status', 'photo_apply_recipe', 'photo_batch_apply', 'photo_export_skill_pack'] },
+        { match: /raw|psd|lightroom|xmp|互通/, title: 'RAW / PSD / XMP 桥接', steps: ['photo_probe_raw_tools', 'photo_import_raw / photo_import_psd', 'photo_export_psd', 'photo_write_metadata', 'photo_read_metadata'] },
+        { match: /生成|comfy|ollama|lm studio|文生图|重绘|generation/, title: '本机生成模型桥接', steps: ['photo_probe_generation', '确认 safety.local 与模型许可证', 'photo_generate_layer', 'photo_list_candidates', 'photo_compare_candidates', 'photo_select_candidate'] }
+      ];
+      const picked = guides.find((g) => g.match.test(task)) || { title: '可验证编辑标准循环', steps: ['photo_open_image', 'photo_get_document_state', 'photo_snapshot', '编辑工具', 'photo_inspect / photo_assert / photo_diff', 'photo_edit_report', 'photo_export_image', 'photo_export_report'] };
+      return {
+        ok: true, task, title: picked.title, recommended_steps: picked.steps,
+        safety: [
+          '默认 draft 模式不覆盖原文件；需要覆盖时先切 approval 并获取 approval_token。',
+          '先预览/测量再修改；修改后用 photo_assert 验证，失败用 photo_restore_snapshot 或 photo_goto_history 回滚。',
+          'AI 生成结果默认作为新图层/候选，不覆盖原始像素。'
+        ],
+        loop: ['preview', 'measure', 'edit', 'verify', 'report', 'rollback-if-needed']
+      };
+    }
 
     if (name === 'photo_open_image') {
       const p = resolveUserPath(args.path);
@@ -158,10 +563,12 @@ function createMcpCore(options) {
       if (ext === '.pstudio') {
         let json;
         try { json = JSON.parse(await fsp.readFile(p, 'utf8')); } catch (err) { return { ok: false, error: '无法解析 .pstudio 项目：' + (err && err.message || err) }; }
+        permission.source_path = p;
         return await execute('window.PhotoStudioMcp.openProjectData(' + JSON.stringify({ json, filePath: p, name: path.basename(p) }) + ')');
       }
       if (ext === '.psd') return await callTool('photo_import_psd', { path: p });
       const img = await fileToDataUrl(p);
+      permission.source_path = p;
       return await execute('window.PhotoStudioMcp.openImage(' + JSON.stringify({ dataUrl: img.dataUrl, name: path.basename(p), filePath: p }) + ')');
     }
 
@@ -173,6 +580,8 @@ function createMcpCore(options) {
       if (fmt !== 'png' && fmt !== 'jpeg') return { ok: false, error: 'format 只能是 png 或 jpeg。' };
       let out = target;
       if (!path.extname(out)) out += fmt === 'jpeg' ? '.jpg' : '.png';
+      const perm = permissionRequire('photo_export_image', out, args);
+      if (!perm.ok) return perm;
       const data = await execute('window.PhotoStudioMcp.exportData(' + JSON.stringify(fmt) + ')');
       if (!data || data.ok === false) return data || { ok: false, error: '无法生成导出图片。' };
       const written = await writeDataUrl(out, data.dataUrl);
@@ -215,6 +624,15 @@ function createMcpCore(options) {
       return await execute('window.PhotoStudioMcp.call(' + JSON.stringify(name) + ',' + JSON.stringify(payload) + ')');
     }
 
+    if (name === 'photo_import_generated_layer') {
+      if (!args.image_path) return { ok: false, error: 'photo_import_generated_layer 需要 image_path（生成结果的本地图片路径）。' };
+      const p = resolveUserPath(args.image_path);
+      const img = await fileToDataUrl(p);
+      const payload = Object.assign({}, args, { _imageDataUrl: img.dataUrl, _imageName: path.basename(p) });
+      delete payload.image_path;
+      return await execute('window.PhotoStudioMcp.call(' + JSON.stringify(name) + ',' + JSON.stringify(payload) + ')');
+    }
+
     if (name === 'photo_new_document') {
       const payload = { name: args.name, width: args.width, height: args.height, background: args.background };
       return await execute('window.PhotoStudioMcp.newDocument(' + JSON.stringify(payload) + ')');
@@ -228,20 +646,26 @@ function createMcpCore(options) {
       if (!args.path) return { ok: false, error: 'photo_save_project 需要 path（.pstudio 的绝对路径）。' };
       let out = resolveUserPath(args.path);
       if (path.extname(out).toLowerCase() !== '.pstudio') out += '.pstudio';
+      const perm = permissionRequire('photo_save_project', out, args);
+      if (!perm.ok) return perm;
       const payload = await execute('window.PhotoStudioMcp.serializeActiveProject()');
       if (!payload || payload.ok === false) return payload || { ok: false, error: '无法序列化当前文档。' };
       await fsp.mkdir(path.dirname(out), { recursive: true });
       await fsp.writeFile(out, payload.json, 'utf8');
       await execute('window.PhotoStudioMcp.noteProjectSaved(' + JSON.stringify({ path: out, name: path.basename(out) }) + ')');
+      permission.source_path = out;
       return { ok: true, path: out, bytes: Buffer.byteLength(payload.json), width: payload.width, height: payload.height };
     }
 
     if (name === 'photo_import_psd') {
       if (!args.path) return { ok: false, error: 'photo_import_psd 需要 path。' };
       const p = resolveUserPath(args.path);
+      permission.source_path = p;
       let mod; try { mod = require('./psd'); } catch (err) { return { ok: false, error: 'PSD 模块不可用：' + (err && err.message || err) }; }
       let r;
-      try { r = await mod.readPsdFile(p); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      try {
+        r = await mod.readPsdFile(p, { preserveStructure: args.preserve_structure !== false });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
       if (!r || r.ok === false) return r || { ok: false, error: 'PSD 读取失败。' };
       return await execute('window.PhotoStudioMcp.openPsdDocument(' + JSON.stringify(Object.assign({}, r, { filePath: p, fileName: path.basename(p) })) + ')');
     }
@@ -249,10 +673,298 @@ function createMcpCore(options) {
     if (name === 'photo_export_psd') {
       if (!args.path) return { ok: false, error: 'photo_export_psd 需要 path。' };
       const out = resolveUserPath(args.path);
+      const perm = permissionRequire('photo_export_psd', out, args);
+      if (!perm.ok) return perm;
       const payload = await execute('window.PhotoStudioMcp.exportPsdPayload()');
       if (!payload || payload.ok === false) return payload || { ok: false, error: '无法取得当前文档图层。' };
+      if (args.preserve_structure === false) {
+        delete payload.structure;
+        payload.preserveStructure = false;
+      }
       let mod; try { mod = require('./psd'); } catch (err) { return { ok: false, error: 'PSD 模块不可用：' + (err && err.message || err) }; }
       try { return await mod.writePsdFile(out, payload); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+
+    if (name === 'photo_export_report') {
+      if (!args.report_id) return { ok: false, error: 'photo_export_report 需要 report_id。' };
+      if (!args.directory) return { ok: false, error: 'photo_export_report 需要 directory（绝对目录路径）。' };
+      const dir = resolveUserPath(args.directory);
+      const perm = permissionRequire('photo_export_report', dir, args);
+      if (!perm.ok) return perm;
+      const safeName = String(args.name || '').trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 80);
+      const bundle = await execute('window.PhotoStudioMcp.exportEvidence(' + JSON.stringify(String(args.report_id)) + ')');
+      if (!bundle || bundle.ok === false) return bundle || { ok: false, error: '无法读取证据包。' };
+      await fsp.mkdir(dir, { recursive: true });
+      const files = [];
+      const write = async (suffix, data, mime) => {
+        const target = path.join(dir, (safeName || bundle.filename) + suffix);
+        await writeFileAtomic(target, data);
+        const st = await fsp.stat(target);
+        files.push({ path: target, bytes: st.size, mime });
+        return target;
+      };
+      const jsonPath = await write('.json', bundle.json, 'application/json');
+      const htmlPath = await write('.html', bundle.html, 'text/html');
+      const beforePath = await write('.before.png', dataUrlToBuffer(bundle.images.before).buf, 'image/png');
+      const afterPath = await write('.after.png', dataUrlToBuffer(bundle.images.after).buf, 'image/png');
+      const diffPath = await write('.diff.png', dataUrlToBuffer(bundle.images.diff).buf, 'image/png');
+      return { ok: true, report_id: args.report_id, directory: dir, files, json: jsonPath, html: htmlPath, before: beforePath, after: afterPath, diff: diffPath };
+    }
+
+    if (name === 'photo_probe_raw_tools') {
+      let raw;
+      try { raw = require('./raw-bridge'); } catch (err) { return { ok: false, error: 'RAW 桥接模块不可用：' + ((err && err.message) || err) }; }
+      try {
+        return { ok: true, tools: await raw.probeTools(), guidance: raw.rawBridgeGuidance() };
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+
+    if (name === 'photo_import_raw') {
+      if (!args.path) return { ok: false, error: 'photo_import_raw 需要 path（RAW 文件路径）。' };
+      let raw;
+      try { raw = require('./raw-bridge'); } catch (err) { return { ok: false, error: 'RAW 桥接模块不可用：' + ((err && err.message) || err) }; }
+      const input = resolveUserPath(args.path);
+      const toolId = String(args.tool || 'rawtherapee').toLowerCase();
+      const format = String(args.format || (toolId === 'dcraw' ? 'tiff' : 'png')).toLowerCase();
+      let plan;
+      try {
+        plan = raw.buildConversionPlan(toolId, {
+          input,
+          output: args.output ? resolveUserPath(args.output) : undefined,
+          outputDir: args.output_dir ? resolveUserPath(args.output_dir) : undefined,
+          format,
+          profile: args.profile ? resolveUserPath(args.profile) : undefined,
+          width: args.width,
+          height: args.height,
+          overwrite: args.overwrite === true
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      const perm = permissionRequireFresh('photo_import_raw', plan.output, args, { sourcePath: input });
+      if (!perm.ok) return perm;
+      let converted;
+      try {
+        const executableOverrides = args.tool_path
+          ? { [toolId]: resolveUserPath(args.tool_path) }
+          : undefined;
+        converted = await raw.convertRaw({
+          tool: toolId,
+          input,
+          output: plan.output,
+          format: plan.format,
+          profile: args.profile ? resolveUserPath(args.profile) : undefined,
+          width: args.width,
+          height: args.height,
+          overwrite: args.overwrite === true,
+          executableOverrides
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      if (!converted || converted.ok === false) return converted || { ok: false, error: 'RAW 转换失败。' };
+      if (args.open === false) return converted;
+      if (converted.format === 'tiff') {
+        return Object.assign({}, converted, {
+          opened: false,
+          open_skipped: 'PhotoStudio 当前直接支持 PNG/JPEG/WebP/GIF/BMP；TIFF 已保留在磁盘，未自动打开。'
+        });
+      }
+      const opened = await callTool('photo_open_image', { path: converted.output });
+      return Object.assign({}, converted, { opened: opened && opened.ok !== false, document: opened });
+    }
+
+    if (name === 'photo_read_metadata') {
+      if (!args.path) return { ok: false, error: 'photo_read_metadata 需要 path。' };
+      let metadataMod;
+      try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
+      const p = resolveUserPath(args.path);
+      try {
+        const result = await metadataMod.readMetadata(p, {
+          sidecarPath: args.sidecar_path ? resolveUserPath(args.sidecar_path) : undefined,
+          embeddedOnly: args.embedded_only === true
+        });
+        const bytes = await fsp.readFile(p);
+        return Object.assign({}, result, {
+          imageSha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+          imageBytes: bytes.length
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+
+    if (name === 'photo_write_metadata') {
+      if (!args.path || !isObj(args.metadata)) return { ok: false, error: 'photo_write_metadata 需要 path 与 metadata 对象。' };
+      let metadataMod;
+      try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
+      const source = resolveUserPath(args.path);
+      const embed = args.embed === true;
+      const target = embed
+        ? (args.output ? resolveUserPath(args.output) : source)
+        : (args.sidecar_path ? resolveUserPath(args.sidecar_path) : metadataMod.sidecarPathFor(source));
+      const perm = permissionRequireFresh('photo_write_metadata', target, args, { sourcePath: source });
+      if (!perm.ok) return perm;
+      try {
+        return await metadataMod.writeMetadata(source, args.metadata, {
+          embed,
+          output: embed ? target : undefined,
+          sidecarPath: embed ? undefined : target,
+          overwrite: args.overwrite === true
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+
+    if (name === 'photo_strip_metadata') {
+      if (!args.path) return { ok: false, error: 'photo_strip_metadata 需要 path。' };
+      let metadataMod;
+      try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
+      const source = resolveUserPath(args.path);
+      const parsed = path.parse(source);
+      const target = args.output
+        ? resolveUserPath(args.output)
+        : path.join(parsed.dir, parsed.name + '-privacy' + parsed.ext);
+      const perm = permissionRequireFresh('photo_strip_metadata', target, args, { sourcePath: source });
+      if (!perm.ok) return perm;
+      try {
+        return await metadataMod.stripMetadata(source, { output: target, overwrite: args.overwrite === true });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+
+    if (name === 'photo_privacy_preview') {
+      let metadataValue = isObj(args.metadata) ? args.metadata : null;
+      let source = null;
+      if (!metadataValue && args.path) {
+        let metadataMod;
+        try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
+        const p = resolveUserPath(args.path);
+        try {
+          const read = await metadataMod.readMetadata(p);
+          metadataValue = read.metadata;
+          source = { path: p, metadataSource: read.source, sidecarPath: read.sidecarPath };
+        } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      }
+      if (!metadataValue) return { ok: false, error: 'photo_privacy_preview 需要 metadata 对象或 path。' };
+      const sanitized = Platform.privacyPreview(metadataValue);
+      const removed = Object.keys(metadataValue).filter((key) => !(key in sanitized));
+      return {
+        ok: true,
+        source,
+        preview: sanitized,
+        removed_fields: removed,
+        risk_summary: {
+          sensitive_fields: removed.length,
+          has_location: Object.keys(metadataValue).some((key) => /gps|location/i.test(key)),
+          has_device: Object.keys(metadataValue).some((key) => /exif|device|serial|camera/i.test(key)),
+          has_thumbnail: Object.keys(metadataValue).some((key) => /thumb/i.test(key))
+        },
+        note: '这是预览；真正发布前请对图片副本调用 photo_strip_metadata。'
+      };
+    }
+
+    if (name === 'photo_export_metadata_manifest') {
+      if (!args.path) return { ok: false, error: 'photo_export_metadata_manifest 需要 path。' };
+      let metadataMod;
+      try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
+      const target = resolveUserPath(args.path);
+      const perm = permissionRequireFresh('photo_export_metadata_manifest', target, args);
+      if (!perm.ok) return perm;
+      let items = Array.isArray(args.items) ? args.items.slice() : [];
+      if (Array.isArray(args.paths) && args.paths.length) {
+        for (const rawPath of args.paths) {
+          const p = resolveUserPath(rawPath);
+          const read = await metadataMod.readMetadata(p);
+          items.push({ filePath: p, metadata: read.metadata });
+        }
+      }
+      if (!items.length) return { ok: false, error: '需要 items 或 paths 至少一项。' };
+      try {
+        return await metadataMod.writeManifest(target, items, args.format);
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+
+    if (name === 'photo_probe_generation') {
+      let gen;
+      try { gen = require('./generation-bridge'); } catch (err) { return { ok: false, error: '生成桥接模块不可用：' + ((err && err.message) || err) }; }
+      let context;
+      try {
+        context = gen.providerContext(args.provider, {
+          baseUrl: args.base_url || undefined
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      const perm = networkPermission('photo_probe_generation', args, context);
+      if (!perm.ok) return perm;
+      return await gen.probeProvider(args.provider, {
+        baseUrl: args.base_url || undefined,
+        apiKey: args.api_key,
+        headers: args.headers,
+        timeoutMs: args.timeout_ms
+      });
+    }
+
+    if (name === 'photo_generate_layer') {
+      let gen;
+      try { gen = require('./generation-bridge'); } catch (err) { return { ok: false, error: '生成桥接模块不可用：' + ((err && err.message) || err) }; }
+      let context;
+      try {
+        context = gen.providerContext(args.provider, {
+          baseUrl: args.base_url || undefined
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      const perm = networkPermission('photo_generate_layer', args, context);
+      if (!perm.ok) return perm;
+      let generated;
+      try {
+        generated = await gen.submitGeneration(args.provider, {
+          model: args.model,
+          prompt: args.prompt,
+          workflow: args.workflow,
+          image: args.image,
+          width: args.width,
+          height: args.height,
+          steps: args.steps,
+          seed: args.seed,
+          clientId: args.client_id
+        }, {
+          baseUrl: args.base_url || undefined,
+          apiKey: args.api_key,
+          headers: args.headers,
+          timeoutMs: args.timeout_ms,
+          pollIntervalMs: args.poll_interval_ms,
+          pollTimeoutMs: args.poll_timeout_ms
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      if (!generated || generated.ok === false) return generated || { ok: false, error: '生成请求失败。' };
+      if (!generated.artifacts || !generated.artifacts.length) {
+        return Object.assign({}, generated, {
+          ok: false,
+          error: '后端响应成功，但没有返回可物化的图片。请检查模型是否支持图像输出，或调整 workflow。'
+        });
+      }
+      const artifact = generated.artifacts[0];
+      const mimeExt = /jpeg|jpg/i.test(artifact.mime) ? '.jpg' : /webp/i.test(artifact.mime) ? '.webp' : '.png';
+      const target = args.output_path
+        ? resolveUserPath(args.output_path)
+        : path.join(os.tmpdir(), 'photostudio-generation-' + process.pid + '-' + crypto.randomBytes(6).toString('hex') + mimeExt);
+      if (args.output_path) {
+        const outPerm = permissionRequireFresh('photo_generate_layer', target, Object.assign({}, args, { _internal_approved: true }));
+        if (!outPerm.ok) return outPerm;
+      }
+      const parsed = dataUrlToBuffer(artifact.dataUrl);
+      await writeFileAtomic(target, parsed.buf);
+      const imported = await callTool('photo_import_generated_layer', {
+        image_path: target,
+        name: args.name || (String(args.provider || 'AI') + ' 生成候选'),
+        model: args.model || null,
+        prompt: args.prompt,
+        seed: generated.requestSummary && generated.requestSummary.seed,
+        license: generated.safety && generated.safety.licenseHint,
+        x: args.x, y: args.y, width: args.width, height: args.height,
+        fit: args.fit, radius: args.radius
+      });
+      return {
+        ok: imported && imported.ok !== false,
+        provider: generated.provider,
+        output_path: target,
+        artifact: { mime: artifact.mime, bytes: artifact.bytes, sha256: artifact.sha256 },
+        safety: generated.safety,
+        request_summary: generated.requestSummary,
+        imported
+      };
     }
 
     if (name === 'photo_pick_best') {
@@ -276,46 +988,341 @@ function createMcpCore(options) {
         if (!r || r.ok === false) return r || { ok: false, error: '无法分析照片：' + ph.name };
         entries.push(r);
       }
-      const payload = { entries };
-      if (args.similar_threshold != null) payload.similarThreshold = args.similar_threshold;
-      const ranked = await execute('window.PhotoStudioMcp.bestPhotoRank(' + JSON.stringify(payload) + ')');
+      let SelectionV2 = null;
+      try { SelectionV2 = require('./selection-v2'); } catch (_) { SelectionV2 = null; }
+      const metadataByPhoto = {};
+      if (Array.isArray(args.metadata)) {
+        for (const item of args.metadata) if (item && item.id) metadataByPhoto[String(item.id)] = item;
+      } else if (isObj(args.metadata)) {
+        for (const key of Object.keys(args.metadata)) metadataByPhoto[String(key)] = args.metadata[key];
+      }
+      const v2Entries = entries.map((e) => ({
+        id: e.id, name: e.name, path: e.path, analysis: e.analysis,
+        faces: args.faces && (args.faces[e.id] || args.faces[e.name]) || undefined,
+        metadata: metadataByPhoto[e.id] || {}
+      }));
+      const ranked = SelectionV2 && args.legacy !== true
+        ? SelectionV2.rankPhotos(v2Entries, {
+            preset: args.preset || 'event',
+            feedback: Array.isArray(args.feedback) ? args.feedback : [],
+            priorWeights: args.prior_weights,
+            styleWeights: args.style_weights
+          })
+        : await (async () => {
+            const payload = { entries };
+            if (args.similar_threshold != null) payload.similarThreshold = args.similar_threshold;
+            return await execute('window.PhotoStudioMcp.bestPhotoRank(' + JSON.stringify(payload) + ')');
+          })();
       if (!ranked || ranked.ok === false) return ranked || { ok: false, error: '无法排名照片。' };
       const best = ranked.ranking[0] || null;
+      const blind = args.blind === true && SelectionV2 ? SelectionV2.createBlindReview(ranked.ranking, { seed: args.blind_seed || args.seed }) : null;
+      let sidecars = null;
+      if (args.write_sidecar === true) {
+        let metadataMod = null;
+        try { metadataMod = require('./metadata'); } catch (_) { metadataMod = null; }
+        if (!metadataMod) return { ok: false, error: 'metadata 模块不可用，无法写 XMP sidecar。' };
+        sidecars = [];
+        for (const r of ranked.ranking) {
+          const decision = r.recommendation || (r.total >= 70 ? 'keep' : r.total >= 50 ? 'review' : 'reject');
+          const meta = Object.assign({}, metadataByPhoto[r.id] || {}, {
+            rating: decision === 'keep' || decision === 'sequence_keep' ? 4 : decision === 'review' ? 2 : 1,
+            label: decision === 'keep' || decision === 'sequence_keep' ? 'Green' : decision === 'review' ? 'Yellow' : 'Red',
+            keywords: ['PhotoStudio', args.preset || 'event', decision],
+            instructions: 'PhotoStudio selection v2: ' + decision
+          });
+          const target = metadataMod.sidecarPathFor(r.path);
+          const perm = permissionRequire('photo_pick_best', target, args);
+          if (!perm.ok) return perm;
+          sidecars.push(await metadataMod.writeSidecar(r.path, meta, { sidecarPath: target }));
+        }
+      }
       return {
         ok: true,
-        count: ranked.count,
-        best: best ? { id: best.id, path: best.path, name: best.name, total: best.total, reasons: best.reasons } : null,
+        count: ranked.ranking.length,
+        preset: ranked.preset || args.preset || 'event',
+        preset_label: ranked.presetLabel || null,
+        best: best ? {
+          id: best.id, path: best.path, name: best.name, total: best.total,
+          reasons: best.reasons, recommendation: best.recommendation || null,
+          protected: Boolean(best.protected)
+        } : null,
         summary: ranked.summary,
-        ranking: ranked.ranking.map((r) => ({
-          rank: r.rank, id: r.id, path: r.path, name: r.name, total: r.total,
-          scores: r.scores, reasons: r.reasons, warnings: r.warnings,
-          similar_to: r.similarTo, width: r.width, height: r.height, tags: r.tags
+        ranking: ranked.ranking.map((r, i) => ({
+          rank: i + 1, id: r.id, path: r.path || (entries.find((e) => e.id === r.id) || {}).path || null,
+          name: r.name, total: r.total,
+          scores: r.base && r.base.scores ? r.base.scores : r.scores,
+          scores_v2: r.scores || null,
+          reasons: r.reasons || [], warnings: r.warnings || [],
+          recommendation: r.recommendation || null, protected: Boolean(r.protected),
+          similar_to: r.similarTo || null, width: r.width || (r.base && r.base.width) || null,
+          height: r.height || (r.base && r.base.height) || null, tags: r.tags || [],
+          faces: r.faces || null, exposure: r.exposure || null,
+          motion_blur_probability: r.motionBlurProbability == null ? null : r.motionBlurProbability,
+          blur_type: r.blurType || null, issues: r.issues || []
         })),
-        groups: ranked.groups,
-        weights: ranked.weights
+        groups: ranked.sequences || ranked.groups || [],
+        weights: ranked.weights,
+        style: ranked.style || null,
+        protected_ids: ranked.protectedIds || [],
+        blind_review: blind,
+        sidecars,
+        next_step_hint: '可用 photo_apply_recipe 把保留照片送入批量处理，或用 photo_write_metadata 写回 XMP/IPTC。'
       };
+    }
+
+    if (name === 'photo_validate_recipe') {
+      const runtimeVariables = Array.isArray(args.runtime_variables)
+        ? args.runtime_variables.map(String)
+        : [];
+      const loaded = await loadRecipe(args, {
+        strict: args.strict === true,
+        runtimeVariables
+      });
+      if (loaded.error) {
+        return {
+          ok: false,
+          error: loaded.error,
+          validation: loaded.validation || null
+        };
+      }
+      return {
+        ok: true,
+        name: loaded.name,
+        description: loaded.description,
+        schema_version: loaded.recipe.schema_version,
+        recipe: loaded.recipe,
+        steps: loaded.steps.length,
+        outputs: loaded.outputs || [],
+        migrated: Boolean(loaded.validation && loaded.validation.migrated),
+        errors: loaded.validation ? loaded.validation.errors : [],
+        warnings: loaded.validation ? loaded.validation.warnings : []
+      };
+    }
+
+    if (name === 'photo_export_skill_pack') {
+      if (!args.output_dir) return { ok: false, error: 'photo_export_skill_pack 需要 output_dir。' };
+      const loaded = await loadRecipe(args);
+      if (loaded.error) return { ok: false, error: loaded.error, validation: loaded.validation || null };
+      const outDir = resolveUserPath(args.output_dir);
+      const perm = permissionRequire('photo_export_skill_pack', outDir, args);
+      if (!perm.ok) return perm;
+      let pack;
+      try {
+        pack = WorkflowPack.createSkillPack({
+          recipe: loaded.recipe,
+          id: args.id,
+          name: args.name || loaded.name,
+          version: args.version,
+          license: args.license,
+          description: args.description || loaded.description,
+          tutorial: args.tutorial,
+          checklist: args.checklist,
+          examples: args.examples,
+          templates: args.templates
+        });
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      const planned = Object.keys(pack.files).map((relative) => ({
+        relative,
+        target: path.resolve(outDir, relative)
+      }));
+      for (const item of planned) {
+        const rel = path.relative(outDir, item.target);
+        if (!rel || rel.startsWith('..' + path.sep) || rel === '..' || path.isAbsolute(rel)) {
+          return { ok: false, error: '技能包包含越界路径：' + item.relative };
+        }
+        if (fs.existsSync(item.target) && args.overwrite !== true) {
+          return { ok: false, error: '技能包目标文件已存在：' + item.target + '；如需覆盖请传入 overwrite:true。' };
+        }
+        if (fs.existsSync(item.target) && permission.mode === 'draft') {
+          return { ok: false, error: '草稿模式禁止覆盖已有技能包文件：' + item.target };
+        }
+      }
+      await fsp.mkdir(outDir, { recursive: true });
+      for (const item of planned) {
+        await writeFileAtomic(item.target, pack.files[item.relative]);
+      }
+      return {
+        ok: true,
+        output_dir: outDir,
+        manifest: pack.manifest,
+        files: planned.map((item) => item.target),
+        file_count: planned.length
+      };
+    }
+
+    if (name === 'photo_validate_skill_pack') {
+      let manifest = isObj(args.manifest) ? args.manifest : null;
+      let files = isObj(args.files) ? args.files : null;
+      let sourceDir = null;
+      if (args.path) {
+        const p = resolveUserPath(args.path);
+        const stat = await fsp.stat(p).catch(() => null);
+        if (!stat) return { ok: false, error: '技能包路径不存在：' + p };
+        if (stat.isDirectory()) {
+          sourceDir = p;
+          const manifestPath = path.join(p, 'skill-pack.json');
+          try { manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')); }
+          catch (err) { return { ok: false, error: '无法读取 skill-pack.json：' + ((err && err.message) || err) }; }
+        } else {
+          try { manifest = JSON.parse(await fsp.readFile(p, 'utf8')); }
+          catch (err) { return { ok: false, error: '无法读取技能包清单：' + ((err && err.message) || err) }; }
+          sourceDir = path.dirname(p);
+        }
+      }
+      if (!manifest) return { ok: false, error: '需要 path，或 manifest/files 对象。' };
+      if (!files && sourceDir) {
+        files = {};
+        const declared = Array.isArray(manifest.files) ? manifest.files : [];
+        for (const relative of declared) {
+          const rel = String(relative || '');
+          const target = path.resolve(sourceDir, rel);
+          const check = path.relative(sourceDir, target);
+          if (!rel || check.startsWith('..' + path.sep) || check === '..' || path.isAbsolute(check)) {
+            return { ok: false, error: '技能包清单包含越界路径：' + rel };
+          }
+          try { files[rel] = await fsp.readFile(target, 'utf8'); }
+          catch (_) { /* validateSkillPack will report the missing file */ }
+        }
+      }
+      try {
+        const checked = WorkflowPack.validateSkillPack({ manifest, files: files || {} });
+        return Object.assign({ ok: checked.ok, path: sourceDir }, checked);
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
     }
 
     if (name === 'photo_apply_recipe') {
       const loaded = await loadRecipe(args);
       if (loaded.error) return { ok: false, error: loaded.error };
+      const recipe = loaded.recipe;
       const vars = Object.assign({}, loaded.vars, isObj(args.vars) ? args.vars : {});
-      try { const st0 = await callTool('photo_get_document_state', {}); if (st0 && st0.ok !== false) { vars.doc_width = st0.width; vars.doc_height = st0.height; } } catch (_) { /* optional */ }
+      let st0 = null;
+      try { st0 = await callTool('photo_get_document_state', {}); if (st0 && st0.ok !== false) { vars.doc_width = st0.width; vars.doc_height = st0.height; } } catch (_) { /* optional */ }
+      if (st0 && recipe.inputs) {
+        const inputCheck = WorkflowPack.validateInput(recipe.inputs, {
+          input: {
+            width: st0.width,
+            height: st0.height,
+            bytes: null,
+            format: 'image'
+          }
+        });
+        if (!inputCheck.ok) return { ok: false, error: '配方前置检查失败：' + inputCheck.errors.join('；'), validation: inputCheck };
+      }
+      const perms = recipe.permissions || {};
+      const approvalRequired = Boolean((recipe.approval && recipe.approval.required) || loaded.steps.some((s) => s && s.approval === true));
+      if (approvalRequired && args.approved !== true) {
+        return {
+          ok: false, pending_approval: true,
+          error: '该配方包含人工确认节点。审阅步骤后以 approved:true 重新运行。',
+          recipe: loaded.name, approval: recipe.approval || { required: true },
+          steps_preview: loaded.steps.map((s, i) => ({ i, tool: s.tool, args: s.args || {} }))
+        };
+      }
+      let beforeSnapshot = null;
+      if (st0 && (recipe.on_fail === 'rollback' || (recipe.assertions && recipe.assertions.length) || (recipe.report && recipe.report.enabled !== false))) {
+        beforeSnapshot = await callTool('photo_snapshot', { name: '配方运行前 · ' + (loaded.name || '未命名') });
+      }
       const results = [];
+      let rolledBack = false;
+      const rollback = async () => {
+        if (beforeSnapshot && beforeSnapshot.snapshot_id && !rolledBack) {
+          const rr = await callTool('photo_restore_snapshot', { snapshot_id: beforeSnapshot.snapshot_id });
+          rolledBack = Boolean(rr && rr.ok !== false);
+        }
+      };
       for (let i = 0; i < loaded.steps.length; i++) {
-        const st = substituteVars(loaded.steps[i] || {}, vars) || {};
+        const rawStep = loaded.steps[i] || {};
+        if (rawStep.when != null) {
+          let run = true;
+          try { run = WorkflowPack.evaluateCondition(String(rawStep.when), vars); }
+          catch (_) { run = evalWorkflowCondition(rawStep.when, vars); }
+          if (!run) { results.push({ i, tool: rawStep.tool || '', ok: true, skipped: true, reason: 'condition_false' }); continue; }
+        }
+        const st = WorkflowPack.interpolate(rawStep, vars) || {};
         const tool = String(st.tool || st.name || '');
-        if (!tool) { results.push({ i, tool: '', ok: false, error: 'step 缺少 tool' }); break; }
+        if (!tool) { results.push({ i, tool: '', ok: false, error: 'step 缺少 tool' }); if (recipe.on_fail === 'rollback') await rollback(); break; }
         const targs = isObj(st.args) ? st.args : {};
         const tname = tool.startsWith('photo_') ? tool : 'photo_' + tool;
+        if (Array.isArray(perms.deniedTools) && perms.deniedTools.includes(tname)) {
+          results.push({ i, tool: tname, ok: false, error: '配方权限拒绝该工具：' + tname });
+          if (recipe.on_fail === 'rollback') await rollback();
+          break;
+        }
+        if (Array.isArray(perms.allowedTools) && perms.allowedTools.length && !perms.allowedTools.includes(tname)) {
+          results.push({ i, tool: tname, ok: false, error: '工具不在配方允许列表：' + tname });
+          if (recipe.on_fail === 'rollback') await rollback();
+          break;
+        }
+        if (perms.network === false && ['photo_probe_generation', 'photo_generate_layer'].includes(tname)) {
+          results.push({ i, tool: tname, ok: false, error: '配方声明 network:false，已拒绝联网生成工具：' + tname });
+          if (recipe.on_fail === 'rollback') await rollback();
+          break;
+        }
+        const fileWriteTools = new Set([
+          'photo_export_image', 'photo_export_psd', 'photo_save_project', 'photo_export_report',
+          'photo_batch_apply', 'photo_import_raw', 'photo_write_metadata', 'photo_strip_metadata',
+          'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack'
+        ]);
+        if (perms.overwrite === false && fileWriteTools.has(tname)) {
+          const explicitOverwrite = targs.overwrite === true;
+          let targetExists = false;
+          if (targs.path && typeof targs.path === 'string') {
+            try { targetExists = fs.existsSync(resolveUserPath(targs.path)); } catch (_) { targetExists = false; }
+          }
+          if (explicitOverwrite || targetExists) {
+            results.push({ i, tool: tname, ok: false, error: '配方声明 overwrite:false，拒绝覆盖已有目标或显式 overwrite:true。' });
+            if (recipe.on_fail === 'rollback') await rollback();
+            break;
+          }
+        }
         let r;
         try { r = await callTool(tname, targs); } catch (err) { r = { ok: false, error: (err && err.message) || String(err) }; }
         if (r && r.layer_id) vars.last_layer_id = r.layer_id;
+        if (r && r.candidate_id) vars.last_candidate_id = r.candidate_id;
         const ok = !(r && r.ok === false);
-        results.push({ i, tool: tname, ok, error: ok ? undefined : (r && r.error) || 'failed' });
-        if (!ok && args.stop_on_error !== false) break;
+        results.push({ i, tool: tname, ok, error: ok ? undefined : (r && r.error) || 'failed', result: ok ? r : undefined });
+        if (ok && Array.isArray(st.assertions) && st.assertions.length) {
+          const ar = await runRecipeAssertions(st.assertions, {
+            vars, result: r, outputs: r && r.path ? [r] : [], steps: results
+          });
+          results[i].assertions = ar;
+          if (ar && ar.ok === false) {
+            results[i].ok = false;
+            results[i].error = '步骤断言失败';
+            if ((st.on_fail || recipe.on_fail) === 'rollback') await rollback();
+            if ((st.on_fail || recipe.on_fail) !== 'continue') break;
+          }
+        }
+        if (!ok) {
+          const policy = st.on_fail || recipe.on_fail || (args.stop_on_error === false ? 'continue' : 'stop');
+          if (policy === 'rollback') await rollback();
+          if (policy !== 'continue') break;
+        }
       }
-      return { ok: results.every((x) => x.ok), recipe: loaded.name, applied: results.filter((x) => x.ok).length, total: loaded.steps.length, steps: results };
+      let assertions = null;
+      let report = null;
+      const failedStep = results.find((x) => x.ok === false);
+      if (!failedStep && Array.isArray(recipe.assertions) && recipe.assertions.length) {
+        assertions = await runRecipeAssertions(recipe.assertions, {
+          vars,
+          steps: results,
+          outputs: results.map((x) => x.result && x.result.path).filter(Boolean)
+        });
+        if (assertions && assertions.ok === false && recipe.on_fail === 'rollback') await rollback();
+      }
+      if (st0 && recipe.report && recipe.report.enabled !== false && !rolledBack) {
+        report = await callTool('photo_edit_report', {
+          title: '配方报告 · ' + (loaded.name || '未命名'),
+          history_step: st0.history_index + results.filter((x) => x.ok && !x.skipped).length
+        });
+      }
+      const ok = !failedStep && (!assertions || assertions.ok !== false);
+      return {
+        ok, recipe: loaded.name, schema_version: recipe.schema_version || 2,
+        applied: results.filter((x) => x.ok && !x.skipped).length, total: loaded.steps.length,
+        steps: results, assertions, report, rolled_back: rolledBack,
+        permissions: perms, approval_required: approvalRequired
+      };
     }
 
     if (name === 'photo_list_templates') {
@@ -347,54 +1354,329 @@ function createMcpCore(options) {
       if (!inputs.length) return { ok: false, error: '没有可处理的输入图片（inputs 或 input_dir）。' };
       if (!args.output_dir) return { ok: false, error: 'photo_batch_apply 需要 output_dir。' };
       const outDir = resolveUserPath(args.output_dir);
+      const perm = permissionRequire('photo_batch_apply', outDir, args);
+      if (!perm.ok) return perm;
       await fsp.mkdir(outDir, { recursive: true });
       const fmt = String(args.format || '').toLowerCase() === 'jpeg' || String(args.format || '').toLowerCase() === 'jpg' ? 'jpeg' : 'png';
-      const ext = fmt === 'jpeg' ? '.jpg' : '.png';
       const outputs = Array.isArray(args.outputs) ? args.outputs : (Array.isArray(loaded.outputs) ? loaded.outputs : [{}]);
-      const results = [];
-      let succeeded = 0, failed = 0;
+      const task = {
+        id: 'task_' + (++batchTaskSeq).toString(36) + '_' + Date.now().toString(36),
+        kind: 'batch_apply',
+        status: 'queued',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        started_at: null,
+        finished_at: null,
+        paused: false,
+        cancel_requested: false,
+        running: false,
+        output_dir: outDir,
+        artifacts: null,
+        args: Object.assign({}, args),
+        loaded,
+        fmt,
+        outputs,
+        inputs,
+        items: []
+      };
       for (let idx = 0; idx < inputs.length; idx++) {
         const inPath = inputs[idx];
-        const stem = path.basename(inPath, path.extname(inPath));
         for (let oi = 0; oi < outputs.length; oi++) {
-          const outSpec = outputs[oi] || {};
-          const vars = Object.assign({}, loaded.vars, { name: stem, stem, filename: path.basename(inPath), index: idx, output_index: oi, suffix: outSpec.suffix || '' }, isObj(args.vars) ? args.vars : {});
-          let failure = null;
-          try {
-            const opened = await callTool('photo_open_image', { path: inPath });
-            if (!opened || opened.ok === false) throw new Error((opened && opened.error) || '打开失败');
-            vars.doc_width = opened.width; vars.doc_height = opened.height;
-            for (const rawStep of loaded.steps) {
-              const st = substituteVars(rawStep, vars) || {};
-              const tool = String(st.tool || st.name || '');
-              if (!tool) throw new Error('recipe step 缺少 tool');
-              const r = await callTool(tool.startsWith('photo_') ? tool : 'photo_' + tool, isObj(st.args) ? st.args : {});
-              if (r && r.layer_id) vars.last_layer_id = r.layer_id;
-              if (r && r.ok === false) throw new Error(r.error || 'step failed: ' + tool);
-            }
-            if (outSpec.width != null || outSpec.height != null) {
-              const r = await callTool('photo_resize_document', { width: outSpec.width, height: outSpec.height, fit: outSpec.fit || 'stretch' });
-              if (r && r.ok === false) throw new Error(r.error || 'resize failed');
-            }
-            const baseTemplate = String(args.name_template || loaded.name_template || '{{stem}}{{suffix}}').replace(/\.(png|jpe?g)$/i, '');
-            const outName = substituteVars(baseTemplate, vars) + ext;
-            const outPath = path.join(outDir, outName);
-            const exp = await callTool('photo_export_image', { path: outPath, format: fmt });
-            if (!exp || exp.ok === false) throw new Error((exp && exp.error) || '导出失败');
-            results.push({ input: inPath, output: outPath, ok: true, width: exp.width, height: exp.height, bytes: exp.bytes });
-            succeeded++;
-          } catch (err) {
-            failure = (err && err.message) || String(err);
-            results.push({ input: inPath, output: null, ok: false, error: failure });
-            failed++;
-          }
-          try { await callTool('photo_close_document', {}); } catch (_) { /* ignore */ }
+          task.items.push({
+            id: 'item_' + (task.items.length + 1),
+            input: inPath,
+            input_index: idx,
+            output_index: oi,
+            output: null,
+            out_spec: outputs[oi] || {},
+            status: 'queued',
+            attempts: 0,
+            error: null,
+            started_at: null,
+            finished_at: null,
+            width: null, height: null, bytes: null
+          });
         }
       }
-      return { ok: failed === 0, total: results.length, succeeded, failed, output_dir: outDir, results };
+      batchTasks.set(task.id, task);
+      if (args.async === true || args.wait === false) {
+        task.running = true;
+        runBatchTask(task).catch((err) => {
+          task.running = false;
+          task.status = 'failed';
+          task.error = (err && err.message) || String(err);
+          task.finished_at = new Date().toISOString();
+        });
+        return { ok: true, async: true, task_id: task.id, task: batchTaskSummary(task) };
+      }
+      task.running = true;
+      await runBatchTask(task);
+      const pub = batchTaskSummary(task);
+      const results = task.items.map((i) => ({
+        input: i.input, output: i.output, ok: i.status === 'succeeded',
+        error: i.status === 'succeeded' ? undefined : (i.error || (i.status === 'skipped' ? 'skipped' : 'failed')),
+        width: i.width, height: i.height, bytes: i.bytes
+      }));
+      return {
+        ok: pub.progress.failed === 0 && pub.status !== 'cancelled' && pub.status !== 'failed',
+        task_id: task.id, status: task.status, total: results.length,
+        succeeded: pub.progress.succeeded, failed: pub.progress.failed + pub.progress.skipped,
+        output_dir: outDir, results, artifacts: task.artifacts, task: pub
+      };
     }
 
     return await execute('window.PhotoStudioMcp.call(' + JSON.stringify(name) + ',' + JSON.stringify(args) + ')');
+  }
+
+  async function runBatchTask(task) {
+    task.running = true;
+    task.started_at = task.started_at || new Date().toISOString();
+    task.updated_at = new Date().toISOString();
+    task.status = task.paused ? 'paused' : 'running';
+    const loaded = task.loaded;
+    const args = task.args || {};
+    const outDir = task.output_dir;
+    const ext = task.fmt === 'jpeg' ? '.jpg' : '.png';
+    const usedOutputs = new Set();
+    const perms = (loaded.recipe && loaded.recipe.permissions) || {};
+    try {
+      for (const item of task.items) {
+        if (item.status !== 'queued') continue;
+        while (task.paused && !task.cancel_requested) {
+          task.status = 'paused';
+          task.updated_at = new Date().toISOString();
+          await sleep(100);
+        }
+        if (task.cancel_requested) {
+          item.status = 'skipped';
+          item.error = 'cancelled';
+          item.finished_at = new Date().toISOString();
+          continue;
+        }
+        task.status = 'running';
+        item.status = 'running';
+        item.attempts++;
+        item.started_at = new Date().toISOString();
+        item.error = null;
+        task.updated_at = item.started_at;
+        const inPath = item.input;
+        const stem = path.basename(inPath, path.extname(inPath));
+        const outSpec = item.out_spec || {};
+        const vars = Object.assign({}, loaded.vars, {
+          name: stem, stem, filename: path.basename(inPath),
+          index: item.input_index, output_index: item.output_index,
+          suffix: outSpec.suffix || ''
+        }, isObj(args.vars) ? args.vars : {});
+        try {
+          const opened = await callTool('photo_open_image', { path: inPath });
+          if (!opened || opened.ok === false) throw new Error((opened && opened.error) || '打开失败');
+          vars.doc_width = opened.width;
+          vars.doc_height = opened.height;
+          if (loaded.recipe && loaded.recipe.inputs) {
+            const inputStat = await fsp.stat(inPath);
+            const inputFormat = path.extname(inPath).toLowerCase().replace(/^\./, '');
+            const inputCheck = WorkflowPack.validateInput(loaded.recipe.inputs, {
+              input: {
+                width: opened.width,
+                height: opened.height,
+                bytes: inputStat.size,
+                format: inputFormat,
+                extension: inputFormat,
+                metadata: {}
+              }
+            });
+            if (!inputCheck.ok) throw new Error('配方前置检查失败：' + inputCheck.errors.join('；'));
+          }
+          for (const rawStep of loaded.steps) {
+            const st = WorkflowPack.interpolate(rawStep, vars) || {};
+            if (st.when != null) {
+              let shouldRun = true;
+              try { shouldRun = WorkflowPack.evaluateCondition(String(st.when), vars); }
+              catch (_) { shouldRun = evalWorkflowCondition(st.when, vars); }
+              if (!shouldRun) continue;
+            }
+            const tool = String(st.tool || st.name || '');
+            if (!tool) throw new Error('recipe step 缺少 tool');
+            const toolName = tool.startsWith('photo_') ? tool : 'photo_' + tool;
+            const stepArgs = isObj(st.args) ? st.args : {};
+            if (Array.isArray(perms.deniedTools) && perms.deniedTools.includes(toolName)) {
+              throw new Error('配方权限拒绝该工具：' + toolName);
+            }
+            if (Array.isArray(perms.allowedTools) && perms.allowedTools.length && !perms.allowedTools.includes(toolName)) {
+              throw new Error('工具不在配方允许列表：' + toolName);
+            }
+            if (perms.network === false && ['photo_probe_generation', 'photo_generate_layer'].includes(toolName)) {
+              throw new Error('配方声明 network:false，已拒绝联网生成工具：' + toolName);
+            }
+            if (perms.overwrite === false && stepArgs.overwrite === true) {
+              throw new Error('配方声明 overwrite:false，拒绝步骤中的 overwrite:true。');
+            }
+            const r = await callTool(toolName, stepArgs);
+            if (r && r.layer_id) vars.last_layer_id = r.layer_id;
+            if (r && r.candidate_id) vars.last_candidate_id = r.candidate_id;
+            if (r && r.ok === false) throw new Error(r.error || 'step failed: ' + tool);
+            if (Array.isArray(st.assertions) && st.assertions.length) {
+              const checked = await runRecipeAssertions(st.assertions, {
+                vars,
+                result: r,
+                outputs: r && r.path ? [r] : [],
+                steps: []
+              });
+              if (!checked.ok) throw new Error('步骤断言失败：' + JSON.stringify(checked.checks || []).slice(0, 500));
+            }
+          }
+          const recipeAssertions = [].concat(
+            Array.isArray(loaded.recipe && loaded.recipe.assert) ? loaded.recipe.assert : [],
+            Array.isArray(loaded.recipe && loaded.recipe.assertions) ? loaded.recipe.assertions : []
+          );
+          if (recipeAssertions.length) {
+            const assertion = await runRecipeAssertions(recipeAssertions, {
+              vars, steps: [], outputs: []
+            });
+            if (assertion && assertion.ok === false) throw new Error('配方验收失败：' + JSON.stringify(assertion.checks || []).slice(0, 500));
+          }
+          if (outSpec.width != null || outSpec.height != null) {
+            const r = await callTool('photo_resize_document', { width: outSpec.width, height: outSpec.height, fit: outSpec.fit || 'stretch' });
+            if (r && r.ok === false) throw new Error(r.error || 'resize failed');
+          }
+          const baseTemplate = String(args.name_template || loaded.name_template || '{{stem}}{{suffix}}').replace(/\.(png|jpe?g)$/i, '');
+          const outName = String(WorkflowPack.interpolate(baseTemplate, vars) || '') + ext;
+          const outPath = path.resolve(outDir, outName);
+          const outRel = path.relative(outDir, outPath);
+          if (!outRel || outRel.startsWith('..' + path.sep) || outRel === '..' || path.isAbsolute(outRel)) {
+            throw new Error('输出路径越界：' + outName);
+          }
+          if (usedOutputs.has(outPath)) throw new Error('多个批量项生成了相同输出路径：' + outPath);
+          if (permission.mode === 'draft' && path.resolve(outPath) === path.resolve(inPath)) {
+            throw new Error('草稿模式禁止覆盖输入原图：' + outPath);
+          }
+          if (fs.existsSync(outPath) && perms.overwrite === false) {
+            throw new Error('配方声明 overwrite:false，拒绝覆盖已有输出：' + outPath);
+          }
+          const exp = await callTool('photo_export_image', { path: outPath, format: task.fmt, _internal_approved: true });
+          if (!exp || exp.ok === false) throw new Error((exp && exp.error) || '导出失败');
+          usedOutputs.add(outPath);
+          item.output = outPath;
+          item.width = exp.width;
+          item.height = exp.height;
+          item.bytes = exp.bytes;
+          item.status = 'succeeded';
+          item.finished_at = new Date().toISOString();
+        } catch (err) {
+          item.status = 'failed';
+          item.error = (err && err.message) || String(err);
+          item.finished_at = new Date().toISOString();
+          if (args.stop_on_error !== false) {
+            for (const rest of task.items) {
+              if (rest.status === 'queued') { rest.status = 'skipped'; rest.error = 'stopped after failure'; rest.finished_at = new Date().toISOString(); }
+            }
+            break;
+          }
+        } finally {
+          try { await callTool('photo_close_document', {}); } catch (_) { /* ignore */ }
+          task.updated_at = new Date().toISOString();
+        }
+      }
+      if (task.cancel_requested) task.status = 'cancelled';
+      else if (task.items.some((i) => i.status === 'failed')) task.status = 'failed';
+      else if (task.items.some((i) => i.status === 'skipped')) task.status = task.items.some((i) => i.status === 'succeeded') ? 'partial' : 'cancelled';
+      else task.status = 'succeeded';
+      task.finished_at = new Date().toISOString();
+      task.updated_at = task.finished_at;
+      task.running = false;
+      if (args.report !== false) {
+        try { task.artifacts = await writeBatchReport(task, outDir); }
+        catch (err) { task.report_error = (err && err.message) || String(err); }
+      }
+      return task;
+    } catch (err) {
+      task.status = 'failed';
+      task.error = (err && err.message) || String(err);
+      task.finished_at = new Date().toISOString();
+      task.updated_at = task.finished_at;
+      task.running = false;
+      return task;
+    }
+  }
+
+  function evalWorkflowCondition(condition, vars) {
+    if (typeof condition === 'boolean') return condition;
+    const text = String(condition == null ? '' : condition).trim();
+    if (!text) return true;
+    if (text === 'true') return true;
+    if (text === 'false') return false;
+    const eq = text.match(/^\{\{\s*([A-Za-z0-9_]+)\s*\}\}\s*(==|!=)\s*(.+)$/);
+    if (eq) {
+      const actual = vars && vars[eq[1]] != null ? String(vars[eq[1]]) : '';
+      const expected = String(eq[3] || '').trim().replace(/^['"]|['"]$/g, '');
+      return eq[2] === '==' ? actual === expected : actual !== expected;
+    }
+    const truthy = text.match(/^\{\{\s*([A-Za-z0-9_]+)\s*\}\}$/);
+    if (truthy) {
+      const value = vars && vars[truthy[1]];
+      return !(value == null || value === '' || value === false || value === 0 || value === 'false' || value === '0');
+    }
+    return Boolean(text);
+  }
+
+  function escapeHtmlText(value) {
+    return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  async function writeBatchReport(task, targetDir) {
+    const dir = path.resolve(targetDir || task.output_dir);
+    const assets = path.join(dir, 'batch-report-assets');
+    await fsp.mkdir(assets, { recursive: true });
+    const beforeCache = new Map();
+    const rows = [];
+    for (const item of task.items) {
+      let beforeRel = null;
+      if (!beforeCache.has(item.input_index)) {
+        const inExt = path.extname(item.input).toLowerCase() || '.img';
+        const beforeName = 'before-' + item.input_index + inExt;
+        const beforePath = path.join(assets, beforeName);
+        try { await fsp.copyFile(item.input, beforePath); beforeCache.set(item.input_index, beforeName); beforeRel = beforeName; }
+        catch (_) { beforeCache.set(item.input_index, null); }
+      } else beforeRel = beforeCache.get(item.input_index);
+      let afterRel = null;
+      if (item.status === 'succeeded' && item.output) {
+        const outExt = path.extname(item.output).toLowerCase() || '.png';
+        afterRel = 'after-' + item.id + outExt;
+        try { await fsp.copyFile(item.output, path.join(assets, afterRel)); } catch (_) { afterRel = null; }
+      }
+      rows.push({
+        id: item.id, input: item.input, output: item.output, status: item.status,
+        attempts: item.attempts, error: item.error || null,
+        width: item.width, height: item.height, bytes: item.bytes,
+        before: beforeRel ? 'batch-report-assets/' + beforeRel : null,
+        after: afterRel ? 'batch-report-assets/' + afterRel : null
+      });
+    }
+    const summary = batchTaskPublic(task);
+    const jsonPath = path.join(dir, 'batch-report.json');
+    const htmlPath = path.join(dir, 'batch-report.html');
+    const reportJson = {
+      schema_version: '1.0', generated_at: new Date().toISOString(),
+      task: summary, recipe: task.loaded.name || null,
+      permission_mode: permission.mode, output_dir: dir, items: rows
+    };
+    const htmlRows = rows.map((r) => {
+      const before = r.before ? `<img src="${escapeHtmlText(r.before)}" alt="修改前">` : '<span class="muted">无</span>';
+      const after = r.after ? `<img src="${escapeHtmlText(r.after)}" alt="修改后">` : '<span class="muted">无</span>';
+      const cls = r.status === 'succeeded' ? 'ok' : (r.status === 'failed' ? 'bad' : 'muted');
+      return `<tr><td>${escapeHtmlText(r.id)}</td><td><code>${escapeHtmlText(path.basename(r.input))}</code></td><td class="${cls}">${escapeHtmlText(r.status)}</td><td>${r.width ? r.width + '×' + r.height : '—'}</td><td>${before}</td><td>${after}</td><td>${escapeHtmlText(r.error || '')}</td></tr>`;
+    }).join('');
+    const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>PhotoStudio 批量报告</title><style>body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;background:#f6f7f9;color:#17191c}main{max-width:1400px;margin:auto;padding:28px 20px 60px}h1{margin:0 0 8px}h2{font-size:18px}.muted{color:#667085}.ok{color:#12805c}.bad{color:#d92d20}.card{background:#fff;border:1px solid #d9dde3;border-radius:12px;padding:16px;margin:14px 0}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stat{border:1px solid #d9dde3;border-radius:9px;padding:10px}.stat strong{display:block;font-size:20px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border-bottom:1px solid #d9dde3;text-align:left;vertical-align:top}th{color:#667085}img{display:block;max-width:180px;max-height:120px;object-fit:contain;border:1px solid #d9dde3;border-radius:6px;background:#eee}</style></head><body><main>' +
+      '<h1>PhotoStudio 批量处理报告</h1><p class="muted">任务 ' + escapeHtmlText(task.id) + ' · 配方 ' + escapeHtmlText(task.loaded.name || '未命名') + ' · 权限 ' + escapeHtmlText(permission.mode) + ' · ' + escapeHtmlText(reportJson.generated_at) + '</p>' +
+      '<div class="card"><div class="stats"><div class="stat">状态<strong class="' + (task.status === 'succeeded' ? 'ok' : (task.status === 'failed' ? 'bad' : '')) + '">' + escapeHtmlText(task.status) + '</strong></div>' +
+      '<div class="stat">总数<strong>' + summary.progress.total + '</strong></div><div class="stat">成功<strong>' + summary.progress.succeeded + '</strong></div>' +
+      '<div class="stat">失败<strong>' + summary.progress.failed + '</strong></div><div class="stat">跳过<strong>' + summary.progress.skipped + '</strong></div></div></div>' +
+      '<h2>逐项前后对照</h2><div class="card"><table><thead><tr><th>项</th><th>输入</th><th>状态</th><th>输出尺寸</th><th>修改前</th><th>修改后</th><th>错误</th></tr></thead><tbody>' + htmlRows + '</tbody></table></div>' +
+      '<p class="muted">JSON 机器可读报告：<a href="batch-report.json">batch-report.json</a></p></main></body></html>';
+    await writeFileAtomic(jsonPath, JSON.stringify(reportJson, null, 2));
+    await writeFileAtomic(htmlPath, html);
+    return { directory: dir, json: jsonPath, html: htmlPath, assets_dir: assets, self_contained_folder: true };
   }
 
   async function callToolContent(name, args) {

@@ -30,8 +30,12 @@ jobs:
         run: |
           node scripts/check-links.mjs
           node scripts/check-hygiene.mjs
-      - name: Pure-Node unit tests (HTTP transport, PSD, best photo, filters, updater, tutorials, AI reasoning)
+      - name: Pure-Node unit tests (platform, P1/P2 modules, HTTP transport, PSD, filters, tutorials, AI)
         run: |
+          node tests/test-platform.mjs
+          node tests/test-p1.mjs
+          node tests/test-interop.mjs
+          node tests/test-mcp-p2.mjs
           node tests/test-mcp-http.mjs
           node tests/test-psd.mjs
           node tests/test-best-photo.mjs

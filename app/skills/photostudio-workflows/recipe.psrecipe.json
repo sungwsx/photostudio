@@ -1,0 +1,106 @@
+{
+  "schema_version": 2,
+  "id": "verified-text-edit",
+  "name": "可验证中文改字",
+  "description": "对锁定文字区域原位改字，自动验证文本并导出可回滚的修改证据。",
+  "version": "1.0.0",
+  "author": "PhotoStudio",
+  "license": "MIT",
+  "tags": ["中文", "改字", "可验证", "办公图"],
+  "variables": {
+    "input": {
+      "match": "",
+      "text": "",
+      "outputPath": ""
+    }
+  },
+  "inputs": {
+    "accept": ["png", "jpg", "jpeg", "webp"],
+    "maxBytes": 104857600
+  },
+  "permissions": {
+    "network": false,
+    "overwrite": false,
+    "writeOutsideOutput": false,
+    "allowedTools": [
+      "photo_snapshot",
+      "photo_detect_text",
+      "photo_replace_text",
+      "photo_assert",
+      "photo_edit_report",
+      "photo_export_image",
+      "photo_export_report"
+    ],
+    "deniedTools": [],
+    "maxFiles": 10
+  },
+  "approval": {
+    "required": true,
+    "before": ["export", "overwrite"],
+    "note": "导出新文件前请确认改字结果。"
+  },
+  "steps": [
+    {
+      "id": "baseline",
+      "name": "保存修改前快照",
+      "tool": "photo_snapshot",
+      "args": { "name": "before-verified-text-edit" }
+    },
+    {
+      "id": "ocr",
+      "name": "识别原文字",
+      "tool": "photo_detect_text",
+      "args": {}
+    },
+    {
+      "id": "replace",
+      "name": "原位替换文字",
+      "tool": "photo_replace_text",
+      "args": {
+        "match": "{{input.match}}",
+        "text": "{{input.text}}",
+        "auto_style": true,
+        "keep_layout": true
+      }
+    },
+    {
+      "id": "verify",
+      "name": "验证新文字",
+      "tool": "photo_assert",
+      "args": {
+        "type": "text_contains",
+        "expected": "{{input.text}}",
+        "rollback_on_fail": true
+      }
+    },
+    {
+      "id": "export",
+      "name": "导出新文件",
+      "tool": "photo_export_image",
+      "args": {
+        "path": "{{input.outputPath}}",
+        "format": "png"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_verified",
+      "format": "png"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "equals",
+      "path": "outputs.0.ok",
+      "expected": true,
+      "message": "导出文件必须成功"
+    }
+  ],
+  "report": {
+    "enabled": true,
+    "includeHtml": true,
+    "includeJson": true
+  },
+  "on_fail": "rollback"
+}

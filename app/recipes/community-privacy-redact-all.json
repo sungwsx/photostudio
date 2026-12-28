@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 发布前全量隐私打码",
+  "description": "把截图中所有 OCR 文本块像素化，适合公开前快速处理包含姓名、地址或编号的截图。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["privacy", "redact", "offline"],
+  "steps": [
+    {
+      "tool": "photo_redact_sensitive",
+      "args": {
+        "all": true,
+        "padding": 8,
+        "block_size": 14
+      }
+    }
+  ]
+}

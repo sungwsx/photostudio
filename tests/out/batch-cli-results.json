@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T08:07:50.615Z",
+  "at": "2026-12-28T14:53:52.896Z",
   "passed": 5,
   "failed": 0,
   "total": 5,
@@ -17,7 +17,7 @@
     {
       "name": "all six named outputs exist",
       "ok": true,
-      "detail": "present=6 files=one_1080x1080.png,one_1200x628.png,one_800x800.png,two_1080x1080.png,two_1200x628.png,two_800x800.png"
+      "detail": "present=6 files=batch-report-assets,batch-report.html,batch-report.json,one_1080x1080.png,one_1200x628.png,one_800x800.png,two_1080x1080.png,two_1200x628.png,two_800x800.png"
     },
     {
       "name": "output dimensions match the template (1080×1080)",

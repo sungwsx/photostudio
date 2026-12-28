@@ -78,8 +78,8 @@ try {
   const tl = await request('tools/list');
   const tools = (tl.result && tl.result.tools) || [];
   const names = tools.map((t) => t.name);
-  check('tools/list exposes 55 tools including all 1.1 additions, photo_pick_best and the filter tools', tools.length === 55 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project', 'photo_list_filters', 'photo_apply_filter', 'photo_pick_best'].every((n) => names.includes(n)), 'count=' + tools.length);
-  check('all 55 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 55);
+  check('tools/list exposes 91 tools including verification, P1 and P2 additions', tools.length === 91 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_edit_report', 'photo_permission_status', 'photo_search_tools', 'photo_task_list', 'photo_list_candidates', 'photo_probe_raw_tools', 'photo_privacy_preview', 'photo_probe_generation', 'photo_validate_recipe', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project', 'photo_list_filters', 'photo_apply_filter', 'photo_pick_best'].every((n) => names.includes(n)), 'count=' + tools.length);
+  check('all 91 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 91);
 
   // ---------- A. document model, snapshot/diff, update_text ----------
   const shot = path.join(root, 'tests', 'fixtures', 'sample_board_red_boxes.png');
@@ -231,7 +231,7 @@ try {
 
   // ---------- H. templates, apply_recipe, batch_apply ----------
   const tlT = await call('photo_list_templates');
-  check('photo_list_templates returns the six built-in scene templates', tlT.out.ok === true && tlT.out.templates.length === 6 && tlT.out.templates.some((t) => t.template_id === 'ecommerce-multi-size'), JSON.stringify(tlT.out.templates.map((t) => t.template_id)));
+  check('photo_list_templates returns all built-in and community scene templates', tlT.out.ok === true && tlT.out.templates.length >= 17 && ['ecommerce-multi-size', 'community-ecommerce-white-bg', 'community-privacy-redact-all'].every((id) => tlT.out.templates.some((t) => t.template_id === id)), JSON.stringify(tlT.out.templates.map((t) => t.template_id)));
   const tpl = await call('photo_new_document', { name: 'v11-template', width: 300, height: 200, background: 'white' });
   const ar = await call('photo_apply_recipe', { template_id: 'screenshot-title-bar', vars: { title: '我的标题' } });
   const stAr = await call('photo_get_document_state');
