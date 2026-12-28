@@ -23,6 +23,81 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const WorkflowPack = require('./workflow-pack');
 const Platform = require('./js/platform');
+const generationTasks = require('./generation-tasks');
+
+// Node-side generation task tools (appended to the renderer tool list).
+const GENERATION_TASK_TOOLS = [
+  {
+    name: 'photo_edit_generate',
+    title: '本地生成式编辑（inpaint/扩图/超分/去物）',
+    description: 'Run a task-oriented local generation edit on the active document: edit (img2img), inpaint (region), remove_object (region), outpaint (expand) or upscale (2x/4x). Builds the task prompt + bbox/size plan, sends the current document image to a configured ComfyUI / Ollama / LM Studio / OpenAI-compatible endpoint, imports the result as a new candidate layer (never overwrites original pixels) and returns pixel diff metrics. Remote endpoints require allow_network:true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', enum: ['edit', 'inpaint', 'remove_object', 'outpaint', 'upscale'], description: 'Generation task (default edit).' },
+        prompt: { type: 'string', description: 'User instruction, e.g. "去掉右上角的水印" / "把背景换成纯白" / "换成黄昏光线".' },
+        bbox: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' } }, description: 'Region in document pixels (required for inpaint / remove_object).' },
+        provider: { type: 'string', enum: ['comfyui', 'ollama', 'lmstudio', 'openai-compatible'] },
+        model: { type: 'string' },
+        base_url: { type: 'string' },
+        api_key: { type: 'string' },
+        headers: { type: 'object' },
+        workflow: { type: 'object', description: 'ComfyUI workflow template (supports {{prompt}} / {{seed}} / {{width}} / {{height}} / {{image}}).' },
+        image: { type: 'string', description: 'Optional input image data URL; defaults to the active document PNG.' },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        steps: { type: 'number' },
+        seed: { type: 'number' },
+        scale: { type: 'number', description: 'upscale factor (default 2).' },
+        pad: { type: 'number', description: 'outpaint padding ratio per side (default 0.25).' },
+        allow_network: { type: 'boolean' },
+        timeout_ms: { type: 'number' },
+        name: { type: 'string' }
+      },
+      required: ['provider']
+    }
+  },
+  {
+    name: 'photo_generate_candidates',
+    title: '多模型并排生成候选',
+    description: 'Run the same prompt against 2–6 generation targets (different models/providers) side by side, import every result as a candidate layer, and return a comparison table with per-candidate pixel diff metrics (changed_pixels / changed_fraction / bbox). Use photo_list_candidates / photo_select_candidate / photo_compare_candidates to pick the winner. Remote endpoints require allow_network:true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        targets: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              provider: { type: 'string', enum: ['comfyui', 'ollama', 'lmstudio', 'openai-compatible'] },
+              model: { type: 'string' },
+              base_url: { type: 'string' },
+              api_key: { type: 'string' },
+              headers: { type: 'object' },
+              workflow: { type: 'object' },
+              name: { type: 'string' }
+            },
+            required: ['provider']
+          },
+          description: '2–6 targets, each { provider, model, base_url?, workflow?, name? }.'
+        },
+        provider: { type: 'string', enum: ['comfyui', 'ollama', 'lmstudio', 'openai-compatible'], description: 'Shorthand when using models[] instead of targets[].' },
+        models: { type: 'array', items: { type: 'string' }, description: 'Shorthand model list for one provider.' },
+        base_url: { type: 'string' },
+        prompt: { type: 'string' },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        steps: { type: 'number' },
+        seed: { type: 'number' },
+        image: { type: 'string' },
+        with_document: { type: 'boolean', description: 'Send the active document as img2img input (default true when a document is open).' },
+        allow_network: { type: 'boolean' },
+        timeout_ms: { type: 'number' }
+      },
+      required: ['prompt']
+    }
+  }
+];
 
 const PROTOCOL_VERSION = '2025-06-18';
 const PACKAGE_VERSION = require('./package.json').version;
@@ -55,6 +130,7 @@ const DESTRUCTIVE_TOOLS = new Set([
   'photo_import_generated_layer', 'photo_restore_snapshot', 'photo_goto_history',
   'photo_import_raw', 'photo_write_metadata', 'photo_strip_metadata',
   'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack'
+  , 'photo_edit_generate', 'photo_generate_candidates'
 ]);
 const UNDOABLE_TOOLS = new Set([
   'photo_apply_adjustment', 'photo_apply_filter', 'photo_set_layer_properties', 'photo_add_layer',
@@ -66,6 +142,7 @@ const UNDOABLE_TOOLS = new Set([
   'photo_replace_background', 'photo_replace_text', 'photo_redact_sensitive',
   'photo_replace_region_with_image', 'photo_replace_red_boxes_with_image', 'photo_restore_snapshot',
   'photo_import_generated_layer', 'photo_generate_layer'
+  , 'photo_edit_generate', 'photo_generate_candidates'
 ]);
 
 function toolCatalogMeta(tool) {
@@ -373,8 +450,11 @@ function createMcpCore(options) {
 
   function getTools() {
     if (!toolsPromise) {
-      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) =>
-        (Array.isArray(tools) ? tools : []).map((tool) => {
+      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) => {
+        const list = Array.isArray(tools) ? tools.slice() : [];
+        const have = new Set(list.map((t) => t && t.name));
+        for (const def of GENERATION_TASK_TOOLS) if (!have.has(def.name)) list.push(def);
+        return list.map((tool) => {
           const meta = toolCatalogMeta(tool);
           return Object.assign({}, tool, {
             annotations: Object.assign({}, tool.annotations || {}, {
@@ -385,10 +465,157 @@ function createMcpCore(options) {
             }),
             metadata: meta
           });
-        })
-      );
+        });
+      });
     }
     return toolsPromise;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 生成任务层：inpaint/outpaint/upscale/remove_object + 多模型并排      */
+  /* ------------------------------------------------------------------ */
+
+  async function captureActivePng() {
+    const exp = await execute('window.PhotoStudioMcp.exportData("png")');
+    if (!exp || exp.ok === false || !exp.dataUrl) throw new Error((exp && exp.error) || '无法导出当前文档。');
+    const m = String(exp.dataUrl).match(/^data:([^;,]+)?(?:;[^,]*)?;base64,(.*)$/s);
+    if (!m) throw new Error('导出数据无效。');
+    return Buffer.from(m[2], 'base64');
+  }
+
+  async function importGeneratedArtifact(artifact, importArgs) {
+    const mimeExt = /jpeg|jpg/i.test(artifact.mime) ? '.jpg' : /webp/i.test(artifact.mime) ? '.webp' : '.png';
+    const target = path.join(os.tmpdir(), 'photostudio-gen-' + process.pid + '-' + crypto.randomBytes(5).toString('hex') + mimeExt);
+    const parsed = dataUrlToBuffer(artifact.dataUrl);
+    await writeFileAtomic(target, parsed.buf);
+    const imported = await callTool('photo_import_generated_layer', Object.assign({ image_path: target }, importArgs));
+    return { target, parsed, imported };
+  }
+
+  async function editGenerateTool(args) {
+    let genMod;
+    try { genMod = require('./generation-bridge'); } catch (err) { return { ok: false, error: '生成桥接模块不可用：' + ((err && err.message) || err) }; }
+    let st = null;
+    try { st = await callTool('photo_get_document_state', {}); } catch (_) { /* optional */ }
+    const plan = generationTasks.planEditTask({
+      task: args.task || 'edit', prompt: args.prompt, bbox: args.bbox,
+      width: args.width, height: args.height,
+      docWidth: st && st.width, docHeight: st && st.height,
+      scale: args.scale, pad: args.pad
+    });
+    if (!plan.ok) return plan;
+    let context;
+    try { context = genMod.providerContext(args.provider, { baseUrl: args.base_url || undefined }); }
+    catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    const perm = networkPermission('photo_edit_generate', args, context);
+    if (!perm.ok) return perm;
+    let image = args.image;
+    let basePng = null;
+    if (!image) {
+      try { basePng = await captureActivePng(); image = 'data:image/png;base64,' + basePng.toString('base64'); }
+      catch (err) { return { ok: false, error: '无法读取当前文档作为图生图输入：' + ((err && err.message) || err) }; }
+    }
+    let generated;
+    try {
+      generated = await genMod.submitGeneration(args.provider, {
+        model: args.model, prompt: plan.prompt, workflow: args.workflow, image,
+        width: plan.width, height: plan.height, steps: args.steps, seed: args.seed, clientId: args.client_id
+      }, {
+        baseUrl: args.base_url || undefined, apiKey: args.api_key, headers: args.headers,
+        timeoutMs: args.timeout_ms, pollIntervalMs: args.poll_interval_ms, pollTimeoutMs: args.poll_timeout_ms
+      });
+    } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    if (!generated || generated.ok === false) return generated || { ok: false, error: '生成请求失败。' };
+    if (!generated.artifacts || !generated.artifacts.length) {
+      return Object.assign({}, generated, { ok: false, error: '后端响应成功，但没有返回可物化的图片。请检查模型是否支持图像输出，或调整 workflow。' });
+    }
+    const artifact = generated.artifacts[0];
+    const imp = await importGeneratedArtifact(artifact, {
+      name: args.name || ((args.model || args.provider) + ' · ' + plan.label),
+      model: args.model || null, prompt: plan.prompt,
+      seed: generated.requestSummary && generated.requestSummary.seed,
+      license: generated.safety && generated.safety.licenseHint,
+      fit: args.fit
+    });
+    let diff = null;
+    if (basePng) { try { diff = generationTasks.diffCandidate(basePng, imp.parsed.buf); } catch (_) { /* optional */ } }
+    const imported = imp.imported;
+    return {
+      ok: Boolean(imported && imported.ok !== false),
+      task: plan.task, label: plan.label, plan,
+      provider: generated.provider,
+      output_path: imp.target,
+      artifact: { mime: artifact.mime, bytes: artifact.bytes, sha256: artifact.sha256 },
+      safety: generated.safety, request_summary: generated.requestSummary,
+      diff,
+      candidate_id: imported && imported.candidate_id,
+      layer_id: imported && imported.layer_id,
+      error: imported && imported.ok === false ? imported.error : undefined
+    };
+  }
+
+  async function generateCandidatesTool(args) {
+    let genMod;
+    try { genMod = require('./generation-bridge'); } catch (err) { return { ok: false, error: '生成桥接模块不可用：' + ((err && err.message) || err) }; }
+    const t = generationTasks.multiModelTargets(args);
+    if (!t.ok) return t;
+    const prompt = String(args.prompt == null ? '' : args.prompt).trim();
+    if (!prompt) return { ok: false, error: '缺少 prompt。' };
+    for (const target of t.targets) {
+      try {
+        const ctx = genMod.providerContext(target.provider, { baseUrl: target.base_url });
+        const perm = networkPermission('photo_generate_candidates', target, ctx);
+        if (!perm.ok) return perm;
+      } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    }
+    let basePng = null;
+    try { basePng = await captureActivePng(); } catch (_) { /* no document is fine for text-to-image */ }
+    let image = args.image;
+    if (!image && basePng && args.with_document !== false) image = 'data:image/png;base64,' + basePng.toString('base64');
+    const run = await generationTasks.runMultiModel(t.targets, {
+      prompt, image, width: args.width, height: args.height, steps: args.steps, seed: args.seed
+    }, { timeoutMs: args.timeout_ms, pollIntervalMs: args.poll_interval_ms, pollTimeoutMs: args.poll_timeout_ms });
+    const results = [];
+    for (const r of run.results) {
+      if (!r.ok || !r.artifacts || !r.artifacts.length) {
+        results.push({ name: r.name, provider: r.provider, model: r.model, ok: false, error: r.error || '后端未返回图片', duration_ms: r.duration_ms });
+        continue;
+      }
+      const artifact = r.artifacts[0];
+      const imp = await importGeneratedArtifact(artifact, {
+        name: (r.model || r.provider) + ' 候选', model: r.model || null, prompt,
+        seed: r.request_summary && r.request_summary.seed,
+        license: r.safety && r.safety.licenseHint,
+        fit: args.fit
+      });
+      const imported = imp.imported;
+      const ok = Boolean(imported && imported.ok !== false);
+      let diff = null;
+      if (basePng) { try { diff = generationTasks.diffCandidate(basePng, imp.parsed.buf); } catch (_) { /* optional */ } }
+      results.push({
+        name: r.name, provider: r.provider, model: r.model, ok,
+        candidate_id: ok ? imported.candidate_id : null,
+        layer_id: ok ? imported.layer_id : null,
+        output_path: imp.target,
+        artifact: { mime: artifact.mime, bytes: artifact.bytes, sha256: artifact.sha256 },
+        diff, duration_ms: r.duration_ms,
+        error: ok ? undefined : ((imported && imported.error) || 'import failed')
+      });
+    }
+    const succeeded = results.filter((r) => r.ok).length;
+    return {
+      ok: succeeded > 0,
+      prompt,
+      total: results.length, succeeded, failed: results.length - succeeded,
+      results,
+      comparison: results.filter((r) => r.ok).map((r) => ({
+        candidate_id: r.candidate_id, layer_id: r.layer_id, provider: r.provider, model: r.model,
+        changed_pixels: r.diff && r.diff.changed_pixels,
+        changed_fraction: r.diff && r.diff.changed_fraction,
+        bbox: r.diff && r.diff.bbox,
+        size_changed: r.diff && r.diff.size_changed
+      }))
+    };
   }
 
   async function callTool(name, args) {
@@ -895,6 +1122,9 @@ function createMcpCore(options) {
         timeoutMs: args.timeout_ms
       });
     }
+
+    if (name === 'photo_edit_generate') return await editGenerateTool(args);
+    if (name === 'photo_generate_candidates') return await generateCandidatesTool(args);
 
     if (name === 'photo_generate_layer') {
       let gen;
