@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T08:07:39.757Z",
+  "at": "2026-12-28T15:49:20.032Z",
   "passed": 54,
   "failed": 0,
   "total": 54,
@@ -10,12 +10,12 @@
       "detail": "{\"name\":\"photostudio\",\"version\":\"1.3.1\"}"
     },
     {
-      "name": "tools/list exposes 55 tools including all 1.1 additions, photo_pick_best and the filter tools",
+      "name": "tools/list exposes 102 tools including verification, P1/P2 and smart-text additions",
       "ok": true,
-      "detail": "count=55"
+      "detail": "count=102"
     },
     {
-      "name": "all 55 tool schemas are object schemas and names are unique",
+      "name": "all 92 tool schemas are object schemas and names are unique",
       "ok": true,
       "detail": ""
     },
@@ -172,7 +172,7 @@
     {
       "name": "photo_save_project writes a valid .pstudio file",
       "ok": true,
-      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/e2e-v11/v11-saved.pstudio\",\"bytes\":1508,\"width\":100,\"height\":60}"
+      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/e2e-v11/v11-saved.pstudio\",\"bytes\":1553,\"width\":100,\"height\":60}"
     },
     {
       "name": "photo_close_document closes the active document",
@@ -230,29 +230,29 @@
       "detail": "{\"w\":120,\"h\":120,\"n\":2}"
     },
     {
-      "name": "photo_list_templates returns the six built-in scene templates",
+      "name": "photo_list_templates returns all built-in and community scene templates",
       "ok": true,
-      "detail": "[\"ecommerce-multi-size\",\"id-photo-bg\",\"privacy-redact\",\"screenshot-title-bar\",\"watermark\",\"wechat-cover\"]"
+      "detail": "[\"community-ecommerce-16x9-hero\",\"community-ecommerce-white-bg\",\"community-id-photo-blue\",\"community-id-photo-white-square\",\"community-podcast-square\",\"community-poster-title-strip\",\"community-privacy-redact-all\",\"community-scan-cleanup\",\"community-screenshot-number-edit\",\"community-social-card\",\"community-watermark-badge\",\"ecommerce-multi-size\",\"id-photo-bg\",\"privacy-redact\",\"screenshot-title-bar\",\"smart-replace-text\",\"watermark\",\"wechat-cover\"]"
     },
     {
       "name": "photo_apply_recipe applies a built-in template with doc-size variables",
       "ok": true,
-      "detail": "{\"ok\":true,\"recipe\":\"截图标题栏 · 本地标注\",\"applied\":2,\"total\":2,\"steps\":[{\"i\":0,\"tool\":\"photo_add_shape\",\"ok\":true},{\"i\":1,\"tool\":\"photo_add_text\",\"ok\":true}]}"
+      "detail": "{\"ok\":true,\"recipe\":\"截图标题栏 · 本地标注\",\"schema_version\":2,\"applied\":2,\"total\":2,\"steps\":[{\"i\":0,\"tool\":\"photo_add_shape\",\"ok\":true,\"result\":{\"ok\":true,\"layer_id\":\"layer_27\",\"name\":\"矩形 1\",\"shape\":{\"kind\":\""
     },
     {
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
-      "detail": "{\"ok\":true,\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"outpu"
+      "detail": "{\"ok\":true,\"task_id\":\"task_1_my7gd4z6\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"/Users/sung/Documents/02_研究与学习/AI研究"
     },
     {
       "name": "photo_pick_best ranks the sharp photo first with reasons and warnings",
       "ok": true,
-      "detail": "{\"ok\":true,\"count\":3,\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":100,\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"]},\"summary\":\"推荐「sharp.png」（100 分）：清晰度高（细节 100"
+      "detail": "{\"ok\":true,\"count\":3,\"preset\":\"event\",\"preset_label\":\"活动\",\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":86,\"reasons\":[\"整体质量稳定\",\"没有明显运动模糊\",\"曝光接近目标\",\"噪点控制良好\"],\"recommendation\":\"keep\",\"protected\":false"
     },
     {
       "name": "photo_pick_best flags the blurred and over-exposed photos",
       "ok": true,
-      "detail": "[[\"sharp.png\",100,[\"与 #2「over.png」、#3「blur.png」 高度相似（连拍重复）\"]],[\"over.png\",69.6,[\"偏亮\",\"高光过曝 31.3%\",\"与 #1「sharp.png」、#3「blur.png」 高度相似（连拍重复）\"]],[\"blur.png\",57.3,[\"偏模糊\",\"与 #1「sharp.png」、#2「over.png」 高度相似（连拍重复）\"]]]"
+      "detail": "[[\"sharp.png\",86,[]],[\"blur.png\",76.6,[\"整体细节不足，可能失焦或主体太小\"]],[\"over.png\",69.3,[\"高光溢出，检查是否需要降低曝光或换包围曝光帧\"]]]"
     },
     {
       "name": "photo_pick_best does not open or modify documents",

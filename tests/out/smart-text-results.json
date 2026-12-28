@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T15:08:47.378Z",
+  "at": "2026-12-28T15:48:51.243Z",
   "passed": 31,
   "failed": 0,
   "skipped": 0,
@@ -18,7 +18,7 @@
     {
       "name": "tools/list includes photo_analyze_text_style with bbox/text/min_font_score schema",
       "ok": true,
-      "detail": "count=92 props=index,match,bbox,text,min_confidence,min_font_score"
+      "detail": "count=102 props=index,match,bbox,text,min_confidence,min_font_score"
     },
     {
       "name": "photo_replace_text schema exposes auto_style, keep_layout, verify, ocr, diff_threshold, tolerance",

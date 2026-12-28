@@ -885,6 +885,9 @@ function createMcpCore(options) {
       }
       return out;
     } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 轻量目录 / 最近文件（P2 · todyvp）                                    */
   /* ------------------------------------------------------------------ */
 
@@ -1590,7 +1593,7 @@ function createMcpCore(options) {
         preset: ranked.preset || args.preset || 'event',
         preset_label: ranked.presetLabel || null,
         best: best ? {
-          id: best.id, path: best.path, name: best.name, total: best.total,
+          id: best.id, path: best.path || (entries.find((e) => e.id === best.id) || {}).path || null, name: best.name, total: best.total,
           reasons: best.reasons, recommendation: best.recommendation || null,
           protected: Boolean(best.protected)
         } : null,

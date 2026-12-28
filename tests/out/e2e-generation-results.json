@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T15:09:00.338Z",
+  "at": "2026-12-28T15:47:39.451Z",
   "passed": 20,
   "failed": 0,
   "total": 20,
@@ -22,27 +22,27 @@
     {
       "name": "probe detects local mock models",
       "ok": true,
-      "detail": "{\"ok\":true,\"provider\":\"openai-compatible\",\"label\":\"OpenAI-compatible endpoint\",\"endpoint\":\"http://127.0.0.1:55277/v1/models\",\"status\":200,\"available\":true,\"models\":[\"model-a\",\"model-b\"],\"modelCount\":2"
+      "detail": "{\"ok\":true,\"provider\":\"openai-compatible\",\"label\":\"OpenAI-compatible endpoint\",\"endpoint\":\"http://127.0.0.1:59804/v1/models\",\"status\":200,\"available\":true,\"models\":[\"model-a\",\"model-b\"],\"modelCount\":2"
     },
     {
       "name": "open fixture document",
       "ok": true,
-      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/out/e2e-generation/doc.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"doc\",\"width\":400,\"height\":300,\"zoom\":2.52,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\"name\":\"背景\",\"type\":\"image\","
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/out/e2e-generation/doc.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"doc\",\"width\":400,\"height\":300,\"zoom\":2.52,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\"name\":\"背景\",\"type\":\"ima"
     },
     {
       "name": "multi-model generation succeeds for both models",
       "ok": true,
-      "detail": "{\"ok\":true,\"prompt\":\"把背景换成纯色\",\"total\":2,\"succeeded\":2,\"failed\":0,\"results\":[{\"name\":\"Model A\",\"provider\":\"openai-compatible\",\"model\":\"model-a\",\"ok\":true,\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"output_path\":\"<tmp>/photostudio-gen-4931-e1b7"
+      "detail": "{\"ok\":true,\"prompt\":\"把背景换成纯色\",\"total\":2,\"succeeded\":2,\"failed\":0,\"results\":[{\"name\":\"Model A\",\"provider\":\"openai-compatible\",\"model\":\"model-a\",\"ok\":true,\"candidate_id\":\"cand_my7gazce_34voj\",\"layer_id\":\"layer_6\",\"output_path\":\"<tmp>/photostudio-gen-23271-d89"
     },
     {
       "name": "both candidates get ids + output files",
       "ok": true,
-      "detail": "[{\"ok\":true,\"c\":\"cand_my7ex9qp_176kf\",\"l\":\"layer_6\"},{\"ok\":true,\"c\":\"cand_my7ex9sb_l6nny\",\"l\":\"layer_7\"}]"
+      "detail": "[{\"ok\":true,\"c\":\"cand_my7gazce_34voj\",\"l\":\"layer_6\"},{\"ok\":true,\"c\":\"cand_my7gaze1_rq4ym\",\"l\":\"layer_7\"}]"
     },
     {
       "name": "comparison table has per-candidate diff metrics",
       "ok": true,
-      "detail": "[{\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"provider\":\"openai-compatible\",\"model\":\"model-a\",\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"size_changed\":false},{\"candidate_id\":\"cand_my7ex9sb_l6nny\",\"layer_id\":\"layer_7\",\"provider\":\"openai-compatible\",\"model\":\"model-b\",\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"size_changed\":false}]"
+      "detail": "[{\"candidate_id\":\"cand_my7gazce_34voj\",\"layer_id\":\"layer_6\",\"provider\":\"openai-compatible\",\"model\":\"model-a\",\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"size_changed\":false},{\"candidate_id\":\"cand_my7gaze1_rq4ym\",\"layer_id\":\"layer_7\",\"provider\":\"openai-compatible\",\"model\":\"model-b\",\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"size_changed\":false}]"
     },
     {
       "name": "candidates differ from each other (red vs green)",
@@ -57,12 +57,12 @@
     {
       "name": "photo_select_candidate selects one candidate",
       "ok": true,
-      "detail": "{\"ok\":true,\"selected\":{\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"name\":\"model-a 候选\",\"selected\":true,\"created_at\":\"2026-12-28T15:08:59.665Z\",\"source\":\"ai\",\"model\":\"model-a\",\"prompt\":\"把"
+      "detail": "{\"ok\":true,\"selected\":{\"candidate_id\":\"cand_my7gazce_34voj\",\"layer_id\":\"layer_6\",\"name\":\"model-a 候选\",\"selected\":true,\"created_at\":\"2026-12-28T15:47:38.990Z\",\"source\":\"ai\",\"model\":\"model-a\",\"prompt\":\"把"
     },
     {
       "name": "photo_compare_candidates compares candidates",
       "ok": true,
-      "detail": "{\"ok\":true,\"count\":2,\"base\":{\"width\":400,\"height\":300},\"candidates\":[{\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"name\":\"model-a 候选\",\"selected\":false,\"created_at\":\"2026-12-28T15:08:59.6"
+      "detail": "{\"ok\":true,\"count\":2,\"base\":{\"width\":400,\"height\":300},\"candidates\":[{\"candidate_id\":\"cand_my7gazce_34voj\",\"layer_id\":\"layer_6\",\"name\":\"model-a 候选\",\"selected\":false,\"created_at\":\"2026-12-28T15:47:38.9"
     },
     {
       "name": "photo_edit_generate remove_object succeeds",

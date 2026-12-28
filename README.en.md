@@ -6,11 +6,11 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 92 tools](https://img.shields.io/badge/MCP-92%20tools-8b5cf6)](MCP.md)
+[![MCP: 102 tools](https://img.shields.io/badge/MCP-102%20tools-8b5cf6)](MCP.md)
 [![Windows CI](https://github.com/sungwsx/photostudio/actions/workflows/windows.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/windows.yml)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **92 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
+PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **102 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
 
 > It is **not** a Photoshop replacement and **not** an image generator. It is a local-first image workbench designed to be operated by both humans and agents.
 
@@ -63,7 +63,7 @@ Replace an old line of text on a poster / banner / screenshot in place while kee
 - **Auto-update.** Silent check ~8 s after launch against GitHub Releases (`sungwsx/photostudio`) or Help → Check for Updates…; download progress, `SHA256SUMS.txt` verification, swap-and-relaunch after exit on packaged macOS (`.app`) and Windows (zip), plus “skip this version”.
 - **AI best-photo picker.** Pick 2–30 photos of the same scene; local six-metric scoring with Chinese reasons / warnings and burst grouping; optional local Magpie “AI rank” (falls back offline); MCP `photo_pick_best`.
 - **Filter gallery.** 25 offline filters (classic / film / color / artistic / fx), live preview, 0–100 intensity, current / all layers, or a non-destructive filter adjustment layer; MCP `photo_list_filters` / `photo_apply_filter`.
-- Tool totals: **92 MCP tools** and **51 in-app AI tools**. See [CHANGELOG.md](CHANGELOG.md) for the full list and test evidence.
+- Tool totals: **102 MCP tools** and **51 in-app AI tools**. See [CHANGELOG.md](CHANGELOG.md) for the full list and test evidence.
 
 ## 1.1.0 highlights
 
@@ -275,7 +275,7 @@ app/                  Electron app
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / manual screenshots
 USER_MANUAL.*         Chinese user manual (MD / HTML / PDF)
-MCP.md                MCP protocol, 92 tools, verification
+MCP.md                MCP protocol, 102 tools, verification
 RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
@@ -312,7 +312,11 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 ## Docs
 
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
-- [MCP.md](MCP.md) — protocol, 92 tools, verification
+- [MCP.md](MCP.md) — protocol, 102 tools, verification
+- [docs/ECOMMERCE_COMPLIANCE.md](docs/ECOMMERCE_COMPLIANCE.md) — e-commerce main-image compliance checker + one-click fix
+- [docs/GENERATION_TASKS.md](docs/GENERATION_TASKS.md) — local generative edits (inpaint/outpaint/upscale/remove_object) + multi-model candidates
+- [docs/ANNOTATIONS_PRIVACY.md](docs/ANNOTATIONS_PRIVACY.md) — annotation-driven edits (multi-color boxes + numbers) + privacy audit & one-click redact
+- [docs/CATALOG.md](docs/CATALOG.md) — lightweight catalog scan + recent files
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 updater-fix evidence
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 feature evidence

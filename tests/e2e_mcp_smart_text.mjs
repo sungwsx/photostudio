@@ -155,7 +155,7 @@ try {
   const analyzeSchema = (byName.photo_analyze_text_style && byName.photo_analyze_text_style.inputSchema && byName.photo_analyze_text_style.inputSchema.properties) || {};
   const replaceSchema = (byName.photo_replace_text && byName.photo_replace_text.inputSchema && byName.photo_replace_text.inputSchema.properties) || {};
   check('tools/list includes photo_analyze_text_style with bbox/text/min_font_score schema',
-    tools.length === 92 && Boolean(byName.photo_analyze_text_style) && Boolean(analyzeSchema.bbox) && Boolean(analyzeSchema.text) && Boolean(analyzeSchema.min_font_score) && Boolean(analyzeSchema.index) && Boolean(analyzeSchema.match),
+    tools.length === 102 && Boolean(byName.photo_analyze_text_style) && Boolean(analyzeSchema.bbox) && Boolean(analyzeSchema.text) && Boolean(analyzeSchema.min_font_score) && Boolean(analyzeSchema.index) && Boolean(analyzeSchema.match),
     'count=' + tools.length + ' props=' + Object.keys(analyzeSchema).join(','));
   check('photo_replace_text schema exposes auto_style, keep_layout, verify, ocr, diff_threshold, tolerance',
     ['auto_style', 'keep_layout', 'verify', 'ocr', 'diff_threshold', 'tolerance', 'source_text', 'letter_spacing', 'angle'].every((k) => Boolean(replaceSchema[k])),

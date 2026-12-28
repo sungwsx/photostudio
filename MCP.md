@@ -6,7 +6,7 @@
 
 PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，1.1.0 的 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**，以及 **选最佳照片（`photo_pick_best`）**。MCP 模式**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者。
 
-- **92 个 `photo_*` 工具**（1.0 的 22 个 + 1.1.0 的 30 个 + 选最佳照片 + 滤镜库 + 智能改字 `photo_analyze_text_style` + P0/P1/P2 平台：证据包 `photo_edit_report` / `photo_export_report`、权限 `photo_permission_status` / `photo_set_permission_mode` / `photo_approve_action`、工具发现 `photo_search_tools` / `photo_get_guide`、批量任务 `photo_task_*` / `photo_batch_report`、隐私 `photo_privacy_preview` / `photo_strip_metadata`、配方 2.0 `photo_validate_recipe` / `photo_export_skill_pack`、候选 `photo_list_candidates` / `photo_compare_candidates` / `photo_select_candidate`、RAW/元数据/生成桥接 `photo_probe_raw_tools` / `photo_import_raw` / `photo_read_metadata` / `photo_probe_generation` / `photo_generate_layer` 等）；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
+- **102 个 `photo_*` 工具**（1.0 的 22 个 + 1.1.0 的 30 个 + 选最佳照片 + 滤镜库 + 智能改字 `photo_analyze_text_style` + 电商合规 `photo_check_ecommerce_compliance` / `photo_fix_ecommerce_compliance` + 生成任务 `photo_edit_generate` / `photo_generate_candidates` + 标注/隐私 `photo_detect_annotations` / `photo_apply_annotations` / `photo_privacy_audit` / `photo_privacy_redact` + 目录 `photo_scan_catalog` / `photo_recent_files` + P0/P1/P2 平台：证据包 `photo_edit_report` / `photo_export_report`、权限 `photo_permission_status` / `photo_set_permission_mode` / `photo_approve_action`、工具发现 `photo_search_tools` / `photo_get_guide`、批量任务 `photo_task_*` / `photo_batch_report`、隐私 `photo_privacy_preview` / `photo_strip_metadata`、配方 2.0 `photo_validate_recipe` / `photo_export_skill_pack`、候选 `photo_list_candidates` / `photo_compare_candidates` / `photo_select_candidate`、RAW/元数据/生成桥接 `photo_probe_raw_tools` / `photo_import_raw` / `photo_read_metadata` / `photo_probe_generation` / `photo_generate_layer` 等）；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
 - Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.3.1-win-x64.zip`（仓库不提交二进制）
 - 豆包接入步骤：[DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)
 - 独立协议 E2E：`tests/e2e_mcp.mjs` → **18 / 18**；`tests/e2e_mcp_v11.mjs` → **54 / 54**；智能改字 E2E `tests/e2e_mcp_smart_text.mjs` → **31 / 31**；HTTP E2E → **8 / 8**（见 [docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>) 与历史 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)）
@@ -54,7 +54,7 @@ curl http://127.0.0.1:3845/health
 1. `main.js` 解析 `--mcp` → 创建隐藏窗口（`show:false`、`skipTaskbar:true`），仍是原来的 `index.html` + `js/app.js` + `js/engine.js`。
 2. `mcp-server.js` 监听 stdin：**newline-delimited JSON-RPC 2.0**。stdout 只写 JSON-RPC 响应；诊断写 stderr。
 3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.3.1'}`、`instructions`（中文工作流说明）。
-4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 92 个 MCP 工具（JSON Schema），并附加权限/工具发现/任务/报告等元数据。
+4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 102 个 MCP 工具（JSON Schema），并附加权限/工具发现/任务/报告等元数据。
 5. `tools/call` → `window.PhotoStudioMcp.call(name,args)` 在 renderer 中调用原来的 `AI_TOOL_HANDLERS`（同一套像素引擎/历史）；工具调用按队列串行执行。
 6. 文件路径操作在 main：`photo_open_image` 读文件为 data URL → renderer `mcpOpenImage`；`photo_replace_*_with_image` 把 `image_path` 读成 data URL → 临时 attachment → 调 `replace_red_boxes_with_image` / `replace_region_with_image`；`photo_export_image` 从 renderer 取合成 data URL → main 写文件。
 7. 每次工具调用返回 MCP 结果：`{content:[{type:'text', text:JSON.stringify(result)}], isError:boolean}`。`photo_get_preview` 额外返回 `{type:'image', data:base64, mimeType:'image/jpeg'}`，并把预览写到 `%TEMP%/photostudio-mcp-preview-<pid>.jpg`（文本里有 `preview_path`）。
@@ -71,7 +71,7 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 - 请求按顺序串行；同一时刻一个文档窗口。
 - 示例：见 `tests/e2e_mcp.mjs` 的原始 JSON-RPC 客户端。
 
-## 92 个工具（1.0 原有 22 个 + 1.1 新增 30 个 + 选最佳照片 1 个 + 滤镜库 2 个 + P0/P1/P2 平台 36 个 + 智能改字 1 个）
+## 102 个工具（1.0 原有 22 个 + 1.1 新增 30 个 + 选最佳照片 1 个 + 滤镜库 2 个 + P0/P1/P2 平台 36 个 + 智能改字 1 个 + 电商合规/生成任务/标注隐私/目录 10 个）
 
 | 工具 | 说明 |
 | --- | --- |
@@ -192,7 +192,7 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 
 ### 完整工具名（92）
 
-`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, `photo_replace_region_with_image`, `photo_replace_red_boxes_with_image`, `photo_new_document`, `photo_close_document`, `photo_save_project`, `photo_import_psd`, `photo_export_psd`, `photo_apply_recipe`, `photo_export_report`, `photo_permission_status`, `photo_set_permission_mode`, `photo_approve_action`, `photo_search_tools`, `photo_get_guide`, `photo_list_templates`, `photo_batch_apply`, `photo_task_list`, `photo_task_status`, `photo_task_cancel`, `photo_task_pause`, `photo_task_resume`, `photo_task_retry`, `photo_batch_report`, `photo_import_generated_layer`, `photo_list_candidates`, `photo_select_candidate`, `photo_compare_candidates`, `photo_probe_raw_tools`, `photo_import_raw`, `photo_read_metadata`, `photo_write_metadata`, `photo_strip_metadata`, `photo_privacy_preview`, `photo_export_metadata_manifest`, `photo_probe_generation`, `photo_generate_layer`, `photo_validate_recipe`, `photo_export_skill_pack`, `photo_validate_skill_pack`, `photo_pick_best`, `photo_apply_adjustment`, `photo_set_layer_properties`, `photo_select_layer`, `photo_add_layer`, `photo_duplicate_layer`, `photo_delete_layer`, `photo_add_text`, `photo_add_shape`, `photo_move_layer`, `photo_crop_document`, `photo_set_selection`, `photo_find_red_boxes`, `photo_snapshot`, `photo_list_snapshots`, `photo_restore_snapshot`, `photo_inspect`, `photo_assert`, `photo_diff`, `photo_edit_report`, `photo_goto_history`, `photo_get_selection_context`, `photo_focus_region`, `photo_add_comment`, `photo_list_comments`, `photo_resolve_comment`, `photo_update_text`, `photo_resize_document`, `photo_add_adjustment_layer`, `photo_update_adjustment_layer`, `photo_add_mask`, `photo_remove_mask`, `photo_create_group`, `photo_set_group_properties`, `photo_set_layer_group`, `photo_remove_group`, `photo_select_subject`, `photo_remove_background`, `photo_replace_background`, `photo_detect_text`, `photo_analyze_text_style`, `photo_replace_text`, `photo_redact_sensitive`, `photo_list_filters`, `photo_apply_filter`.
+`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, `photo_replace_region_with_image`, `photo_replace_red_boxes_with_image`, `photo_new_document`, `photo_close_document`, `photo_save_project`, `photo_import_psd`, `photo_export_psd`, `photo_apply_recipe`, `photo_export_report`, `photo_permission_status`, `photo_set_permission_mode`, `photo_approve_action`, `photo_search_tools`, `photo_get_guide`, `photo_list_templates`, `photo_batch_apply`, `photo_task_list`, `photo_task_status`, `photo_task_cancel`, `photo_task_pause`, `photo_task_resume`, `photo_task_retry`, `photo_batch_report`, `photo_import_generated_layer`, `photo_list_candidates`, `photo_select_candidate`, `photo_compare_candidates`, `photo_probe_raw_tools`, `photo_import_raw`, `photo_read_metadata`, `photo_write_metadata`, `photo_strip_metadata`, `photo_privacy_preview`, `photo_export_metadata_manifest`, `photo_probe_generation`, `photo_generate_layer`, `photo_validate_recipe`, `photo_export_skill_pack`, `photo_validate_skill_pack`, `photo_pick_best`, `photo_apply_adjustment`, `photo_set_layer_properties`, `photo_select_layer`, `photo_add_layer`, `photo_duplicate_layer`, `photo_delete_layer`, `photo_add_text`, `photo_add_shape`, `photo_move_layer`, `photo_crop_document`, `photo_set_selection`, `photo_find_red_boxes`, `photo_snapshot`, `photo_list_snapshots`, `photo_restore_snapshot`, `photo_inspect`, `photo_assert`, `photo_diff`, `photo_edit_report`, `photo_goto_history`, `photo_get_selection_context`, `photo_focus_region`, `photo_add_comment`, `photo_list_comments`, `photo_resolve_comment`, `photo_update_text`, `photo_resize_document`, `photo_add_adjustment_layer`, `photo_update_adjustment_layer`, `photo_add_mask`, `photo_remove_mask`, `photo_create_group`, `photo_set_group_properties`, `photo_set_layer_group`, `photo_remove_group`, `photo_select_subject`, `photo_remove_background`, `photo_replace_background`, `photo_detect_text`, `photo_analyze_text_style`, `photo_replace_text`, `photo_redact_sensitive`, `photo_list_filters`, `photo_apply_filter`, `photo_analyze_text_style`, `photo_check_ecommerce_compliance`, `photo_fix_ecommerce_compliance`, `photo_edit_generate`, `photo_generate_candidates`, `photo_detect_annotations`, `photo_apply_annotations`, `photo_privacy_audit`, `photo_privacy_redact`, `photo_scan_catalog`, `photo_recent_files`.
 
 `photo_get_document_state` 的 layers 每项现在包含：`id`, `name`, `type`, `visible`, `opacity`, `blendMode`, `index`, `bbox`, `has_mask`, `group_id`, `adjustment`；text 层还有完整 `text` 与 `text_style`（fontFamily / fontSize / bold / italic / color / align / anchor_x / anchor_y），shape 层有 `shape`。顶层还有 `groups`、`layer_count`。
 
@@ -243,6 +243,44 @@ HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/
 滤镜库 E2E（`tests/e2e_filters.mjs`）**48 / 48**：滤镜库对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`。纯 Node 滤镜单测（`tests/test-filters.mjs`）**49 / 49**：25 款滤镜的像素变化、强度 0 不变、确定性、alpha 保持、边界与跨进程确定性。
 
 产物：[review/mcp_preview_after.jpg](<review/mcp_preview_after.jpg>)、[review/mcp_export_after.png](<review/mcp_export_after.png>)、[review/mcp_preview_before.jpg](<review/mcp_preview_before.jpg>)。
+
+## 电商主图合规（2 个工具）
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_check_ecommerce_compliance` | 本地离线检查当前文档：最小边、1:1 比例、白底（边界像素）、主体占比与居中、透明背景、OCR 水印/促销文字、可选文件大小/格式；预设 `generic` / `taobao` / `jd` / `amazon`，阈值可覆盖。返回 `checks[]`、`metrics{}`、`suggestions[]`、`ok`。 |
+| `photo_fix_ecommerce_compliance` | 一键修复：必要时 `photo_remove_background` → 以 contain + 4% 边距合成 `size×size` 纯白方图 → 打开为新文档 → 复检；返回 `before` / `after` / `actions[]` / `output_path`。 |
+
+详见 [docs/ECOMMERCE_COMPLIANCE.md](docs/ECOMMERCE_COMPLIANCE.md)。测试：`tests/test-compliance.mjs`（30/30）与 `tests/e2e_mcp_compliance.mjs`（17/17）。
+
+## 本地生成式编辑与多模型候选（2 个工具）
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_edit_generate` | 任务化本地生成式编辑：`edit` / `inpaint` / `remove_object` / `outpaint` / `upscale`；自动把当前文档作为图生图输入，bbox 写入 prompt，结果作为新候选图层导入（不覆盖原图），返回 `plan` / `candidate_id` / `diff`。 |
+| `photo_generate_candidates` | 同一 prompt 发给 2–6 个 targets（不同模型/provider），逐个导入为候选图层，返回 `comparison[]`（每候选 changed_pixels / changed_fraction / bbox）；失败隔离。 |
+
+详见 [docs/GENERATION_TASKS.md](docs/GENERATION_TASKS.md)。测试：`tests/test-generation-tasks.mjs`（28/28）与 `tests/e2e_mcp_generation_tasks.mjs`（20/20）。
+
+## 标注驱动 2.0 与隐私体检（4 个工具）
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_detect_annotations` | 检测画布上的彩色标注（红/橙/黄/绿/蓝/紫）：矩形框（`kind=box`，返回框内 `inner`）与标记（`kind=mark`）；可选 OCR 解析框左上角数字编号（`number`）。 |
+| `photo_apply_annotations` | 按标注批量处理：`replace`（框内换本地图片）/ `redact`（打码）/ `fill`（纯色覆盖）/ `skip`；选择器 `all` / `color` / `number` / `index` / `kind`。 |
+| `photo_privacy_audit` | 隐私体检：OCR 敏感文字（身份证/手机号/邮箱/银行卡/长数字/敏感词/水印）+ 元数据风险（地点/城市/作者/版权/时间/来源/说明/敏感词）+ 0–100 安全评分 + 建议；可写自包含 HTML 报告（`report_path`）。 |
+| `photo_privacy_redact` | 一键脱敏：OCR 打码（`photo_redact_sensitive all`）+ 元数据剥离（`photo_strip_metadata` → 新文件）+ 复检；返回 before/after 报告与动作。 |
+
+详见 [docs/ANNOTATIONS_PRIVACY.md](docs/ANNOTATIONS_PRIVACY.md)。测试：`tests/test-annotation-v2.mjs`（24/24）、`tests/test-privacy-audit.mjs`（28/28）、`tests/e2e_mcp_annotations_privacy.mjs`（24/24）。
+
+## 轻量目录与最近文件（2 个工具）
+
+| 工具 | 说明 |
+| --- | --- |
+| `photo_scan_catalog` | 扫描目录里的图片（PNG/JPG/WebP/GIF/BMP，可选 RAW / PSD）：返回 name / path / size / mtime / width / height / format / kind；只读；`recursive` 最多 2 层，`limit` 默认 500。 |
+| `photo_recent_files` | 最近文件列表（最新在前、去重、最多 50）：`list` / `add` / `remove` / `clear`；`photo_open_image` 打开图片会自动记录。 |
+
+详见 [docs/CATALOG.md](docs/CATALOG.md)。测试：`tests/test-catalog.mjs`（27/27）与 `tests/e2e_mcp_catalog.mjs`（19/19）。
 
 ## Windows 构建
 
