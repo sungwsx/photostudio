@@ -149,6 +149,12 @@
       'sep',
       { label: "重命名图层", cmd: 'rename-layer' }
     ],
+    text: [
+      { label: "智能改字…", cmd: 'smart-text-dialog' },
+      { label: "OCR 改字（基础）…", cmd: 'ocr-dialog' },
+      'sep',
+      { label: "隐私打码（本地 OCR）", cmd: 'privacy-redact' }
+    ],
     select: [
       { label: "全部", shortcut: '⌘A', cmd: 'select-all' },
       { label: "取消选择", shortcut: '⌘D', cmd: 'deselect' },
@@ -188,6 +194,7 @@
     { label: "导出 PNG…", shortcut: '⇧⌘E', cmd: 'export-png' },
     { label: "保存项目", shortcut: '⌘S', cmd: 'save-project' },
     { label: "接入 MCP…", cmd: 'mcp-dialog' },
+    { label: "智能改字…", cmd: 'smart-text-dialog' },
     { label: "OCR 改字…", cmd: 'ocr-dialog' },
     { label: "隐私打码", cmd: 'privacy-redact' },
     'sep',
@@ -268,6 +275,7 @@
     adjustDialog: null,
     textDialog: null,
     ocrLast: null,
+    textStyleLast: null,
     bestPhoto: {
       items: [],
       busy: false,
@@ -339,7 +347,7 @@
       'text-size', 'text-bold', 'text-italic', 'text-color', 'text-align', 'text-apply', 'dialog-adjust',
       'adjust-title', 'adjust-fields', 'adjust-apply', 'adjust-note', 'adjust-as-layer', 'dialog-info', 'info-title', 'info-body', 'toast',
       'btn-open', 'btn-save', 'btn-export-png', 'btn-mcp', 'dialog-mcp', 'mcp-tab-body', 'mcp-command', 'mcp-config', 'mcp-config-label',
-      'dialog-ocr', 'ocr-run', 'ocr-status', 'ocr-lines', 'layer-mask', 'layer-group',
+      'dialog-ocr', 'ocr-title', 'ocr-run', 'ocr-status', 'ocr-lines', 'ocr-smart', 'layer-mask', 'layer-group',
       'dialog-best-photo', 'best-photo-input', 'best-photo-pick', 'best-photo-ai', 'best-photo-status',
       'best-photo-empty', 'best-photo-grid', 'best-photo-summary', 'best-photo-open', 'best-photo-save',
       'btn-ai-open', 'rtab-panels', 'ai-panel', 'ai-close', 'ai-status', 'ai-model', 'ai-refresh-models', 'ai-model-meta',
@@ -2693,6 +2701,7 @@
       case 'remove-bg': runRemoveBackground(); break;
       case 'privacy-redact': runPrivacyRedact(); break;
       case 'ocr-dialog': openOcrDialog(); break;
+      case 'smart-text-dialog': openOcrDialog({ smart: true }); break;
       case 'mcp-dialog': openMcpDialog(); break;
       case 'templates-dialog': openTemplatesDialog(); break;
       case 'filter-gallery':
@@ -3513,9 +3522,25 @@
           const idx = Number(actEl.dataset.index);
           if (!text.trim()) { showToast('请输入新的文字。', 'warn'); return; }
           const doc = activeDoc(); if (!doc) return;
-          aiReplaceText(doc, { index: idx, text }).then((res) => {
+          const smart = Boolean(dom.ocrSmart && dom.ocrSmart.checked);
+          const payload = { index: idx, text };
+          if (smart) { payload.auto_style = true; payload.keep_layout = true; }
+          const btn = actEl;
+          btn.disabled = true;
+          const label = btn.textContent;
+          if (smart) btn.textContent = '处理中…';
+          aiReplaceText(doc, payload).then((res) => {
+            btn.disabled = false; btn.textContent = label;
             if (res.ok === false) showToast(res.error || '替换失败', 'warn');
-            else { showToast('已替换文字'); runOcrDialog(); }
+            else {
+              const info = res.style && res.style.summary ? ' · ' + res.style.summary : '';
+              const check = res.verify ? (res.verify.ok ? ' · 校验通过' : '') : '';
+              showToast('已替换文字' + info + check);
+              runOcrDialog();
+            }
+          }, (err) => {
+            btn.disabled = false; btn.textContent = label;
+            showToast('替换失败：' + (err && err.message ? err.message : String(err)), 'warn');
           });
         }
       }
@@ -4034,6 +4059,7 @@
     replace_background: "替换背景",
     detect_text: "识别文字",
     replace_text: "替换文字",
+    analyze_text_style: "分析文字样式",
     redact_sensitive: "隐私打码"
   };
 
@@ -4246,15 +4272,33 @@
     aiToolDef('detect_text', 'Run local offline OCR (tesseract.js chi_sim+eng) on the composited document. Returns the full text and lines with bbox {x,y,w,h} in document pixels and confidence. Stores the result for photo_replace_text index / match lookup. Read-only; the first call may take a few seconds.', {
       min_confidence: { type: 'number', description: 'Optional minimum confidence 0..100.' }
     }, []),
-    aiToolDef('replace_text', 'Replace one detected text line in place: covers the old line with a sampled (or given) background colour, then draws the new text with matched size and colour on a new layer. Call photo_detect_text first and pass index (0-based) or match (substring), or pass bbox directly. Adds an undo step "AI: 替换文字". Best for flat-colour screenshot/UI text.', {
-      text: { type: 'string', description: 'New text content.' },
+    aiToolDef('analyze_text_style', 'Estimate the typography of one OCR text line (or a bbox) from its pixels: font size, weight (stroke thickness), colour, letter spacing, slant angle, background (solid or vertical gradient) and ranked candidate system fonts (glyph correlation NCC). Read-only. Call photo_detect_text first and pass index / match, or pass bbox + text. photo_replace_text with auto_style / keep_layout already runs this internally; use this tool when you want to inspect the estimate or override one property.', {
+      index: { type: 'number', description: '0-based line index from photo_detect_text.' },
+      match: { type: 'string', description: 'Substring of the OCR line to analyse.' },
+      bbox: { type: 'object', description: 'Alternative region {x,y,w,h} in document pixels (pass text too).' },
+      text: { type: 'string', description: 'Line text used for glyph matching (default: the detected OCR line text).' },
+      min_confidence: { type: 'number', description: 'Optional OCR minimum confidence 0..100 when detection runs.' }
+    }, []),
+    aiToolDef('replace_text', 'Replace one detected text line in place on a new layer; adds an undo step "AI: 替换文字". Call photo_detect_text first and pass index (0-based) or match (substring), or pass bbox directly. Basic mode covers the old line with a sampled/given flat background and draws the new text at matched size/colour. Smart mode (auto_style:true) estimates the original typography — candidate system fonts by glyph correlation, font size, weight, colour, letter spacing, slant, and background (solid or vertical gradient) — and redraws with it; keep_layout:true additionally places each new character at the original character centres and baseline with the original slant, so the layout stays the same. Smart mode verifies the result: the pixel diff must stay inside the target region (± tolerance) and OCR must read the new text back (pass ocr:false to skip the OCR re-check); on failure the edit is rolled back automatically and the result has ok:false, rolled_back:true.', {
+      text: { type: 'string', description: 'New text content (single line for smart mode).' },
       index: { type: 'number', description: '0-based line index from photo_detect_text.' },
       match: { type: 'string', description: 'Substring of the OCR line to replace.' },
       bbox: { type: 'object', description: 'Alternative region {x,y,w,h} in document pixels.' },
-      font_size: { type: 'number' }, font_family: { type: 'string' }, bold: { type: 'boolean' }, italic: { type: 'boolean' },
-      color: { type: 'string', description: 'Text hex colour (default sampled from the old text).' },
-      background: { type: 'string', description: 'Cover colour (default sampled from the border around the line).' },
-      padding: { type: 'number', description: 'Cover padding in px (default 12% of line height).' }
+      auto_style: { type: 'boolean', description: 'true = estimate font/size/weight/colour/spacing/slant/background from the original text and redraw with them.' },
+      keep_layout: { type: 'boolean', description: 'true = place each new character at the original character centres and baseline (implies style analysis), keeping the original slant and layout.' },
+      font_size: { type: 'number' }, font_family: { type: 'string' },
+      font_weight: { type: 'number', description: '100..900 (400 Regular, 500 Medium, 600 Semibold, 700 Bold); overrides the estimated weight.' },
+      bold: { type: 'boolean' }, italic: { type: 'boolean' },
+      color: { type: 'string', description: 'Text hex colour (default sampled / estimated from the old text).' },
+      background: { type: 'string', description: 'Cover colour (default sampled / estimated from the border around the line).' },
+      padding: { type: 'number', description: 'Cover padding in px (default 12% of line height).' },
+      letter_spacing: { type: 'number', description: 'Extra letter spacing in px (default estimated).' },
+      angle: { type: 'number', description: 'Rotation in degrees (default estimated from the original baseline).' },
+      source_text: { type: 'string', description: 'Original line text when using bbox without OCR (needed for style analysis).' },
+      verify: { type: 'boolean', description: 'Run diff + OCR verification (default true in smart mode). Set false to skip.' },
+      ocr: { type: 'boolean', description: 'false = skip the OCR re-check in verification (the diff check still runs).' },
+      tolerance: { type: 'number', description: 'Allowed diff bbox overflow around the cover region in px (default max(3, 8% of line height)).' },
+      diff_threshold: { type: 'number', description: 'Per-pixel delta above which a pixel counts as changed (default 0).' }
     }, ['text']),
     aiToolDef('redact_sensitive', 'Find sensitive text with local OCR (phone numbers, ID numbers, e-mail, long numbers; or custom patterns / keywords / all=true) and pixelate those regions on a new "隐私打码" layer. Pass boxes for manual regions. Returns matches and count. Adds an undo step.', {
       patterns: { type: 'array', items: { type: 'string' }, description: 'Custom regular expressions.' },
@@ -5028,17 +5072,18 @@
     return { bg, text };
   }
 
-  async function aiReplaceText(doc, args) {
-    args = args || {};
-    if (typeof args.text !== 'string' || !args.text.trim()) return { ok: false, error: 'text 必须是非空字符串（要替换成的新文字）。' };
-    if (!state.ocrLast || state.ocrLast.docId !== doc.id) {
-      const d = await aiDetectText(doc, {});
-      if (d.ok === false) return d;
-    }
-    const lines = state.ocrLast.lines || [];
+  async function aiResolveTextTarget(doc, args) {
     let target = null;
-    if (args.index != null) target = lines[Math.round(Number(args.index))];
-    if (!target && args.match) target = lines.find((l) => l.text.includes(String(args.match)));
+    const wantsOcr = args.index != null || Boolean(args.match) || !args.bbox;
+    if (wantsOcr) {
+      if (!state.ocrLast || state.ocrLast.docId !== doc.id) {
+        const d = await aiDetectText(doc, {});
+        if (d.ok === false) return d;
+      }
+      const lines = state.ocrLast.lines || [];
+      if (args.index != null) target = lines[Math.round(Number(args.index))];
+      if (!target && args.match) target = lines.find((l) => l.text.includes(String(args.match)));
+    }
     let bbox = null;
     if (target) bbox = target.bbox;
     else if (args.bbox) {
@@ -5046,7 +5091,83 @@
       bbox = { x: Math.round(Number(b.x)), y: Math.round(Number(b.y)), w: Math.round(Number(b.w == null ? b.width : b.w)), h: Math.round(Number(b.h == null ? b.height : b.h)) };
     }
     if (!bbox || !(bbox.w > 0 && bbox.h > 0)) return { ok: false, error: '找不到要替换的文字。请先 photo_detect_text，再传 index 或 match；或直接给 bbox {x,y,w,h}。' };
-    bbox = { x: clamp(bbox.x, 0, doc.width - 1), y: clamp(bbox.y, 0, doc.height - 1), w: clamp(bbox.w, 1, doc.width - bbox.x), h: clamp(bbox.h, 1, doc.height - bbox.y) };
+    const bx = clamp(bbox.x, 0, doc.width - 1), by = clamp(bbox.y, 0, doc.height - 1);
+    bbox = { x: bx, y: by, w: clamp(bbox.w, 1, doc.width - bx), h: clamp(bbox.h, 1, doc.height - by) };
+    return { ok: true, target, bbox };
+  }
+
+  /* ---- 智能改字：文字样式分析（只读） ---- */
+
+  /* 最近一次 OCR 的其它文字行框：传给样式分析用来限制外扩区域，避免把相邻行墨迹算进来 */
+  function aiTextNeighbors(doc, target) {
+    const o = state.ocrLast;
+    if (!o || o.docId !== doc.id || !Array.isArray(o.lines)) return [];
+    return o.lines.filter((l) => l !== target).map((l) => l.bbox);
+  }
+
+  async function aiAnalyzeTextStyle(doc, args) {
+    args = args || {};
+    const TS = window.PhotoStudioTextStyle;
+    if (!TS) return { ok: false, error: '文字样式分析模块（js/text-style.js）未加载。' };
+    const t = await aiResolveTextTarget(doc, args);
+    if (t.ok === false) return t;
+    const comp = composeDoc(doc, doc.width, doc.height, { noPreview: true });
+    const data = PS.readPixels(comp).data;
+    const srcText = t.target ? t.target.text : (typeof args.text === 'string' ? args.text : '');
+    const style = TS.analyze({ data, width: doc.width, height: doc.height }, t.bbox, { text: srcText, neighbors: aiTextNeighbors(doc, t.target) });
+    if (style.ok === false) return style;
+    state.textStyleLast = { docId: doc.id, at: Date.now(), bbox: t.bbox, text: srcText, style };
+    return Object.assign({ ok: true, source_text: t.target ? t.target.text : null, bbox: t.bbox }, style);
+  }
+
+  /* 智能改字的自动校验：diff 变化范围必须落在目标区域 ± 容差内；OCR 复检必须读回新文字（ocr:false 可降级跳过）。 */
+  async function aiVerifyTextReplace(doc, beforeData, cover, bbox, text, args) {
+    const report = { ok: true, diff: null, ocr: null, tolerance: 0, errors: [] };
+    const afterData = PS.readPixels(composeDoc(doc, doc.width, doc.height, { noPreview: true })).data;
+    const diffThr = Math.max(0, Number(args.diff_threshold) || 0);
+    const diff = aiDiffImageData(beforeData, afterData, doc.width, doc.height, diffThr);
+    const tol = args.tolerance != null ? Math.max(0, Number(args.tolerance) || 0) : Math.max(3, Math.round(bbox.h * 0.08));
+    report.tolerance = tol;
+    const allow = { x: cover.x - tol, y: cover.y - tol, w: cover.w + tol * 2, h: cover.h + tol * 2 };
+    let outside = 0;
+    if (diff.bbox) {
+      const x0 = diff.bbox.x, y0 = diff.bbox.y, x1 = diff.bbox.x + diff.bbox.w - 1, y1 = diff.bbox.y + diff.bbox.h - 1;
+      outside = Math.max(0, allow.x - x0) + Math.max(0, allow.y - y0) + Math.max(0, x1 - (allow.x + allow.w - 1)) + Math.max(0, y1 - (allow.y + allow.h - 1));
+    }
+    const diffOk = Boolean(diff.bbox) && diff.changed_pixels > 0 && outside === 0;
+    report.diff = {
+      changed_pixels: diff.changed_pixels, changed_fraction: diff.changed_fraction, bbox: diff.bbox,
+      max_delta: diff.max_delta, mean_delta: diff.mean_delta, allowed: allow, outside_px: outside, ok: diffOk
+    };
+    if (!diffOk) report.errors.push(diff.bbox ? '改动像素超出目标文字区域（容差 ' + tol + 'px）' : '画布没有发生变化');
+    if (args.ocr === false) {
+      report.ocr = { skipped: true, degraded: true, reason: 'ocr:false' };
+    } else {
+      try {
+        const png = composeDoc(doc, doc.width, doc.height, { noPreview: true }).toDataURL('image/png');
+        const ocr = await aiOcrDataUrl(png, { minConfidence: args.ocr_min_confidence });
+        const hay = String(ocr.text || '').replace(/\s+/g, '');
+        const needle = String(text).replace(/\s+/g, '');
+        const matched = needle.length > 0 && hay.includes(needle);
+        report.ocr = { skipped: false, matched, degraded: false, text: String(ocr.text || '').slice(0, 300) };
+        if (!matched) report.errors.push('OCR 复检没有读到新文字「' + String(text).slice(0, 40) + '」（可传 ocr:false 跳过复检）');
+      } catch (err) {
+        report.ocr = { skipped: false, matched: null, degraded: true, error: err && err.message ? err.message : String(err) };
+      }
+    }
+    report.ok = report.errors.length === 0;
+    return { ok: report.ok, report, error: report.errors.join('；') };
+  }
+
+  async function aiReplaceText(doc, args) {
+    args = args || {};
+    if (typeof args.text !== 'string' || !args.text.trim()) return { ok: false, error: 'text 必须是非空字符串（要替换成的新文字）。' };
+    const autoStyle = args.auto_style === true || args.auto_style === 'true';
+    const keepLayout = args.keep_layout === true || args.keep_layout === 'true';
+    const smart = autoStyle || keepLayout;
+    const t = await aiResolveTextTarget(doc, args);
+    if (t.ok === false) return t;
+    const target = t.target, bbox = t.bbox;
     const comp = composeDoc(doc, doc.width, doc.height, { noPreview: true });
     const data = PS.readPixels(comp).data;
     const sampled = aiSampleTextColors(data, doc.width, doc.height, bbox);
@@ -5056,19 +5177,68 @@
     if (args.color) { const c = aiParseHexColor(args.color, 'color'); if (c.error) return { ok: false, error: c.error }; textHex = c.hex; }
     const pad = args.padding == null ? Math.max(2, Math.round(bbox.h * 0.12)) : Math.max(0, Math.round(Number(args.padding) || 0));
     const cover = { x: Math.max(0, bbox.x - pad), y: Math.max(0, bbox.y - pad), w: Math.min(doc.width, bbox.x + bbox.w + pad) - Math.max(0, bbox.x - pad), h: Math.min(doc.height, bbox.y + bbox.h + pad) - Math.max(0, bbox.y - pad) };
-    const fontFamily = typeof args.font_family === 'string' && args.font_family.trim() ? args.font_family.trim() : 'Helvetica Neue';
-    const bold = args.bold === true, italic = args.italic === true;
-    let fontSize = args.font_size != null ? clamp(Number(args.font_size) || 12, 4, 500) : clamp(Math.round(bbox.h * 0.82), 6, 500);
     const text = args.text.replace(/\r\n?/g, '\n').slice(0, 500);
-    let metrics = PS.textMetrics(PS.createCanvas(4, 4).getContext('2d'), { text, fontFamily, fontSize, bold, italic });
-    if (args.font_size == null && metrics.width > cover.w * 1.02) { fontSize = Math.max(4, Math.floor(fontSize * cover.w / metrics.width * 100) / 100); }
-    const textObj = { text, x: cover.x, y: cover.y + Math.max(0, Math.round((cover.h - metrics.height) / 2)), fontFamily, fontSize, bold, italic, color: textHex, align: 'left' };
+
+    const TS = window.PhotoStudioTextStyle || null;
+    let style = null;
+    if (smart) {
+      if (!TS) return { ok: false, error: '文字样式分析模块（js/text-style.js）未加载。' };
+      if (text.includes('\n')) return { ok: false, error: 'auto_style / keep_layout 只支持单行文字；多行请拆成多次调用。' };
+      const srcText = target ? target.text : (typeof args.source_text === 'string' ? args.source_text : '');
+      if (!srcText) return { ok: false, error: '智能改字需要原文字：请先 photo_detect_text 后用 index / match 指定，或传 source_text / bbox。' };
+      style = TS.analyze({ data, width: doc.width, height: doc.height }, bbox, { text: srcText, neighbors: aiTextNeighbors(doc, target) });
+      if (style.ok === false) {
+        if (autoStyle) return { ok: false, error: '样式分析失败：' + style.error };
+        style = null; // keep_layout 但分析失败 → 退回基础绘制
+      }
+    }
+
+    const userFamily = typeof args.font_family === 'string' && args.font_family.trim() ? args.font_family.trim() : null;
+    const fontFamily = userFamily || (style ? style.recommended.font_family : 'Helvetica Neue');
+    const italic = args.italic === true;
+    let fontWeight = style ? style.weight.value : 400;
+    if (args.font_weight != null) fontWeight = clamp(Math.round(Number(args.font_weight) || 400), 100, 900);
+    else if (args.bold === true) fontWeight = 700;
+    else if (args.bold === false) fontWeight = 400;
+    // 笔画粗细估的字重在照片模糊/抗锯齿下会偏高；未强制指定字体时以候选字体匹配出的字重为准
+    else if (style && !userFamily && style.recommended && style.recommended.weight) fontWeight = style.recommended.weight;
+    let fontSize;
+    if (args.font_size != null) fontSize = clamp(Number(args.font_size) || 12, 4, 500);
+    else if (style) fontSize = clamp(style.font_size, 4, 500);
+    else fontSize = clamp(Math.round(bbox.h * 0.82), 6, 500);
+    const letterSpacing = args.letter_spacing != null ? (Number(args.letter_spacing) || 0) : (style ? style.letter_spacing.px : 0);
+    const angleDeg = args.angle != null ? (Number(args.angle) || 0) : (style ? style.angle_deg : 0);
+
     const patch = PS.createCanvas(doc.width, doc.height);
     const pctx = patch.getContext('2d');
-    pctx.fillStyle = bgHex; pctx.fillRect(cover.x, cover.y, cover.w, cover.h);
-    const tc = PS.createCanvas(doc.width, doc.height);
-    PS.renderText(tc, textObj);
-    pctx.drawImage(tc, 0, 0);
+    let layout = 'legacy';
+    if (style && args.background == null) TS.fillBackground(pctx, cover, style.background);
+    else { pctx.fillStyle = bgHex; pctx.fillRect(cover.x, cover.y, cover.w, cover.h); }
+
+    if (style && keepLayout) {
+      const plan = TS.layoutPerChar(text, style, { fontSize, fontFamily, fontWeight, color: textHex, angleDeg, letterSpacing, italic });
+      TS.drawPerCharText(pctx, plan);
+      fontSize = plan.fontSize;
+      layout = plan.uniform ? 'per_char_uniform' : 'per_char';
+    } else if (style) {
+      const ink = style.ink_bbox;
+      const res = TS.drawStyledText(pctx, text, {
+        centerX: ink.x + ink.w / 2, centerY: ink.y + ink.h / 2,
+        maxWidth: Math.max(8, cover.w * 0.98),
+        fontFamily, fontWeight, fontSize, color: textHex, angleDeg, letterSpacing, italic
+      });
+      fontSize = res.fontSize;
+      layout = 'styled';
+    } else {
+      const boldLegacy = args.bold === true;
+      let metrics = PS.textMetrics(PS.createCanvas(4, 4).getContext('2d'), { text, fontFamily, fontSize, bold: boldLegacy, italic });
+      if (args.font_size == null && metrics.width > cover.w * 1.02) { fontSize = Math.max(4, Math.floor(fontSize * cover.w / metrics.width * 100) / 100); }
+      const textObj = { text, x: cover.x, y: cover.y + Math.max(0, Math.round((cover.h - metrics.height) / 2)), fontFamily, fontSize, bold: boldLegacy, italic, color: textHex, align: 'left' };
+      const tc = PS.createCanvas(doc.width, doc.height);
+      PS.renderText(tc, textObj);
+      pctx.drawImage(tc, 0, 0);
+    }
+
     const layer = createLayer({ name: ('改字 · ' + text.split('\n')[0]).slice(0, 28), type: 'raster', canvas: patch });
     const active = activeLayer(doc);
     const idx = active ? doc.layers.findIndex((l) => l.id === active.id) : doc.layers.length - 1;
@@ -5076,7 +5246,43 @@
     doc.activeLayerId = layer.id;
     pushHistory('AI: 替换文字');
     aiAfterToolChange(); renderOptions();
-    return { ok: true, layer_id: layer.id, text, source_text: target ? target.text : null, bbox: cover, text_color: textHex, background: bgHex, font_size: fontSize, history: 'AI: 替换文字' };
+
+    const result = { ok: true, layer_id: layer.id, text, source_text: target ? target.text : null, bbox: cover, text_color: textHex, background: bgHex, font_size: Math.round(fontSize * 100) / 100, history: 'AI: 替换文字' };
+    if (style) {
+      result.auto_style = autoStyle;
+      result.keep_layout = keepLayout;
+      result.layout = layout;
+      result.style = {
+        font_family: fontFamily,
+        font_weight: fontWeight,
+        font_size: result.font_size,
+        color: textHex,
+        letter_spacing_px: Math.round(letterSpacing * 100) / 100,
+        angle_deg: Math.round(angleDeg * 100) / 100,
+        background: { type: style.background.type, top: style.background.top, bottom: style.background.bottom, color: style.background.color, delta: style.background.delta },
+        recommended: style.recommended,
+        candidates: style.candidates,
+        needs_manual_font: style.needs_manual_font,
+        estimated: { font_size: style.font_size, weight: style.weight, color: style.color, letter_spacing: style.letter_spacing, angle_deg: style.angle_deg, ink_bbox: style.ink_bbox },
+        summary: TS.summarize({ font_family: fontFamily, font_weight: fontWeight, font_size: result.font_size, color: textHex, letter_spacing_px: letterSpacing, angle_deg: angleDeg, background: style.background })
+      };
+      if (style.needs_manual_font) result.style.note = '候选字体相关度偏低，建议人工确认字体（可传 font_family 覆盖）。';
+    } else if (smart) {
+      result.auto_style = autoStyle; result.keep_layout = keepLayout; result.layout = 'legacy';
+      result.note = '样式分析失败，已退回基础替换。';
+    }
+
+    if (args.verify === true || (smart && args.verify !== false)) {
+      const v = await aiVerifyTextReplace(doc, data, cover, bbox, text, args);
+      result.verify = v.report;
+      result.diff = v.report.diff;
+      if (!v.ok) {
+        gotoHistory(doc.historyIndex - 1);
+        return Object.assign({}, result, { ok: false, layer_id: null, error: '自动校验失败，已回滚：' + v.error, rolled_back: true, history_index: doc.historyIndex });
+      }
+    }
+    state.ocrLast = null; // 画布文字已变，下次按 index/match 找字时重新识别
+    return result;
   }
 
   function aiFindSensitiveLines(lines, args) {
@@ -5450,6 +5656,7 @@
 
     async detect_text(doc, args) { return await aiDetectText(doc, args); },
     async replace_text(doc, args) { return await aiReplaceText(doc, args); },
+    async analyze_text_style(doc, args) { return await aiAnalyzeTextStyle(doc, args); },
     async redact_sensitive(doc, args) { return await aiRedactSensitive(doc, args); },
 
     get_document_state(doc) {
@@ -6068,6 +6275,13 @@
         return `替换 ${result.region.w}×${result.region.h} 区域 · ${result.name}`;
       case 'replace_red_boxes_with_image':
         return `替换 ${result.replaced} 个红框中的图片 · ${result.name}`;
+      case 'replace_text': {
+        const styleNote = result.style && result.style.summary ? ' · ' + result.style.summary : '';
+        const checkNote = result.verify ? (result.verify.ok ? ' · 校验通过' : ' · 校验失败') : '';
+        return `“${String(result.source_text == null ? '' : result.source_text).slice(0, 18)}” → “${String(result.text || '').slice(0, 18)}”${styleNote}${checkNote}`;
+      }
+      case 'analyze_text_style':
+        return result.recommended ? `${result.recommended.font_family} ${result.weight ? result.weight.label : ''} · ${result.font_size}px · ${result.color}` : '已分析';
       default:
         return "完成";
     }
@@ -7980,10 +8194,13 @@
 
   /* ---- local OCR dialog ---- */
 
-  function openOcrDialog() {
+  function openOcrDialog(opts) {
     const doc = activeDoc();
     if (!doc) { showToast('请先打开或新建一个文档。', 'warn'); return; }
     if (!window.photoStudio || typeof window.photoStudio.ocr !== 'function') { showToast('当前环境没有 OCR 桥接。', 'warn'); return; }
+    const smart = Boolean(opts && opts.smart);
+    if (dom.ocrSmart) dom.ocrSmart.checked = smart;
+    if (dom.ocrTitle) dom.ocrTitle.textContent = smart ? '智能改字 · 本地 OCR' : '本地 OCR 改字';
     dom.ocrStatus.textContent = '';
     dom.ocrLines.innerHTML = '<div class="ocr-empty">正在识别文字…</div>';
     openModal('dialog-ocr');

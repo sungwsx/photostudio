@@ -1,0 +1,20 @@
+{
+  "name": "智能改字 · 同版式批量",
+  "description": "把同版式图片里含 {{match}} 的那一行文字整行换成 {{text}}：本地 OCR 找字 → 估计字体/字号/字重/颜色/间距/倾斜/背景 → 按原版式重绘 → diff + OCR 校验，失败自动回滚。批量用 photo_batch_apply 或 CLI --batch，并用 vars 覆盖 match/text。",
+  "vars": {
+    "match": "6000",
+    "text": "东风汽车感恩7700万用户相伴暨全新岚图梦想家上市发布会"
+  },
+  "steps": [
+    {
+      "tool": "photo_replace_text",
+      "args": {
+        "match": "{{match}}",
+        "text": "{{text}}",
+        "auto_style": true,
+        "keep_layout": true,
+        "verify": true
+      }
+    }
+  ]
+}

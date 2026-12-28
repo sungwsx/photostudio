@@ -89,6 +89,7 @@
         <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="edit">编辑</button>
         <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="image">图像</button>
         <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="layer">图层</button>
+        <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="text">文字</button>
         <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="select">选择</button>
         <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="filter">滤镜</button>
         <button class="menu-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false" data-menu="view">视图</button>
@@ -661,9 +662,10 @@
         <button type="button" class="icon-btn modal-x" data-close aria-label="关闭 OCR 改字"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
-        <p class="field-note">识别当前画布上的文字（tesseract.js，本地离线，首次可能需要几秒）。在行内填新文字后点“替换”。</p>
+        <p class="field-note">识别当前画布上的文字（tesseract.js，本地离线，首次可能需要几秒）。在行内填新文字后点“替换”。勾选“智能改字”会先分析原文字的字体/字号/字重/颜色/间距/倾斜与背景，按原版式重绘并自动校验（失败自动回滚）。</p>
         <div class="ocr-toolbar">
           <button type="button" class="btn primary small" id="ocr-run" data-testid="ocr-run">识别文字</button>
+          <label class="ocr-smart-toggle" title="自动匹配字体样式与版式，替换后做 diff 与 OCR 校验，失败自动回滚"><input type="checkbox" id="ocr-smart" data-testid="ocr-smart"> 智能改字（匹配样式与版式 + 自动校验）</label>
           <span id="ocr-status" class="ocr-status"></span>
         </div>
         <div id="ocr-lines" class="ocr-lines" data-testid="ocr-lines"></div>
@@ -795,6 +797,7 @@
   <script src="filters.js"></script>
   <script src="best-photo.js"></script>
   <script src="tutorials.js"></script>
+  <script src="js/text-style.js"></script>
   <script src="js/app.js"></script>
   <script src="js/feature-filters.js"></script>
   <script src="js/feature-workspace.js"></script>

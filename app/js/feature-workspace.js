@@ -293,6 +293,7 @@
         '</ol>' +
         '<div class="minimal-guide-actions">' +
           '<button type="button" class="btn primary small" data-command="open-image">打开照片</button>' +
+          '<button type="button" class="btn ghost small" data-command="smart-text-dialog" data-testid="minimal-smart-text" title="本地 OCR 识别文字，填新文字后自动匹配字体样式与版式替换">改字</button>' +
           '<button type="button" class="btn ghost small" data-command="tutorials-dialog" data-testid="minimal-tutorials">看摄影教程</button>' +
           '<button type="button" class="btn ghost small" data-command="export-png">导出 PNG</button>' +
         '</div>' +
