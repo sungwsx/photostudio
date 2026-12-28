@@ -1,0 +1,143 @@
+{
+  "at": "2026-12-28T15:16:27.996Z",
+  "passed": 27,
+  "failed": 0,
+  "total": 27,
+  "checks": [
+    {
+      "name": "PNG dimensions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "JPEG dimensions from SOF0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GIF dimensions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "BMP dimensions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "PSD dimensions (height at 14, width at 18)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "WebP VP8X dimensions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown bytes → null",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kindForExt classifies image/raw/other",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scanFolder returns 2 images sorted by name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scanFolder records dimensions + sizes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scanFolder counts skipped non-images",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recursive scan includes sub folder (2 levels)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "include_raw adds RAW files (dimensions null)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "include_other adds PSD with dimensions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "limit caps results + truncated flag",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "missing folder returns ok:false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "file path returns ok:false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty store lists nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "add dedupes and puts newest first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "max entries are enforced",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "entries record exists flag + size",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "store persists across instances",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove drops one entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clear empties the store",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "corrupt store file tolerated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "non-existent file recorded with exists:false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalog tools defined",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

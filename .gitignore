@@ -32,6 +32,7 @@ tests/out/e2e-v11/
 tests/out/e2e-compliance/
 tests/out/e2e-generation/
 tests/out/e2e-annotations/
+tests/out/e2e-catalog/
 tests/out/batch-cli/
 tests/out/psd-*.psd
 tests/out/ocr-test-*.png
