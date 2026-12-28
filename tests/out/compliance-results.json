@@ -1,0 +1,158 @@
+{
+  "at": "2026-12-28T15:01:17.636Z",
+  "passed": 30,
+  "failed": 0,
+  "total": 30,
+  "checks": [
+    {
+      "name": "perfect white-bg 1:1 image passes generic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report has all checks + metrics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "OCR skipped check is marked skipped (not failed)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no suggestions when passing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "off-white background fails white_background",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "white_background failure suggests remove/replace background",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "400px image fails min_edge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "non-square image fails aspect_ratio",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "aspect failure suggests resize to square",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tiny subject fails subject_ratio",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "off-center subject fails subject_centered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blank white image fails subject_ratio (no subject)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "transparent border fails no_transparency + white_background",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "promo keyword fails no_watermark_text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clean OCR text passes no_watermark_text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone / URL patterns detected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "forbid_text custom keyword detected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "amazon preset requires 1600px + 85% subject",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1600px 87.5% subject passes amazon preset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "min_edge override allows 400px",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "file size check fails over 3MB and format check passes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composeOnWhiteSquare output is 1000x1000",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "corner is white",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "center is the product color",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "top/bottom padding is white (contain, centered)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scaled product keeps aspect ratio (960x480 centered with 4% margin)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composed square image passes generic compliance",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report has checked_at ISO timestamp",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "check ids are stable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exports presets + tools",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

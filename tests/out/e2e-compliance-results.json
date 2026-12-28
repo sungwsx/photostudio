@@ -1,0 +1,93 @@
+{
+  "at": "2026-12-28T15:01:16.321Z",
+  "passed": 17,
+  "failed": 0,
+  "total": 17,
+  "checks": [
+    {
+      "name": "initialize succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools/list includes compliance tools",
+      "ok": true,
+      "detail": "photo_check_ecommerce_compliance,photo_fix_ecommerce_compliance"
+    },
+    {
+      "name": "tools/list keeps existing tools",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open good image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "good image passes compliance",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "report exposes checks + metrics + suggestions",
+      "ok": true,
+      "detail": "{\"n\":7}"
+    },
+    {
+      "name": "open off-white image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "off-white image fails white_background with suggestion",
+      "ok": true,
+      "detail": "[{\"id\":\"white_background\",\"name\":\"白底（边界像素 ≥ 85% 为近白）\",\"ok\":false,\"detail\":{\"border_white_fraction\":0,\"expected_min\":0.85,\"white_threshold\":250,\"mean_border_rgb\":[242,240,235]},\"hint\":\"背景不是纯白：photo_remove_background → photo_replace_background { color: \\\"#ffffff\\\" }（或套用配方 community-ecommerce-white-bg）。\"},{\"id\":\"subject_ratio\",\"name\":\"主体占比 55%–98%\",\"ok\":false,\"detail\":{\"bbox\":{\"x\":0,\"y\":0,\"w\":1200,\"h\":1200},\"subject_ratio\":1,\"expected_min\":0.55,\"expected_max\":0.98},\"hint\":\"主体占比不在范围：裁剪或重新构图（photo_cr"
+    },
+    {
+      "name": "fix succeeds",
+      "ok": true,
+      "detail": "{\"ok\":true,\"fixed\":true,\"preset\":\"generic\",\"size\":1000,\"before\":{\"ok\":false,\"preset\":\"generic\",\"preset_label\":\"通用电商主图\",\"width\":1200,\"height\":1200,\"passed\":5,\"failed\":2,\"skipped\":0,\"total\":7,\"checks\":[{\"id\":\"min_edge\",\"name\":\"最小边 ≥ 800px\",\"ok\":true,\"detail\":{\"width\":1200,\"height\":1200,\"min_edge\":1200,\"expected_min_edge\":800}},{\"id\":\"aspect_ratio\",\"name\":\"主图比例 1:1\",\"ok\":true,\"detail\":{\"ratio\":1,\"exp"
+    },
+    {
+      "name": "fix reports before/after and actions",
+      "ok": true,
+      "detail": "[\"photo_remove_background → 透明背景（随后合成到白底）\",\"白底方图合成 1000×1000（4% 边距）\"]"
+    },
+    {
+      "name": "fixed document is 1000x1000 and opened",
+      "ok": true,
+      "detail": "<tmp>/photostudio-compliance-Xa975z/ecommerce-square-1000.png"
+    },
+    {
+      "name": "fixed image corners are pure white and 1000x1000",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fixed image center keeps the product color",
+      "ok": true,
+      "detail": "200,70,60"
+    },
+    {
+      "name": "active document after fix is the new square image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "re-check after fix passes",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "amazon preset fails min_edge on 1000px image",
+      "ok": true,
+      "detail": "[\"min_edge\",\"subject_ratio\"]"
+    },
+    {
+      "name": "threshold overrides are applied",
+      "ok": true,
+      "detail": "[]"
+    }
+  ]
+}

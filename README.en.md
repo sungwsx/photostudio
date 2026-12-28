@@ -6,11 +6,11 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 91 tools](https://img.shields.io/badge/MCP-91%20tools-8b5cf6)](MCP.md)
+[![MCP: 93 tools](https://img.shields.io/badge/MCP-93%20tools-8b5cf6)](MCP.md)
 [![Windows CI](https://github.com/sungwsx/photostudio/actions/workflows/windows.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/windows.yml)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
 
-PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **91 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
+PhotoStudio is a Photoshop-style desktop image editor built with **Electron + plain HTML / CSS / JavaScript**. It has a real layer engine (selections, brush, eraser, bucket, text, shapes, adjustments, history, PNG/JPG export, `.pstudio` projects) and exposes the same canvas operations through **93 MCP tools** so Doubao, Claude Desktop, Cursor, Codex or any stdio MCP client can open, edit, verify and export local images in a conversation.
 
 > It is **not** a Photoshop replacement and **not** an image generator. It is a local-first image workbench designed to be operated by both humans and agents.
 
@@ -19,7 +19,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 ## Highlights
 
 - **Real editing, not a one-shot image API.** Layers, selections, brush / eraser / bucket, text, rectangle / ellipse, six adjustments, 40-step history, PNG / JPG export and `.pstudio` projects.
-- **Agent-native.** `--mcp` starts a stdio MCP server with 91 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
+- **Agent-native.** `--mcp` starts a stdio MCP server with 93 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
 - **Verified editing.** Document state now carries per-layer bbox and full text styles; `photo_snapshot` → edit → `photo_inspect` / `photo_assert` / `photo_diff`, with optional rollback on a failed assertion.
 - **Local intelligence.** Offline OCR (chi_sim + eng) detection / in-place text replacement / privacy redaction; local subject selection, background removal and replacement; PSD import/export. Everything stays on the machine.
 - **Non-destructive editing.** Adjustment layers, layer masks and layer groups.
@@ -51,7 +51,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Auto-update.** Silent check ~8 s after launch against GitHub Releases (`sungwsx/photostudio`) or Help → Check for Updates…; download progress, `SHA256SUMS.txt` verification, swap-and-relaunch after exit on packaged macOS (`.app`) and Windows (zip), plus “skip this version”.
 - **AI best-photo picker.** Pick 2–30 photos of the same scene; local six-metric scoring with Chinese reasons / warnings and burst grouping; optional local Magpie “AI rank” (falls back offline); MCP `photo_pick_best`.
 - **Filter gallery.** 25 offline filters (classic / film / color / artistic / fx), live preview, 0–100 intensity, current / all layers, or a non-destructive filter adjustment layer; MCP `photo_list_filters` / `photo_apply_filter`.
-- Tool totals: **91 MCP tools** and **39 in-app AI tools**. See [CHANGELOG.md](CHANGELOG.md) for the full list and test evidence.
+- Tool totals: **93 MCP tools** and **39 in-app AI tools**. See [CHANGELOG.md](CHANGELOG.md) for the full list and test evidence.
 
 ## 1.1.0 highlights
 
@@ -129,7 +129,7 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Local intelligence | offline OCR detect / replace / redact; subject selection, background removal / replacement |
 | PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
 | Recipes / batch | `.psrecipe`, six scene templates, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
-| MCP | 91 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
+| MCP | 93 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
 | Auto-update | checks GitHub Releases (semver), picks the platform/arch asset, downloads through the system proxy with retries, verifies `SHA256SUMS.txt`, then asks to restart and install on macOS / Windows; remembers “skip this version” |
 
 ## Install / run
@@ -259,7 +259,7 @@ app/                  Electron app
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / manual screenshots
 USER_MANUAL.*         Chinese user manual (MD / HTML / PDF)
-MCP.md                MCP protocol, 91 tools, verification
+MCP.md                MCP protocol, 93 tools, verification
 RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
@@ -296,7 +296,8 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 ## Docs
 
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
-- [MCP.md](MCP.md) — protocol, 91 tools, verification
+- [MCP.md](MCP.md) — protocol, 93 tools, verification
+- [docs/ECOMMERCE_COMPLIANCE.md](docs/ECOMMERCE_COMPLIANCE.md) — e-commerce main-image compliance checker + one-click fix
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 updater-fix evidence
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 feature evidence
