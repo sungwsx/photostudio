@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [1.4.0] — 2026-12-29
+
+正式发布：[v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0)。
 
 ### Added
 
@@ -8,7 +10,7 @@
 - **P1 本地生成任务 + 多模型并排（`feat/generation-tasks`）**：`app/generation-tasks.js` + MCP `photo_edit_generate`（edit/inpaint/remove_object/outpaint/upscale）与 `photo_generate_candidates`（2–6 targets 并排候选 + 对比表）；结果作为新候选图层，不覆盖原图。测试 28/28、20/20。
 - **P1 标注驱动 2.0 + 隐私体检（`feat/annotations-privacy`）**：`app/annotation-v2.js`（六色框/标记检测、inner、OCR 编号、replace/redact/fill/skip）+ `app/privacy-audit.js`（OCR 敏感文字 + 元数据风险 + 0–100 评分 + HTML 报告）；MCP `photo_detect_annotations` / `photo_apply_annotations` / `photo_privacy_audit` / `photo_privacy_redact`。测试 24/24、28/28、24/24。
 - **P2 轻量目录 / 最近文件（`feat/catalog`）**：`app/catalog.js` + MCP `photo_scan_catalog` / `photo_recent_files`（尺寸解析、递归扫描、最近文件持久化）。测试 27/27、19/19。
-- 工具总数：MCP 92 → **102**，内置 AI 51，场景模板 18；README / README.en / MCP.md / app/package.json 同步。
+- 工具总数：MCP **102 个**，内置 AI **51 个**，场景模板 **18 个**；README / README.en / MCP.md / app/package.json 同步。
 - **P0 智能改字 / 锁版式改稿（`feat/smart-text`）**：新增 `app/js/text-style.js`（文字样式分析：投影扫描倾斜角 + 字簇精修、整行 NCC 候选字体排序（含带空格文本）、字号 / 字重 / 颜色 / 字距 / 竖向渐变背景估计、逐字 bbox、推荐字体优先同字重）；MCP 新增只读工具 **`photo_analyze_text_style`**（MCP **91 → 92**）；`photo_replace_text` 智能模式 `auto_style` / `keep_layout`（逐字排版到原字中心与基线，锁住版式）+ 自动校验（像素 diff 必须落在目标文字区域 ± 容差 + OCR 回读，`ocr:false` 可降级）+ 失败自动回滚；配方 **`smart-replace-text`**（模板 17 → 18）；UI：全功能 **文字 → 智能改字…**（「更多」菜单同项）、极简快捷操作「改字」、OCR 对话框「智能改字」开关；内置 AI 工具 **50 → 51**。测试 `tests/e2e_mcp_smart_text.mjs` **31 / 31**（4 张合成 fixture：不同字体 / 颜色 / 渐变背景 / 倾斜 / 渐变字 + 真实 7700 展板回归：样式分析、diff、`photo_assert text_contains`、配方与批处理）；selftest 406 / 406（1440）、411 / 411（1040）。
 - **P0/P1/P2 平台基础（commit 5707926）**：`app/js/platform.js`（证据包、权限、工具发现、可观测批量任务）、`app/metadata.js`（EXIF/GPS/缩略图读取与剥离）、`app/raw-bridge.js`（RAW 桥接）、`app/generation-bridge.js`（本地生成模型桥接）、`app/selection-v2.js`（选片 2.0）、`app/learning-loop.js`（学-评-修）、`app/workflow-pack.js`（配方 2.0 / 技能包 / 品牌 profile）、`app/js/agent-bridge.js`（双向选择桥）、10 个 community 配方、`app/skills/photostudio-workflows/` 技能包、`docs/P0-PLATFORM.md` / `docs/P1-INTELLIGENCE.md` / `docs/COMMUNITY_TEMPLATES.md` / `docs/ENGLISH.md`。MCP 工具 **55 → 91**（证据包 `photo_edit_report`/`photo_export_report`、权限 `photo_permission_*`/`photo_approve_action`、工具发现 `photo_search_tools`/`photo_get_guide`、批量任务 `photo_task_*`/`photo_batch_report`、隐私 `photo_privacy_preview`/`photo_strip_metadata`、配方 2.0、候选、RAW/元数据/生成桥接等）；`--watch` 监听目录、`--batch` 写 `batch-report.json/html`。
 - **P0/P1/P2 交互与安全闭环（Unreleased 本轮）**：

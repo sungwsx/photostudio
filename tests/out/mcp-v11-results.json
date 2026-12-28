@@ -1,13 +1,13 @@
 {
-  "at": "2026-12-28T15:49:20.032Z",
+  "at": "2026-12-28T16:05:16.368Z",
   "passed": 54,
   "failed": 0,
   "total": 54,
   "checks": [
     {
-      "name": "initialize reports serverInfo photostudio 1.3.1",
+      "name": "initialize reports serverInfo photostudio 1.4.0",
       "ok": true,
-      "detail": "{\"name\":\"photostudio\",\"version\":\"1.3.1\"}"
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.4.0\"}"
     },
     {
       "name": "tools/list exposes 102 tools including verification, P1/P2 and smart-text additions",
@@ -172,7 +172,7 @@
     {
       "name": "photo_save_project writes a valid .pstudio file",
       "ok": true,
-      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/e2e-v11/v11-saved.pstudio\",\"bytes\":1553,\"width\":100,\"height\":60}"
+      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/e2e-v11/v11-saved.pstudio\",\"bytes\":1583,\"width\":100,\"height\":60}"
     },
     {
       "name": "photo_close_document closes the active document",
@@ -242,7 +242,7 @@
     {
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
-      "detail": "{\"ok\":true,\"task_id\":\"task_1_my7gd4z6\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"/Users/sung/Documents/02_研究与学习/AI研究"
+      "detail": "{\"ok\":true,\"task_id\":\"task_1_my7gxmx3\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/alpha_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":721},{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/beta.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/beta_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":639}],\"artifacts\":{\"directory\":"
     },
     {
       "name": "photo_pick_best ranks the sharp photo first with reasons and warnings",
@@ -252,7 +252,7 @@
     {
       "name": "photo_pick_best flags the blurred and over-exposed photos",
       "ok": true,
-      "detail": "[[\"sharp.png\",86,[]],[\"blur.png\",76.6,[\"整体细节不足，可能失焦或主体太小\"]],[\"over.png\",69.3,[\"高光溢出，检查是否需要降低曝光或换包围曝光帧\"]]]"
+      "detail": "[[\"sharp.png\",86,[]],[\"blur.png\",76.6,[\"整体细节不足，画面偏模糊或可能失焦\"]],[\"over.png\",69.3,[\"高光过曝，检查是否需要降低曝光或换包围曝光帧\"]]]"
     },
     {
       "name": "photo_pick_best does not open or modify documents",

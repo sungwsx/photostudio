@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T15:53:13.486Z",
+  "at": "2026-12-28T16:02:16.435Z",
   "passed": 14,
   "failed": 0,
   "total": 14,
@@ -7,7 +7,7 @@
     {
       "name": "MCP button opens the onboarding dialog with a real command path",
       "ok": true,
-      "detail": "{\"title\":\"接入 MCP\",\"cmd\":\"<repo>/app/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron <repo>/app --mcp\",\"cfg\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"photostudio\\\""
+      "detail": "{\"title\":\"接入 MCP\",\"cmd\":\"<home> <repo>/app --mcp\",\"cfg\":\"{\\n  \\\"mcpServers\\\": {\\n    \\\"photo"
     },
     {
       "name": "MCP dialog switches to the Codex TOML config",
@@ -22,7 +22,7 @@
     {
       "name": "templates dialog lists built-in and community templates",
       "ok": true,
-      "detail": "17 community-ecommerce-16x9-hero,community-ecommerce-white-bg,community-id-photo-blue,community-id-photo-white-square,community-podcast-square,community-poster-title-strip,community-privacy-redact-all,community-scan-cleanup"
+      "detail": "18 community-ecommerce-16x9-hero,community-ecommerce-white-bg,community-id-photo-blue,community-id-photo-white-square,community-podcast-square,community-poster-title-strip,community-privacy-redact-all,community-scan-cleanup"
     },
     {
       "name": "applying the screenshot-title-bar template adds a shape and a text layer",

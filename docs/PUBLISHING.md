@@ -5,7 +5,7 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0` and `v1.3.1`).
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.3.1` and `v1.4.0`).
 - The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
   scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
   for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`
@@ -26,7 +26,7 @@ git push -u origin main --tags
 
 Suggested repository description:
 
-> Local-first, Chinese-first Photoshop-style image editor with a 91-tool MCP
+> Local-first, Chinese-first Photoshop-style image editor with a 102-tool MCP
 > server, verified edits, batch recipes, local OCR and PSD import/export.
 
 Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,

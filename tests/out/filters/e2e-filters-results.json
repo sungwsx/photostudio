@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T15:17:53.484Z",
+  "at": "2026-12-28T16:01:36.063Z",
   "passed": 48,
   "failed": 0,
   "total": 48,
@@ -212,7 +212,7 @@
     {
       "name": "MCP tool list includes photo_list_filters and photo_apply_filter",
       "ok": true,
-      "detail": "count=91"
+      "detail": "count=92"
     },
     {
       "name": "MCP photo_list_filters returns the 25-filter catalog",
