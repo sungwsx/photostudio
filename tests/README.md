@@ -41,7 +41,7 @@ node tests/e2e_ai_upload.mjs
 node tests/e2e_mcp.mjs
 ```
 
-真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（91 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
+真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（102 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
 
 打包版复测（macOS）：
 

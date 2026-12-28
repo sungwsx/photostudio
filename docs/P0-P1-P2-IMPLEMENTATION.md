@@ -25,7 +25,7 @@
 | P2 | 本地 / 显式远程生成桥接 | 生成结果进入候选方案，不覆盖原像素 | `photo_probe_generation`、`photo_generate_layer`、`photo_import_generated_layer` |
 | P2 | PSD 保真往返 | 通过 MCP 导入 / 导出；未修改的 PSD 尽量保留结构 | `photo_import_psd`、`photo_export_psd` |
 
-当前目录规模：**91 个 MCP 工具**、**50 个应用内 AI 工具**、**17 个场景模板**
+当前目录规模（v1.4.0）：**102 个 MCP 工具**、**51 个应用内 AI 工具**、**18 个场景模板**
 （6 个内置 + 11 个社区）。
 
 ## P0：可信执行与可验证结果

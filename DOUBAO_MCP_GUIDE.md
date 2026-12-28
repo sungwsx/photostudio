@@ -62,7 +62,7 @@
 
 豆包会自己调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。你不需要自己算坐标，也不需要开 PhotoStudio 窗口（MCP 模式窗口默认隐藏）。
 
-## 可用的 91 个工具
+## 可用的 102 个工具
 
 1.0 的 22 个基础工具仍在下表；1.1.0 新增 30 个（快照 / 断言 / 差异、调整图层、蒙版、图层组、OCR 改字、隐私打码、主体抠图、PSD、配方 / 批处理等），1.2.0 新增选最佳照片与滤镜库的 3 个工具，当前 main 再增加 P0/P1/P2 的 36 个工具：证据包、权限、工具发现、批量任务、候选与评论、选片 2.0、配方 / 技能包、RAW / XMP / 生成桥接等。完整清单、参数与安全边界见 [MCP.md](MCP.md)。
 

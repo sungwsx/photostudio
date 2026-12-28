@@ -37,7 +37,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **学—评—修。** 教程内可对当前画布做本地分析，给出清晰度 / 曝光 / 构图 / 噪点评分、问题原因与修正建议，并生成可交给 AI 审阅的练习配方。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
 
-## 开发中（Unreleased）：P0/P1/P2 平台与差异化能力
+## v1.4.0 新增：P0/P1/P2 平台与差异化能力
 
 把海报 / 展板 / 截图里的旧文字原位换成新文字，自动沿用原来的版式：
 
@@ -48,7 +48,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **批量配方**：`app/recipes/smart-replace-text.json`（`photo_apply_recipe` / `photo_batch_apply` / `--batch`），`vars.match` 指定旧文字、`vars.text` 是新文字。
 - **回归案例**：展板照片「6000 万 → 7700 万用户」（`tests/e2e_mcp_smart_text.mjs`，**31 / 31**）：真实 OCR 行 → 样式分析（PingFang SC 600 / 32px / 字距 6.45 / 倾斜 -0.75° / 渐变背景）→ 逐字排版替换 → diff 校验（目标区域外 0 像素改动）→ `photo_assert text_contains` 复检 → 配方 / 批处理；合成图另覆盖不同字体、颜色、渐变背景、倾斜与渐变文字。
 
-本轮在 v1.3.1 基础上补齐了从「能改图」到「可验证、可协作、可扩展」的闭环，尚未发布新安装包：
+本轮在 v1.3.1 基础上补齐了从「能改图」到「可验证、可协作、可扩展」的闭环，已随 **v1.4.0** 发布：
 
 - **P0 可信平台**：修改证据包、四档权限模型、工具发现 / 任务指南、可观测批量任务与任务中心、JPEG / PNG 容器级隐私体检、隐私副本导出、安全配方执行与回滚。
 - **P1 智能协作**：选片 2.0（题材预设、个人风格学习、盲评校准）、候选方案比较、图层评论与选区交给 AI、配方 2.0 / 技能包、社区模板、教程「学—评—修」。
@@ -60,7 +60,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 
 - **修复 TLS / 系统代理下载失败**：主进程改用 Electron `net.request`（Chromium 网络栈），让更新检查、校验文件和安装包下载遵循系统代理，并逐跳校验重定向地址；API、`SHA256SUMS.txt` 和安装包下载遇到可重试的临时网络 / TLS / HTTP 错误时最多尝试 3 次（指数退避），TLS / 代理 / 连接中断会显示明确中文提示。
 - **后台自动下载 + 重启确认**：自动检查发现可安装的新版本后会在后台下载并校验；校验通过才弹窗询问是否「重启并安装」，确认前不会退出或替换应用。「稍后重启」会保留已验证安装包。
-- **兼容性**：v1.3.0 及更早版本仍带旧更新器，无法通过本次修复自更新；受本机 DNS / 代理影响时需要手动安装一次 v1.3.1，或先修复系统代理 / DNS。验证记录见 [docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)。
+- **兼容性**：v1.3.0 及更早版本仍带旧更新器，无法通过本次修复自更新；受本机 DNS / 代理影响时需要手动安装一次 v1.3.1 或更新版本（v1.4.0），或先修复系统代理 / DNS。验证记录见 [docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)。
 
 ## 1.3.0 新增：极简界面 · 摄影教程 · 模型思考深度
 
@@ -179,10 +179,10 @@ cd app && npm run mcp
 
 ### 下载安装包
 
-预编译包在 [GitHub Releases · v1.3.1](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1)（本仓库不提交二进制文件）：
+预编译包在 [GitHub Releases · v1.4.0](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0)（本仓库不提交二进制文件）：
 
-- macOS 13+（Intel x64）：`PhotoStudio-1.3.1-mac-x64.dmg` 或 `...zip`
-- Windows 10/11 x64：`PhotoStudio-1.3.1-win-x64.zip`
+- macOS 13+（Intel x64）：`PhotoStudio-1.4.0-mac-x64.dmg` 或 `...zip`
+- Windows 10/11 x64：`PhotoStudio-1.4.0-win-x64.zip`
 - 旧版仍在 [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0)、[v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)、[v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
 > Windows 包仍是从 macOS 交叉构建的，但已新增 **Windows CI（`windows.yml`，`windows-latest`）与本机冒烟脚本 `scripts/windows-smoke.ps1`**；首次真机运行结果待补（见 [docs/VERIFICATION-WINDOWS.md](docs/VERIFICATION-WINDOWS.md)）。首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
@@ -217,6 +217,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
 | 应用内 selftest（1440 / 1040） | **397 / 397** · **402 / 402** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake（含思考深度）+ 更新对话框 + 极简界面 + 教程阅读器（分类 / 切换 / 搜索 / 离线来源 / Esc） |
+| 打包版 selftest（1.4.0） | **406 / 406** | packaged macOS app（1440×900） |
 | 打包版 selftest（1.3.1） | **397 / 397** | packaged macOS app（1440×900） |
 | 打包版 MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
@@ -247,7 +248,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **MCP P2 单测** | **95 / 95** | 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
 | **共享任务 / 权限单测** | **35 / 35** | 原子持久化、任务快照与控制命令、权限同步、损坏状态 fail-closed |
 
-完整 1.3.1 验证记录（含发布资产哈希、真实更新下载与 Windows 交叉构建说明）：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
+完整 1.4.0 验证记录（测试矩阵、打包校验、发布资产哈希）：[docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md)；完整 1.3.1 验证记录：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
 
 ```bash
 # 从仓库根目录
@@ -330,7 +331,7 @@ DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
 AI_DESIGN.md          设计笔记
 DESIGN.md
-docs/                 发布、维护说明、VERIFICATION-1.1.md / 1.3.0 / 1.3.1
+docs/                 发布、维护说明、VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0
 scripts/              仓库检查脚本
 ```
 
@@ -375,6 +376,7 @@ scripts/              仓库检查脚本
 - [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
 - [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 落地总览与边界
 - [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — 模块与社区模板
+- [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md) — 1.4.0 验证记录（测试矩阵 + 打包 + 资产哈希）
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 自动更新修复验证证据
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 功能验证证据
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 验证证据

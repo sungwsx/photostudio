@@ -17,7 +17,7 @@
 | --- | --- |
 | `unit` | `npm ci --ignore-scripts` → `npm run build`（全部文件 `node --check`）→ 纯 Node 单测：`test-platform` / `test-p1` / `test-interop` / `test-mcp-p2` / `test-mcp-http` / `test-psd` / `test-best-photo` / `test-filters` / `test-updater` / `test-tutorials` / `test-ai-reasoning` |
 | `selftest` | `npm ci`（下载 Electron）→ `npm run test:selftest`（真实 Electron 窗口，1440×900，应用内全量 selftest） |
-| `mcp` | `npm ci` → `tests/e2e_mcp.mjs`（stdio MCP）/ `e2e_mcp_v11.mjs`（91 工具 + 配方 + 批量 + 证据包）/ `e2e_mcp_http.mjs`（loopback HTTP）/ `e2e_batch_cli.mjs`（`--batch` + `batch-report.json/html`） |
+| `mcp` | `npm ci` → `tests/e2e_mcp.mjs`（stdio MCP）/ `e2e_mcp_v11.mjs`（102 工具 + 配方 + 批量 + 证据包）/ `e2e_mcp_http.mjs`（loopback HTTP）/ `e2e_batch_cli.mjs`（`--batch` + `batch-report.json/html`） |
 | `ui` | `npm ci` → Playwright Electron UI E2E：`e2e_ui_v11` / `e2e_ui_modes`（极简·全功能）/ `e2e_filters` / `e2e_best_photo` / `e2e_ui_workspace_tutorials` / `e2e_ui_updater` |
 
 - 各 job 的 `tests/out/*-results.json` 会作为 artifact 上传（`windows-*-results`）。
@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1 -Full
 - [ ] 教程阅读器打开、搜索、Esc 关闭。
 - [ ] AI 助手（可选，需本机 Magpie）：模型列表、思考深度下拉；离线时本地快捷规则可用。
 - [ ] 帮助 → 检查更新：能请求 GitHub Releases 并显示结果（网络受限时给出中文提示）。
-- [ ] MCP：`PhotoStudio.exe --mcp`（stdio，配合 `mcp-config.example.json`）；`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`；`tools/list` 返回 91 个工具。
+- [ ] MCP：`PhotoStudio.exe --mcp`（stdio，配合 `mcp-config.example.json`）；`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`；`tools/list` 返回 102 个工具。
 - [ ] 批量：`PhotoStudio.exe --batch app\recipes\ecommerce-multi-size.json --in <输入目录> --out <输出目录>`；输出目录应有图片 + `batch-report.json` + `batch-report.html`。
 - [ ] 监听文件夹：`PhotoStudio.exe --watch <输入目录> --recipe app\recipes\ecommerce-multi-size.json --out <输出目录>`；往输入目录放新图会被自动处理。
 - [ ] 权限/工具发现：MCP `photo_permission_status`、`photo_set_permission_mode`（draft/approval/controlled/paused）、`photo_search_tools`、`photo_get_guide`。

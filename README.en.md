@@ -36,9 +36,9 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
 
-## Unreleased: P0/P1/P2 platform and differentiation
+## v1.4.0 highlights: P0/P1/P2 platform and differentiation
 
-This working tree builds on v1.3.1 with the P0/P1/P2 foundation. No new installer has been published yet:
+This release builds on v1.3.1 with the P0/P1/P2 foundation. Installers are published as **v1.4.0**:
 
 - **P0 trusted platform:** change evidence bundles, four permission modes, tool discovery / task guides, observable batch tasks and task center, JPEG / PNG container-level privacy inspection, privacy-copy export, and safe recipe execution with rollback receipts.
 - **P1 intelligent collaboration:** selection 2.0 (presets, personal style learning, blind calibration), candidate comparison, layer comments and selection-to-AI handoff, recipe 2.0 / skill packs, community templates, and tutorial learn → assess → fix.
@@ -150,10 +150,10 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.3.1](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1) (this repo does not commit binaries):
+Prebuilt binaries live on [GitHub Releases · v1.4.0](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.3.1-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.3.1-win-x64.zip`
+- macOS 13+ (Intel x64): `PhotoStudio-1.4.0-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.4.0-win-x64.zip`
 - Previous: [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0), [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
