@@ -4,6 +4,11 @@ These recipes are safe, local-first starting points. They use the existing
 `steps`/`vars`/`outputs` recipe format and add `schema_version`, `author`,
 `license` and `tags` metadata for community packs.
 
+PhotoStudio currently ships **17 scene templates** in total: 6 built-in recipes
+plus the 11 community recipes below. In-app template execution validates the
+recipe, checks tool permissions, snapshots before edits, requests approval when
+required, rolls back on failure and emits a receipt.
+
 ## Included recipes
 
 | File | Use case | Variables |

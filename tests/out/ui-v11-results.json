@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T08:07:48.717Z",
+  "at": "2026-12-28T15:53:13.486Z",
   "passed": 14,
   "failed": 0,
   "total": 14,
@@ -20,9 +20,9 @@
       "detail": ""
     },
     {
-      "name": "templates dialog lists the six built-in scene templates",
+      "name": "templates dialog lists built-in and community templates",
       "ok": true,
-      "detail": "6"
+      "detail": "17 community-ecommerce-16x9-hero,community-ecommerce-white-bg,community-id-photo-blue,community-id-photo-white-square,community-podcast-square,community-poster-title-strip,community-privacy-redact-all,community-scan-cleanup"
     },
     {
       "name": "applying the screenshot-title-bar template adds a shape and a text layer",
@@ -72,7 +72,7 @@
     {
       "name": "document body has no horizontal overflow",
       "ok": true,
-      "detail": "1436>1436"
+      "detail": "1440>1440"
     }
   ]
 }

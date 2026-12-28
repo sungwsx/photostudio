@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T08:08:02.308Z",
+  "at": "2026-12-28T15:18:25.019Z",
   "passed": 25,
   "failed": 0,
   "total": 25,
@@ -17,12 +17,12 @@
     {
       "name": "minimal layout hides the pro controls (toolbar, options bar, panels, status bar)",
       "ok": true,
-      "detail": "{\"cls\":\"layout-minimal\",\"menubar\":\"flex\",\"toolbar\":\"none\",\"optionsbar\":\"none\",\"statusbar\":\"none\",\"rightTabs\":\"none\",\"compactRail\":\"none\",\"panelStack\":\"none\",\"quickActions\":\"none\",\"docTabs\":\"flex\",\"actionsVisible\":true,\"actionButtons\":[\"minimal-open\",\"minimal-new\",\"minimal-export\",\"minimal-undo\",\"minimal-redo\"],\"aiVisible\":true,\"aiRect\":[957,64,479,726],\"stageRect\":[0,64,956,726],\"guideVisible\":tru"
+      "detail": "{\"cls\":\"layout-minimal\",\"menubar\":\"flex\",\"toolbar\":\"none\",\"optionsbar\":\"none\",\"statusbar\":\"none\",\"rightTabs\":\"none\",\"compactRail\":\"none\",\"panelStack\":\"none\",\"quickActions\":\"none\",\"docTabs\":\"flex\",\"actionsVisible\":true,\"actionButtons\":[\"minimal-open\",\"minimal-new\",\"minimal-export\",\"minimal-undo\",\"minimal-redo\"],\"aiVisible\":true,\"aiRect\":[961,64,479,726],\"stageRect\":[0,64,960,726],\"guideVisible\":tru"
     },
     {
       "name": "minimal layout keeps the canvas + a docked AI conversation panel",
       "ok": true,
-      "detail": "{\"ai\":[957,64,479,726],\"stage\":[0,64,956,726]}"
+      "detail": "{\"ai\":[961,64,479,726],\"stage\":[0,64,960,726]}"
     },
     {
       "name": "minimal layout exposes the minimal actions (open/new/export/undo/redo)",

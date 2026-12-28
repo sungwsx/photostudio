@@ -26,7 +26,7 @@ git push -u origin main --tags
 
 Suggested repository description:
 
-> Local-first, Chinese-first Photoshop-style image editor with a 55-tool MCP
+> Local-first, Chinese-first Photoshop-style image editor with a 91-tool MCP
 > server, verified edits, batch recipes, local OCR and PSD import/export.
 
 Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
@@ -106,7 +106,14 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    from the Electron mirror and unzip into `PhotoStudio-win-x64/`.
 2. Rename `electron.exe` → `PhotoStudio.exe`, remove `resources/default_app.asar`.
 3. Copy the app payload into `resources/app/` — same list as `app/scripts/package-mac.sh`:
-   `main.js updater.js ai-harness.js mcp-server.js mcp-http.js ocr.js psd.js preload.js filters.js best-photo.js tutorials.js index.html styles.css package.json js assets recipes`.
+   all top-level `*.js` from `app/`, plus `index.html`, `styles.css`, `package.json`,
+   `js/`, `assets/` and `recipes/`. Do not hand-maintain a module allow-list; new
+   top-level runtime modules must be copied automatically.
+   1.4.0 adds the P0/P1/P2 top-level modules (`runtime-state.js`, `workflow-pack.js`,
+   `selection-v2.js`, `learning-loop.js`, `raw-bridge.js`, `metadata.js`,
+   `generation-bridge.js`, `receipt.js`, `compliance.js`, `generation-tasks.js`,
+   `annotation-v2.js`, `privacy-audit.js`, `catalog.js`) and their recipe/template
+   payloads.
    1.2.0 adds `updater.js`, `filters.js` and `best-photo.js` (and `js/feature-filters.js` via `js/`);
    a Windows zip without them has no auto-update, filter gallery or best-photo picker.
    1.3.0 adds `tutorials.js` (plus `js/feature-workspace.js` and

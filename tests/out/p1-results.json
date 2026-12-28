@@ -1,7 +1,7 @@
 {
   "suite": "p1-intelligence",
-  "passed": 40,
-  "total": 40,
+  "passed": 43,
+  "total": 43,
   "checks": [
     {
       "name": "selection v2 analyzes pixels and faces together",
@@ -41,7 +41,7 @@
     {
       "name": "selection v2 ranks open-eye portrait above closed-eye frame",
       "ok": true,
-      "detail": "[[\"open\",90.9],[\"closed\",62.9]]"
+      "detail": "[[\"open\",90.7],[\"closed\",62.7]]"
     },
     {
       "name": "blind review shuffles deterministically and hides no ids",
@@ -52,6 +52,11 @@
       "name": "blind review computes agreement and disagreements",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "blind review treats sequence_keep as a model keep and excludes skipped rounds",
+      "ok": true,
+      "detail": "{\"total\":1,\"agreed\":1,\"disagreed\":0,\"agreementRate\":100,\"disagreements\":[],\"calibrationHint\":\"当前模型判断与盲评一致，可继续积累反馈\"}"
     },
     {
       "name": "XMP packet is well-formed enough for round trip",
@@ -114,6 +119,16 @@
       "detail": ""
     },
     {
+      "name": "legacy vars are preserved as workflow variables",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "workflow exposes the last created layer to later steps",
+      "ok": true,
+      "detail": "[{\"index\":0,\"id\":\"text\",\"tool\":\"photo_add_text\",\"name\":\"photo_add_text\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:49:38.229Z\",\"finishedAt\":\"2026-12-28T15:49:38.232Z\",\"args\":{\"text\":\"标题\"},\"result\":{\"ok\":true,\"layer_id\":\"layer-new\"},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"opacity\",\"tool\":\"photo_set_layer_properties\",\"name\":\"photo_set_layer_properties\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:49:38.232Z\",\"finishedAt\":\"2026-12-28T15:49:38.232Z\",\"args\":{\"layer_id\":\"l"
+    },
+    {
       "name": "condition evaluator handles safe boolean expressions",
       "ok": true,
       "detail": ""
@@ -146,17 +161,17 @@
     {
       "name": "denied tools are blocked before execution",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T14:53:12.061Z\",\"finishedAt\":\"2026-12-28T14:53:12.061Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T14:53:12.061Z\",\"finishedAt\":\"2026-12-28T14:53:12.061Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:49:38.240Z\",\"finishedAt\":\"2026-12-28T15:49:38.240Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T15:49:38.240Z\",\"finishedAt\":\"2026-12-28T15:49:38.240Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
     },
     {
       "name": "approval denial stops the workflow with an explicit error",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.062Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.062Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:49:38.243Z\",\"finishedAt\":\"2026-12-28T15:49:38.243Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T15:49:38.243Z\",\"finishedAt\":\"2026-12-28T15:49:38.243Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
     },
     {
       "name": "failed step triggers rollback and does not report success",
       "ok": true,
-      "detail": "{\"id\":\"run_0d57d170\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.063Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.063Z\",\"args\":{},\"result\":"
+      "detail": "{\"id\":\"run_d6e7127c\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-28T15:49:38.244Z\",\"finishedAt\":\"2026-12-28T15:49:38.245Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T15:49:38.244Z\",\"finishedAt\":\"2026-12-28T15:49:38.245Z\",\"args\":{},\"result\":"
     },
     {
       "name": "skill pack exports manifest, recipe, examples, templates and tutorial",
@@ -204,5 +219,5 @@
       "detail": "{\"total\":9,\"started\":1,\"passed\":1,\"completionPercent\":11.1,\"weak\":[],\"next\":{\"id\":\"focus-and-depth\",\"title\":\"对焦与景深：让该清楚的地方真的清楚\",\"category\":\"basics\",\"level\":\"入门\",\"minutes\":7,\"summary\":\"清晰不是“整张都锐”，而是把视觉重点放在焦平面上，并让前后景按照你的表达意图自然虚化。\",\"objectives\":[\"理解焦平面、景深和安全快门\",\"根据主体和背景选择对焦点\",\"用光圈和拍摄距离控制虚化程度\"],\"sections\":[{\"heading\":\"先找对焦，再谈景深\",\"paragraphs\":[\"对焦点决定哪一层最清楚。人像通常把对焦点放在靠近镜头的那只眼睛上，风光则根据前景或主体选择焦点。自动对焦时要注意相机是否真的锁在主体上，而不是锁在背景的高反差边缘；半按快门后重新构图也可能让焦点发生偏移。\",\"景深是“看起来可接受的清晰范围”，不是一条绝对边界。光圈越大、焦距越长、主体越近，景深越浅；光圈越小、焦距"
     }
   ],
-  "finishedAt": "2026-12-28T14:53:12.070Z"
+  "finishedAt": "2026-12-28T15:49:38.263Z"
 }

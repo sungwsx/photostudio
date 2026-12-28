@@ -242,14 +242,15 @@ function analyzeFrame(entry) {
   const issues = [];
   if (faces.warning) issues.push({ code: 'face_eyes', severity: faces.closedEyes ? 'error' : 'warning', message: faces.warning });
   if (blurType === 'motion') issues.push({ code: 'motion_blur', severity: 'error', message: '检测到明显方向性运动模糊，优先换一张更清晰的连拍' });
-  else if (blurType === 'defocus') issues.push({ code: 'defocus', severity: 'warning', message: '整体细节不足，可能失焦或主体太小' });
-  if (exposure.verdict === 'clipped_highlights') issues.push({ code: 'highlight_clip', severity: 'warning', message: '高光溢出，检查是否需要降低曝光或换包围曝光帧' });
+  else if (blurType === 'defocus') issues.push({ code: 'defocus', severity: 'warning', message: '整体细节不足，画面偏模糊或可能失焦' });
+  if (exposure.verdict === 'clipped_highlights') issues.push({ code: 'highlight_clip', severity: 'warning', message: '高光过曝，检查是否需要降低曝光或换包围曝光帧' });
   if (exposure.verdict === 'clipped_shadows') issues.push({ code: 'shadow_clip', severity: 'warning', message: '暗部死黑，必要时用曝光包围/HDR 组恢复' });
   if (exposure.verdict === 'underexposed' || exposure.verdict === 'overexposed') issues.push({ code: 'exposure_bias', severity: 'warning', message: exposure.verdict === 'underexposed' ? '画面偏暗约 ' + Math.abs(exposure.evErrorStops) + ' EV' : '画面偏亮约 ' + Math.abs(exposure.evErrorStops) + ' EV' });
   if (noiseScore < 45) issues.push({ code: 'noise', severity: 'warning', message: '噪点偏高，保留细节与降噪之间需要权衡' });
   return {
     id: String(src.id != null ? src.id : (base.id || '')),
     name: String(src.name || src.id || ''),
+    path: src.path || base.path || null,
     base,
     faces,
     exposure,
@@ -551,7 +552,7 @@ function summarizeBlindReview(review) {
   let agreed = 0;
   const disagreements = [];
   for (const round of rounds) {
-    const modelKeep = round.modelDecision === 'keep';
+    const modelKeep = ['keep', 'sequence_keep'].includes(round.modelDecision);
     const userKeep = round.userDecision === 'keep';
     if (modelKeep === userKeep) agreed++;
     else disagreements.push({

@@ -386,14 +386,57 @@ function replaceOutputArgument(args, originalOutput, temporaryOutput) {
   return next;
 }
 
+async function inspectSidecarTarget(sidecar, overwrite) {
+  if (!sidecar) return { skip: true };
+  if (path.resolve(sidecar.source) === path.resolve(sidecar.target)) return { skip: true };
+  const sourceStat = await fsp.lstat(sidecar.source).catch(() => null);
+  if (!sourceStat || sourceStat.isSymbolicLink() || !sourceStat.isFile()) {
+    throw new Error('sidecar 源必须是普通文件：' + sidecar.source);
+  }
+  let targetStat = null;
+  try { targetStat = await fsp.lstat(sidecar.target); }
+  catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+  if (targetStat && targetStat.isSymbolicLink()) throw new Error('sidecar 目标不能是符号链接：' + sidecar.target);
+  if (targetStat && !targetStat.isFile()) throw new Error('sidecar 目标必须是普通文件：' + sidecar.target);
+  if (targetStat && targetStat.nlink > 1) throw new Error('sidecar 目标不能是硬链接：' + sidecar.target);
+  if (!overwrite && targetStat) {
+    return { skip: true, skipped: '目标 sidecar 已存在' };
+  }
+  return { skip: false, targetStat };
+}
+
 async function copySidecar(sidecar, overwrite) {
   if (!sidecar) return null;
   if (path.resolve(sidecar.source) === path.resolve(sidecar.target)) return { path: sidecar.target, copied: false };
-  if (!overwrite && fs.existsSync(sidecar.target)) {
-    return { path: sidecar.target, copied: false, skipped: '目标 sidecar 已存在' };
+  const inspected = await inspectSidecarTarget(sidecar, overwrite);
+  if (inspected.skip) {
+    return { path: sidecar.target, copied: false, skipped: inspected.skipped || '源与目标 sidecar 相同' };
   }
   await fsp.mkdir(path.dirname(sidecar.target), { recursive: true });
-  await fsp.copyFile(sidecar.source, sidecar.target);
+  const temporary = sidecar.target + '.partial-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  try {
+    await fsp.copyFile(sidecar.source, temporary, fs.constants.COPYFILE_EXCL || 0);
+    let currentStat = null;
+    try { currentStat = await fsp.lstat(sidecar.target); }
+    catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    if (currentStat && (currentStat.isSymbolicLink() || !currentStat.isFile() || currentStat.nlink > 1)) {
+      throw new Error('sidecar 目标在复制期间变成了不安全的文件：' + sidecar.target);
+    }
+    if (currentStat && !overwrite) {
+      await fsp.rm(temporary, { force: true }).catch(() => {});
+      return { path: sidecar.target, copied: false, skipped: '目标 sidecar 已存在' };
+    }
+    try {
+      await fsp.rename(temporary, sidecar.target);
+    } catch (err) {
+      if (!overwrite || !['EEXIST', 'EPERM', 'ENOTEMPTY'].includes(err && err.code)) throw err;
+      await fsp.rm(sidecar.target, { force: true });
+      await fsp.rename(temporary, sidecar.target);
+    }
+  } catch (err) {
+    await fsp.rm(temporary, { force: true }).catch(() => {});
+    throw err;
+  }
   return { path: sidecar.target, copied: true };
 }
 
@@ -408,6 +451,7 @@ async function runConversion(plan, options = {}) {
   if (!plan.overwrite && fs.existsSync(plan.output)) {
     throw new Error('输出文件已存在（未启用 overwrite）：' + plan.output);
   }
+  await inspectSidecarTarget(plan.sidecar, plan.overwrite);
 
   await fsp.mkdir(path.dirname(plan.output), { recursive: true });
   const parsed = path.parse(plan.output);

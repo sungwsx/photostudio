@@ -41,7 +41,7 @@ node tests/e2e_ai_upload.mjs
 node tests/e2e_mcp.mjs
 ```
 
-真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（55 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
+真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（91 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
 
 打包版复测（macOS）：
 
@@ -56,14 +56,14 @@ node tests/e2e_mcp.mjs
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
 | `node tests/e2e_mcp_v11.mjs` | **54 / 54** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（4 项） |
-| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 55、tools/call、202 通知、GET 405 |
+| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 91、tools/call、202 通知、GET 405 |
 | `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
 | `node tests/test-filters.mjs` | **49 / 49** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/` |
 | `node tests/e2e_filters.mjs` | **48 / 48** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`、无 pageerror |
 | `node tests/e2e_batch_cli.mjs` | **5 / 5** | `--batch app/recipes/ecommerce-multi-size.json --in --out` → 2 输入 × 3 尺寸 = 6 输出；尺寸校验 |
 | `node tests/e2e_ui_v11.mjs` | **14 / 14** | MCP 向导（标签切换 / HTTP）、场景模板应用、调整图层复选框 + 编辑、蒙版按钮、组按钮、OCR 改字对话框、无 pageerror / console error / 溢出 |
 | `node tests/test-ocr.mjs` | **42 / 42** | tesseract.js 真实中英文 fixture、行排序 / bbox、minConfidence、坏图 / 超时 / worker 恢复；生成中文样例图用 python3 + PIL |
-| `node tests/test-psd.mjs` | **111 / 111** | ag-psd 往返：3 层、16 blend modes、alpha、组展平、偏移、文字层、异常输入 |
+| `node tests/test-psd.mjs` | **134 / 134** | ag-psd 往返：3 层、16 blend modes、alpha、保真结构、组与蒙版、偏移、文字层、异常输入 |
 
 结果 JSON：`out/mcp-v11-results.json`、`out/mcp-http-e2e-results.json`、`out/mcp-http-results.json`、`out/batch-cli-results.json`、`out/ui-v11-results.json`、`out/filters/results.json`、`out/filters/e2e-filters-results.json`、`out/ocr-results.json`、`out/psd-test-results.json`。  
 OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“星光修图工作室 / 本地文字识别测试 / …”，无任何真实数据）。  
@@ -74,11 +74,23 @@ OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“�
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
 | `node tests/test-best-photo.mjs` | **44 / 44** | `app/best-photo.js` 纯 Node 单测：合成图的清晰 / 模糊、过曝 / 过暗、噪点、灰度、低对比、构图居中 / 角落排序；dHash 近重复分组；AI 分数融合（60% AI + 40% 本地）；30 张批量；1 张 / 纯色 / 3×3 / 非法输入等边界 |
-| `node tests/e2e_best_photo.mjs` | **31 / 31** | 真实 Electron：顶栏「选最佳」入口、多选上传 4 张合成图、卡片分数 / 理由 / 警告、默认只保留最佳、勾选切换、假 Magpie 的 AI 精排（模型、4 张 JPEG 缩略图、排序翻转、保留选择保留）、打开保留为文档、另存副本与同名 `-2` 后缀、忽略非图片、渲染层 0 外网请求、Magpie 不可达时离线降级 |
+| `node tests/e2e_best_photo.mjs` | **36 / 36** | 真实 Electron：顶栏「选最佳」入口、多选上传 4 张合成图、题材预设、个人风格学习、盲评校准、卡片分数 / 理由 / 警告、默认只保留最佳、勾选切换、假 Magpie 的 AI 精排（模型、4 张 JPEG 缩略图、排序翻转、保留选择保留）、打开保留为文档、另存副本与同名 `-2` 后缀、忽略非图片、渲染层 0 外网请求、Magpie 不可达时离线降级 |
 
 `tests/e2e_mcp_v11.mjs` 另外覆盖 `photo_pick_best`（4 项检查，54 / 54）：3 张合成图的排序与警告、不改文档、少于 2 个路径报错。
 
 结果 JSON：`out/best-photo-results.json`、`out/best-photo-ui-results.json`。
+
+## 4.3 P0/P1/P2 平台与互操作测试
+
+| 脚本 | 结果 | 覆盖 |
+| --- | --- | --- |
+| `node tests/test-platform.mjs` | **84 / 84** | 证据包、权限、工具目录、可观测批量任务、隐私预览、路径冲突与字节保护 |
+| `node tests/test-runtime-state.mjs` | **35 / 35** | 共享任务 / 权限状态原子持久化、任务控制命令、权限同步、损坏状态 fail-closed |
+| `node tests/test-p1.mjs` | **43 / 43** | 选片 2.0、盲评、个人风格、选区桥、配方 2.0、技能包、学习闭环 |
+| `node tests/test-interop.mjs` | **89 / 89** | JPEG / PNG EXIF、GPS、XMP、IPTC 容器扫描，剥离、sidecar 硬链接防护与元数据往返 |
+| `node tests/test-mcp-p2.mjs` | **95 / 95** | MCP 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
+
+实现总览与边界见 [../docs/P0-P1-P2-IMPLEMENTATION.md](../docs/P0-P1-P2-IMPLEMENTATION.md)。
 
 ## 5. AI 离线 / 错误路径 — 4 / 4 通过
 
@@ -98,7 +110,7 @@ npm run selftest -- --size=1040x615               # 402 / 402
 ./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 397 / 397（1440×900）
 ```
 
-结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、39 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、50 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
 
 ## 6.1 自动更新 — 99 / 99 + 29 / 29
 

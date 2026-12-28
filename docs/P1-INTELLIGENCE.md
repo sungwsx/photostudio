@@ -12,12 +12,12 @@ These modules implement the P1 items from the GitHub ecosystem review without ad
 
 ## Integration points
 
-1. Load `app/js/agent-bridge.js` beside the other renderer feature modules. Pass the current document, selection, snapshot/restore and undo callbacks to `createAgentBridge()`.
-2. In the best-photo dialog, call `SelectionV2.rankPhotos(entries, { preset, feedback })` instead of `BestPhoto.rankAnalyses`. Supply optional face facts from a local detector; all fields are optional and degrade to pixel metrics.
-3. In MCP, route `photo_pick_best` advanced flags (`preset`, `blind`, `include_sequence`) through selection v2, and expose metadata write-back through `buildLightroomHandoff()`.
-4. Validate recipes with `WorkflowPack.validateRecipe()` before execution. Pass `requestApproval`, `snapshot` and `rollback` callbacks to `runWorkflow()`. A recipe can require approval, deny network/overwrite, and emit a hash-bound receipt.
-5. Add brand profile validation/scoring to design templates and export packs through `WorkflowPack.createSkillPack()`.
-6. Connect tutorial dialogs to `LearningLoop.createLearningStore()`, `assessSubmission()` and `createPracticeRecipe()`; generated recipes require approval and never overwrite the source.
+1. `app/js/agent-bridge.js` is loaded beside the other renderer feature modules. The review workbench uses comments, selection context, candidates and `focus_region`; snapshot/restore and undo hooks remain available to the bridge.
+2. The best-photo dialog calls `SelectionV2.rankPhotos(entries, { preset, feedback })`. Local face facts are optional; without a detector the engine degrades to pixel metrics.
+3. MCP `photo_pick_best` routes `preset`, `faces`, `feedback`, `style_weights`, `blind` / `blind_seed` and `write_sidecar` through selection v2; `photo_export_metadata_manifest` handles Lightroom JSON / Capture One CSV handoff.
+4. Template execution validates with `WorkflowPack.validateRecipe()` and runs through `WorkflowPack.runWorkflow()` with tool catalog checks, approval, snapshot and rollback callbacks, and a hash-bound receipt.
+5. Skill-pack export is available through `WorkflowPack.createSkillPack()` / MCP `photo_export_skill_pack`, including manifest, README, checklist, license, tutorial and examples.
+6. The tutorial reader uses `LearningLoop.createLearningStore()`, `assessSubmission()` and `createPracticeRecipe()`; generated recipes require approval and never overwrite the source.
 
 ## Verification
 
@@ -25,4 +25,4 @@ These modules implement the P1 items from the GitHub ecosystem review without ad
 node tests/test-p1.mjs
 ```
 
-The suite currently covers 40 checks across selection, bridge, workflow security, brand fit, skill packs and learning progress.
+The suite currently covers **43 / 43** checks across selection, blind review, bridge, workflow security, brand fit, skill packs and learning progress.

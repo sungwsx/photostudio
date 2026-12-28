@@ -8,15 +8,18 @@
 
   const D = window.PhotoStudioDebug;
   const T = window.PhotoStudioTutorials;
+  const L = window.PhotoStudioLearningLoop || null;
+  const BestPhoto = window.BestPhoto || null;
   if (!D || !T || !Array.isArray(T.tutorials)) return;
 
   const esc = D.esc || ((value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch])));
   const STORAGE_KEY = 'photostudio.tutorial.last';
-  const state = { category: 'all', selectedId: null, query: '', returnFocus: null };
+  const state = { category: 'all', selectedId: null, query: '', returnFocus: null, learningResults: {} };
   const els = {};
   const haystacks = new Map();
+  const learningStore = L ? L.createLearningStore({ storage: window.localStorage }) : null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -145,6 +148,62 @@
     </section>`;
   }
 
+  function learningMetrics() {
+    if (!BestPhoto || !D.activeDoc || !D.composeDoc) return null;
+    const doc = D.activeDoc();
+    if (!doc) return null;
+    const composed = D.composeDoc(doc, doc.width, doc.height, { noPreview: true });
+    const scale = Math.min(1, 256 / Math.max(doc.width, doc.height));
+    const width = Math.max(1, Math.round(doc.width * scale));
+    const height = Math.max(1, Math.round(doc.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(composed, 0, 0, width, height);
+    const image = ctx.getImageData(0, 0, width, height);
+    const analysis = BestPhoto.analyzeImageData(image);
+    const meanLum = Number(analysis.metrics && analysis.metrics.meanLum);
+    return {
+      sharpness: analysis.scores.sharpness,
+      composition: analysis.scores.composition,
+      noise: analysis.scores.noise,
+      exposureErrorStops: Number.isFinite(meanLum) && meanLum > 0 ? Math.log2(meanLum / 128) : 0,
+      highlightClip: Number(analysis.metrics && analysis.metrics.overRatio) || 0,
+      shadowClip: Number(analysis.metrics && analysis.metrics.underRatio) || 0
+    };
+  }
+
+  function renderLearningResult(tutorial) {
+    const result = state.learningResults[tutorial.id];
+    if (!result) return '';
+    const a = result.assessment;
+    const findings = (a.findings || []).map((finding) => `<li><strong>${esc(finding.message)}</strong><span>${esc(finding.nextAction || '')}</span></li>`).join('');
+    const recipe = result.recipe ? `<details class="tutorial-recipe"><summary>查看练习配方</summary><pre>${esc(JSON.stringify(result.recipe, null, 2))}</pre><button type="button" class="btn small" data-learning-action="send-recipe">把配方交给 AI 审阅</button></details>` : '';
+    return `<div class="tutorial-learning-result" data-testid="learning-result">
+      <div class="tutorial-learning-score"><strong>${esc(a.score)} 分 · ${esc(a.grade)}</strong><span>${esc(a.summary || '')}</span></div>
+      ${findings ? `<ul>${findings}</ul>` : '<p class="tutorial-learning-pass">当前画面没有触发明显问题。</p>'}
+      <div class="tutorial-learning-actions">
+        ${a.fixes && a.fixes.length ? '<button type="button" class="btn small" data-learning-action="create-recipe">生成练习配方</button>' : ''}
+        ${recipe}
+      </div>
+    </div>`;
+  }
+
+  function renderLearningPanel(tutorial) {
+    if (!L || !BestPhoto) return '';
+    const progress = learningStore ? learningStore.get(tutorial.id) : null;
+    const progressText = progress && progress.attempts && progress.attempts.length
+      ? `已练习 ${progress.attempts.length} 次 · 最佳 ${progress.bestScore} 分`
+      : '尚未评估';
+    return `<section class="tutorial-learning" data-testid="tutorial-learning">
+      <div class="tutorial-learning-head"><div><span>学—评—修</span><strong>用当前画布检查这节课</strong></div><button type="button" class="btn primary small" data-learning-action="assess">评估当前照片</button></div>
+      <p>本机分析清晰度、曝光、构图与噪点，给出原因和可执行的修正配方；不会上传照片。</p>
+      <div class="tutorial-learning-progress">${esc(progressText)}</div>
+      ${renderLearningResult(tutorial)}
+    </section>`;
+  }
+
   function renderArticle(tutorial) {
     if (!els.content) return;
     if (!tutorial) {
@@ -175,6 +234,7 @@
       </header>
       ${sections}
       ${renderPractice(tutorial.practice)}
+      ${renderLearningPanel(tutorial)}
       ${references ? `<section class="tutorial-references"><h3>参考资料</h3><p class="tutorial-ref-note">正文为 PhotoStudio 原创整理；以下仅列出可核对的权威来源，阅读时无需跳转。</p><ul>${references}</ul></section>` : ''}`;
     els.content.scrollTop = 0;
   }
@@ -198,6 +258,7 @@
     const tutorial = tutorialById(id);
     if (!tutorial) return;
     state.selectedId = tutorial.id;
+    if (learningStore) learningStore.start(tutorial.id);
     if (persist) {
       try { localStorage.setItem(STORAGE_KEY, tutorial.id); } catch (_) { /* best effort */ }
     }
@@ -288,6 +349,42 @@
       const button = event.target.closest('[data-tutorial-id]');
       if (!button) return;
       selectTutorial(button.dataset.tutorialId);
+    });
+    els.content.addEventListener('click', (event) => {
+      const action = event.target.closest('[data-learning-action]');
+      if (!action) return;
+      const tutorial = tutorialById(state.selectedId);
+      if (!tutorial) return;
+      if (action.dataset.learningAction === 'assess') {
+        const metrics = learningMetrics();
+        if (!metrics) {
+          D.showToast('请先打开一张照片，再评估练习。', 'warn');
+          return;
+        }
+        const assessment = L.assessSubmission(tutorial, { metrics });
+        if (learningStore) learningStore.recordAttempt(tutorial.id, assessment);
+        state.learningResults[tutorial.id] = { assessment, recipe: null };
+        renderArticle(tutorial);
+        return;
+      }
+      const current = state.learningResults[tutorial.id];
+      if (!current) return;
+      if (action.dataset.learningAction === 'create-recipe') {
+        current.recipe = L.createPracticeRecipe(tutorial, current.assessment, {
+          id: 'learn-fix-' + tutorial.id
+        });
+        renderArticle(tutorial);
+        return;
+      }
+      if (action.dataset.learningAction === 'send-recipe' && current.recipe) {
+        if (D.ai && typeof D.ai.openPanel === 'function') D.ai.openPanel();
+        if (D.dom && D.dom.aiInput) {
+          D.dom.aiInput.value = '请先审阅这份“学—评—修”练习配方，说明将改动哪些内容；确认后再在新副本上执行，不要覆盖原图：\n' + JSON.stringify(current.recipe, null, 2);
+          D.dom.aiInput.dispatchEvent(new Event('input', { bubbles: true }));
+          D.dom.aiInput.focus();
+        }
+        close();
+      }
     });
     els.dialog.addEventListener('keydown', (event) => {
       if (event.key !== 'Tab') return;

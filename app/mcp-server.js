@@ -23,12 +23,14 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const WorkflowPack = require('./workflow-pack');
 const Platform = require('./js/platform');
+const RuntimeState = require('./runtime-state');
 
 const PROTOCOL_VERSION = '2025-06-18';
 const PACKAGE_VERSION = require('./package.json').version;
 const SERVER_INFO = { name: 'photostudio', version: PACKAGE_VERSION };
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
+const INTERNAL_APPROVAL = Symbol('PhotoStudioInternalApprovalScope');
 
 const INSTRUCTIONS = [
   'PhotoStudio 本地图像编辑器 MCP 服务。图片的打开、查看、修改和导出都在本机完成。',
@@ -78,7 +80,8 @@ function toolCatalogMeta(tool) {
     'photo_probe_raw_tools', 'photo_import_raw', 'photo_read_metadata', 'photo_write_metadata',
     'photo_strip_metadata', 'photo_privacy_preview', 'photo_export_metadata_manifest',
     'photo_probe_generation', 'photo_validate_recipe', 'photo_validate_skill_pack',
-    'photo_export_skill_pack', 'photo_search_tools', 'photo_get_guide'
+    'photo_export_skill_pack', 'photo_search_tools', 'photo_get_guide',
+    'photo_approve_action', 'photo_batch_apply', 'photo_batch_report'
   ]);
   return {
     readOnly,
@@ -100,6 +103,26 @@ function resolveUserPath(raw) {
   if (s === '~') s = os.homedir();
   else if (s.startsWith('~/') || s.startsWith('~\\')) s = path.join(os.homedir(), s.slice(2));
   return path.resolve(s);
+}
+
+function resolvePermissionRoot(raw) {
+  let value = String(raw == null ? '' : raw).trim();
+  if (!value || value.length > 4096) throw new Error('授权目录路径无效。');
+  if (value === '~') value = os.homedir();
+  else if (value.startsWith('~/') || value.startsWith('~\\')) value = path.join(os.homedir(), value.slice(2));
+  if (!path.isAbsolute(value)) throw new Error('授权目录必须是绝对路径或以 ~ 开头：' + value);
+  return path.resolve(value);
+}
+
+function recipeRequiresApproval(recipe, steps) {
+  if (recipe && recipe.approval && recipe.approval.required) return true;
+  const base = recipe && typeof recipe === 'object' ? recipe : {};
+  const normalized = Object.assign({}, base, {
+    approval: base.approval && typeof base.approval === 'object'
+      ? base.approval
+      : { required: false, before: [] }
+  });
+  return (Array.isArray(steps) ? steps : []).some((step) => WorkflowPack.requiresApproval(normalized, step || {}));
 }
 
 function mimeForFile(filePath) {
@@ -128,18 +151,51 @@ function dataUrlToBuffer(dataUrl) {
   return { mime: m[1] || 'application/octet-stream', buf: Buffer.from(m[2], 'base64') };
 }
 
+async function writeBufferNoFollow(target, data) {
+  await fsp.mkdir(path.dirname(target), { recursive: true });
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0);
+  const handle = await fsp.open(target, flags, 0o666);
+  try { await handle.writeFile(data); }
+  finally { await handle.close(); }
+}
+
 async function writeDataUrl(target, dataUrl) {
   const parsed = dataUrlToBuffer(dataUrl);
-  await fsp.mkdir(path.dirname(target), { recursive: true });
-  await fsp.writeFile(target, parsed.buf);
+  await writeFileAtomic(target, parsed.buf);
   return { bytes: parsed.buf.length, mime: parsed.mime };
 }
 
 async function writeFileAtomic(target, data) {
+  const tmp = target + '.tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  try {
+    await writeBufferNoFollow(tmp, Buffer.isBuffer(data) ? data : Buffer.from(String(data)));
+    try { await fsp.rename(tmp, target); }
+    catch (err) {
+      if (!['EEXIST', 'EPERM', 'ENOTEMPTY'].includes(err && err.code)) throw err;
+      await fsp.rm(target, { force: true });
+      await fsp.rename(tmp, target);
+    }
+  } catch (err) {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+async function copyFileAtomic(source, target) {
   await fsp.mkdir(path.dirname(target), { recursive: true });
-  const tmp = target + '.tmp-' + process.pid + '-' + Date.now();
-  await fsp.writeFile(tmp, data);
-  await fsp.rename(tmp, target);
+  const tmp = target + '.tmp-' + process.pid + '-' + crypto.randomBytes(5).toString('hex');
+  try {
+    await fsp.copyFile(source, tmp);
+    try { await fsp.rename(tmp, target); }
+    catch (err) {
+      if (!['EEXIST', 'EPERM', 'ENOTEMPTY'].includes(err && err.code)) throw err;
+      await fsp.rm(target, { force: true });
+      await fsp.rename(tmp, target);
+    }
+  } catch (err) {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
 }
 
 function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -157,26 +213,35 @@ function createMcpCore(options) {
   const execute = (expr) => win.webContents.executeJavaScript(expr, true);
   let readyPromise = null;
   let toolsPromise = null;
+  const runtimeState = RuntimeState.createRuntimeState(app);
+  const instanceId = 'mcp_' + process.pid + '_' + crypto.randomBytes(4).toString('hex');
+  const sharedPermission = runtimeState.getPermission();
   const permission = {
-    mode: 'draft',
-    roots: [],
+    mode: sharedPermission.mode,
+    roots: sharedPermission.roots.slice(),
     tokens: new Map(),
     source_path: null,
-    paused: false,
-    updated_at: new Date().toISOString()
+    paused: sharedPermission.paused,
+    updated_at: sharedPermission.updated_at || new Date().toISOString(),
+    shared_updated_at: sharedPermission.updated_at || null
   };
   const batchTasks = new Map();
   let batchTaskSeq = 0;
+  let controlTimer = null;
+  let processingControls = false;
 
   function batchTaskPublic(task) {
     return {
       task_id: task.id,
+      owner_id: task.owner_id || null,
       kind: task.kind,
       status: task.status,
       created_at: task.created_at,
       updated_at: task.updated_at,
       started_at: task.started_at,
       finished_at: task.finished_at,
+      error: task.error || null,
+      report_error: task.report_error || null,
       paused: Boolean(task.paused),
       cancel_requested: Boolean(task.cancel_requested),
       progress: {
@@ -203,6 +268,135 @@ function createMcpCore(options) {
     return Object.assign({ ok: task.status === 'succeeded' || task.status === 'partial' || task.status === 'running' || task.status === 'queued' || task.status === 'paused' || task.status === 'cancelled' }, p);
   }
 
+  function taskSummaryFromPublic(task) {
+    const value = task && typeof task === 'object' ? task : {};
+    return Object.assign({ ok: ['succeeded', 'partial', 'running', 'queued', 'paused', 'cancelled'].includes(value.status) }, value);
+  }
+
+  function persistTask(task) {
+    try {
+      runtimeState.writeTask(batchTaskPublic(task));
+      delete task.persistence_error;
+    } catch (error) {
+      task.persistence_error = error && error.message ? error.message : String(error);
+    }
+  }
+
+  function syncSharedPermission() {
+    const shared = runtimeState.getPermission();
+    if (!shared.updated_at || shared.updated_at === permission.shared_updated_at) return;
+    permission.mode = shared.mode;
+    permission.roots = shared.roots.slice();
+    permission.paused = shared.paused;
+    permission.tokens.clear();
+    permission.updated_at = shared.updated_at;
+    permission.shared_updated_at = shared.updated_at;
+  }
+
+  async function applyTaskAction(task, action, payload) {
+    const args = isObj(payload) ? payload : {};
+    if (action === 'cancel') {
+      task.cancel_requested = true;
+      task.updated_at = new Date().toISOString();
+      for (const item of task.items) {
+        if (item.status === 'queued') {
+          item.status = 'skipped';
+          item.error = 'cancelled';
+          item.finished_at = task.updated_at;
+        }
+      }
+      persistTask(task);
+      return batchTaskSummary(task);
+    }
+    if (action === 'pause') {
+      task.paused = true;
+      if (task.status === 'running') task.status = 'paused';
+      task.updated_at = new Date().toISOString();
+      persistTask(task);
+      return batchTaskSummary(task);
+    }
+    if (action === 'resume') {
+      task.paused = false;
+      task.cancel_requested = false;
+      task.updated_at = new Date().toISOString();
+      if (task.status === 'paused' && !task.running) {
+        task.running = true;
+        runBatchTask(task).catch((error) => {
+          task.running = false;
+          task.status = 'failed';
+          task.error = error && error.message ? error.message : String(error);
+          task.finished_at = new Date().toISOString();
+          task.updated_at = task.finished_at;
+          persistTask(task);
+        });
+      } else if (task.status === 'paused') {
+        task.status = 'running';
+      }
+      persistTask(task);
+      return batchTaskSummary(task);
+    }
+    if (action === 'retry') {
+      for (const item of task.items) {
+        if (item.status === 'failed' || item.status === 'skipped') {
+          item.status = 'queued';
+          item.error = null;
+          item.started_at = null;
+          item.finished_at = null;
+        }
+      }
+      task.cancel_requested = false;
+      task.paused = false;
+      task.finished_at = null;
+      task.status = 'queued';
+      task.updated_at = new Date().toISOString();
+      persistTask(task);
+      if (!task.running) {
+        task.running = true;
+        if (args.wait === false || args.async === true) {
+          runBatchTask(task).catch((error) => {
+            task.running = false;
+            task.status = 'failed';
+            task.error = error && error.message ? error.message : String(error);
+            task.finished_at = new Date().toISOString();
+            task.updated_at = task.finished_at;
+            persistTask(task);
+          });
+        } else {
+          await runBatchTask(task);
+        }
+      }
+      return batchTaskSummary(task);
+    }
+    return { ok: false, error: '不支持的任务操作：' + action };
+  }
+
+  async function processTaskControls() {
+    if (processingControls) return;
+    processingControls = true;
+    try {
+      const now = Date.now();
+      for (const command of runtimeState.listControls()) {
+        const task = batchTasks.get(String(command.task_id || ''));
+        const owner = String(command.owner_id || '');
+        const expires = Date.parse(String(command.expires_at || ''));
+        if (!Number.isFinite(expires) || expires <= now) { runtimeState.removeControl(command.file); continue; }
+        if (!task || !owner || owner !== instanceId || task.owner_id !== owner) continue;
+        runtimeState.removeControl(command.file);
+        await applyTaskAction(task, command.action, Object.assign({}, command.payload || {}, { wait: false, async: true }));
+      }
+    } catch (_) {
+      /* Controls are best-effort; the MCP tools remain the authoritative path. */
+    } finally {
+      processingControls = false;
+    }
+  }
+
+  function startTaskControlWatcher() {
+    if (controlTimer) return;
+    controlTimer = setInterval(() => { void processTaskControls(); }, 250);
+    if (controlTimer && typeof controlTimer.unref === 'function') controlTimer.unref();
+  }
+
   function permissionPublic() {
     const now = Date.now();
     for (const [key, token] of permission.tokens) if (token.expires_at_ms <= now) permission.tokens.delete(key);
@@ -212,63 +406,213 @@ function createMcpCore(options) {
       roots: permission.roots.slice(),
       approvals: Array.from(permission.tokens.values()).map((t) => ({ token: t.token, action: t.action, path: t.path, expires_at: new Date(t.expires_at_ms).toISOString() })),
       updated_at: permission.updated_at,
-      policy: {
-        draft: '可编辑画布和生成新文件；禁止覆盖原文件或已有目标。',
-        approval: '保存、导出、覆盖、批量写入需先调用 photo_approve_action 获取 approval_token。',
-        controlled: '仅允许写入 roots 指定目录。',
-        paused: '暂停 MCP 文件写入与编辑工具，仅保留状态/恢复工具。'
-      }
+      policy: Object.assign({}, RuntimeState.PERMISSION_POLICY)
     };
+  }
+
+  function realPathForCheck(raw) {
+    const input = String(raw == null ? '' : raw);
+    const splitParts = (value) => String(value || '')
+      .split(path.sep === '\\' ? /[\\/]+/ : /\/+/)
+      .filter(Boolean);
+    const parsedInput = path.parse(input);
+    let current;
+    let queue;
+    if (parsedInput.root) {
+      current = parsedInput.root;
+      queue = splitParts(input.slice(parsedInput.root.length));
+    } else {
+      const cwd = process.cwd();
+      const parsedCwd = path.parse(cwd);
+      current = parsedCwd.root || path.sep;
+      queue = splitParts(cwd.slice(current.length)).concat(splitParts(input));
+    }
+    let linkDepth = 0;
+    while (queue.length) {
+      const part = queue.shift();
+      if (!part || part === '.') continue;
+      if (part === '..') {
+        current = path.dirname(current);
+        continue;
+      }
+      const next = path.join(current, part);
+      let stat = null;
+      try { stat = fs.lstatSync(next); }
+      catch (err) {
+        if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) stat = null;
+        else throw err;
+      }
+      if (stat && stat.isSymbolicLink()) {
+        if (++linkDepth > 40) throw new Error('符号链接嵌套过深，无法安全解析路径：' + input);
+        let target;
+        try { target = fs.readlinkSync(next); }
+        catch (err) { throw new Error('无法读取符号链接：' + next + ' — ' + ((err && err.message) || err)); }
+        if (!target) throw new Error('符号链接目标为空：' + next);
+        const parsedTarget = path.parse(target);
+        if (parsedTarget.root) {
+          current = parsedTarget.root;
+          queue.unshift(...splitParts(target.slice(parsedTarget.root.length)));
+        } else {
+          queue.unshift(...splitParts(target));
+        }
+        continue;
+      }
+      if (stat) {
+        try { current = fs.realpathSync.native(next); }
+        catch (_) {
+          try { current = fs.realpathSync(next); }
+          catch (_) { current = next; }
+        }
+      } else {
+        current = next;
+      }
+    }
+    const resolvedPath = current;
+    try { return fs.realpathSync.native(resolvedPath); }
+    catch (_) {
+      try { return fs.realpathSync(resolvedPath); }
+      catch (_) { return resolvedPath; }
+    }
+  }
+
+  function pathInside(root, target) {
+    const rel = path.relative(realPathForCheck(root), realPathForCheck(target));
+    return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+  }
+
+  async function assertNoSymlinkComponents(base, relative) {
+    const root = path.resolve(base);
+    const parts = String(relative || '').split(path.sep === '\\' ? /[\\/]+/ : /\/+/).filter(Boolean);
+    let current = root;
+    let stat = null;
+    try { stat = await fsp.lstat(current); }
+    catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    if (stat && stat.isSymbolicLink()) throw new Error('技能包输出目录不能是符号链接：' + current);
+    if (stat && !stat.isDirectory()) throw new Error('技能包输出目录不是普通目录：' + current);
+    for (let index = 0; index < parts.length; index++) {
+      current = path.join(current, parts[index]);
+      try { stat = await fsp.lstat(current); }
+      catch (err) {
+        if (err && err.code === 'ENOENT') { stat = null; continue; }
+        throw err;
+      }
+      if (stat.isSymbolicLink()) throw new Error('技能包输出路径不能经过符号链接：' + current);
+      if (index < parts.length - 1 && !stat.isDirectory()) throw new Error('技能包输出路径中的父级不是目录：' + current);
+      if (index === parts.length - 1 && stat.isDirectory()) throw new Error('技能包目标路径是目录：' + current);
+    }
+  }
+
+  function isProtectedRuntimePath(raw) {
+    return Boolean(raw) && pathInside(runtimeState.rootDir, raw);
+  }
+
+  function createInternalApproval(scope) {
+    const src = scope && typeof scope === 'object' ? scope : {};
+    return {
+      [INTERNAL_APPROVAL]: true,
+      roots: Array.isArray(src.roots) ? src.roots.map((root) => realPathForCheck(root)) : null
+    };
+  }
+
+  function internalApprovalAllows(scope, target) {
+    if (!scope || scope[INTERNAL_APPROVAL] !== true || !target) return false;
+    if (scope.roots == null) return permission.mode === 'draft';
+    return scope.roots.some((root) => pathInside(root, target));
   }
 
   function permissionCheckPath(rawTarget) {
     if (!permission.roots.length) return false;
-    const target = path.resolve(rawTarget);
-    return permission.roots.some((root) => {
-      const rel = path.relative(path.resolve(root), target);
-      return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
-    });
+    const target = realPathForCheck(rawTarget);
+    return permission.roots.some((root) => pathInside(root, target));
   }
 
-  function permissionRequire(action, target, args) {
+  function permissionRequire(action, target, args, internalApproval, options = {}) {
     if (permission.paused) return { ok: false, error: 'MCP 权限处于 paused 状态，文件操作已暂停。调用 photo_set_permission_mode 可恢复。' };
     const abs = target ? path.resolve(target) : null;
+    if (abs && isProtectedRuntimePath(abs)) {
+      return { ok: false, error: '禁止通过 MCP 写入运行时状态目录：' + abs };
+    }
     if (permission.mode === 'controlled' && abs && !permissionCheckPath(abs)) {
       return { ok: false, error: '受控编辑模式只允许写入已授权目录：' + permission.roots.join(', ') };
     }
-    if (args && args._internal_approved) return { ok: true };
-    if (permission.mode === 'approval') {
-      const tokenText = String((args && (args.approval_token || args.approvalToken)) || '');
-      const token = tokenText ? permission.tokens.get(tokenText) : null;
-      if (!token || token.expires_at_ms <= Date.now() || token.action !== action || (token.path && abs && path.resolve(token.path) !== abs)) {
-        return { ok: false, error: '当前是 approval 模式：请先调用 photo_approve_action，并在本次操作传入 approval_token。' };
-      }
-      permission.tokens.delete(tokenText);
+    if (internalApproval && internalApproval[INTERNAL_APPROVAL] === true && abs && !internalApprovalAllows(internalApproval, abs)) {
+      return { ok: false, error: '该内部步骤只能写入本次批准的输出范围：' + abs };
     }
-    if (permission.mode === 'draft' && abs && permission.source_path && path.resolve(permission.source_path) === abs) {
+    let approvalPath = null;
+    if (permission.mode === 'approval') {
+      if (!internalApprovalAllows(internalApproval, abs)) {
+        if (options.approvalPath) {
+          const approved = realPathForCheck(options.approvalPath);
+          const derivedFrom = options.derivedFrom ? realPathForCheck(options.derivedFrom) : null;
+          const targetReal = realPathForCheck(abs);
+          if (!derivedFrom || derivedFrom !== approved || path.dirname(targetReal) !== path.dirname(approved)) {
+            return { ok: false, error: '派生输出超出本次审批范围：' + abs };
+          }
+          approvalPath = path.resolve(options.approvalPath);
+        } else {
+          const tokenText = String((args && (args.approval_token || args.approvalToken)) || '');
+          const token = tokenText ? permission.tokens.get(tokenText) : null;
+          if (!token || token.expires_at_ms <= Date.now() || token.action !== action || (token.path && abs && realPathForCheck(token.path) !== realPathForCheck(abs))) {
+            return { ok: false, error: '当前是 approval 模式：请先调用 photo_approve_action，并在本次操作传入 approval_token。' };
+          }
+          approvalPath = token.path ? path.resolve(token.path) : null;
+          permission.tokens.delete(tokenText);
+        }
+      }
+    }
+    if (permission.mode === 'draft' && abs && permission.source_path && realPathForCheck(permission.source_path) === realPathForCheck(abs)) {
       return { ok: false, error: '草稿模式禁止覆盖原文件：' + abs + '。请换新路径，或切到 approval/controlled 并完成审批。' };
     }
-    return { ok: true };
+    return { ok: true, approval_path: approvalPath };
   }
 
-  function permissionRequireFresh(action, target, args, options = {}) {
+  function permissionRequireFresh(action, target, args, options = {}, internalApproval) {
     const abs = path.resolve(target);
-    const perm = permissionRequire(action, abs, args);
+    const perm = permissionRequire(action, abs, args, internalApproval, options);
     if (!perm.ok) return perm;
-    const exists = fs.existsSync(abs);
+    let linkStat = null;
+    try { linkStat = fs.lstatSync(abs); }
+    catch (err) { if (!err || err.code !== 'ENOENT') return { ok: false, error: '无法安全检查输出路径：' + ((err && err.message) || err) }; }
+    if (linkStat && linkStat.isSymbolicLink()) {
+      return { ok: false, error: '输出路径不能是符号链接：' + abs };
+    }
+    if (linkStat && !linkStat.isFile()) {
+      return { ok: false, error: '输出路径必须是普通文件：' + abs };
+    }
+    if (linkStat && options.rejectHardlink === true && linkStat.nlink > 1) {
+      return { ok: false, error: '输出路径不能是硬链接：' + abs };
+    }
+    const exists = Boolean(linkStat);
+    if (exists && options.allowExisting === true && args.overwrite !== true) {
+      return { ok: true, exists: true, skipped: true, approval_path: perm.approval_path || null };
+    }
     if (exists && args.overwrite !== true) {
       return { ok: false, error: '输出文件已存在；如需覆盖请显式传入 overwrite:true：' + abs };
     }
     if (exists && permission.mode === 'draft') {
       return { ok: false, error: '草稿模式禁止覆盖已有文件：' + abs + '。请换新路径，或切到 approval/controlled 并完成审批。' };
     }
-    if (options.sourcePath && path.resolve(options.sourcePath) === abs && permission.mode === 'draft') {
+    if (options.sourcePath && realPathForCheck(options.sourcePath) === realPathForCheck(abs) && permission.mode === 'draft') {
       return { ok: false, error: '草稿模式禁止覆盖源文件：' + abs };
     }
-    return { ok: true, exists };
+    return { ok: true, exists, approval_path: perm.approval_path || null };
   }
 
-  function networkPermission(action, args, context) {
+  function checkFreshTargets(targets, args) {
+    for (const raw of Array.isArray(targets) ? targets : [targets]) {
+      const target = path.resolve(raw);
+      if (!fs.existsSync(target)) continue;
+      if (args.overwrite !== true) {
+        return { ok: false, error: '输出文件已存在；如需覆盖请显式传入 overwrite:true：' + target };
+      }
+      if (permission.mode === 'draft') {
+        return { ok: false, error: '草稿模式禁止覆盖已有文件：' + target + '。请换新路径，或切到 approval/controlled 并完成审批。' };
+      }
+    }
+    return { ok: true };
+  }
+
+  function networkPermission(action, args, context, internalApproval) {
     if (args.allow_network === false) return { ok: false, error: 'allow_network:false 已禁用本次生成后端连接。' };
     if (!context.local && args.allow_network !== true) {
       return {
@@ -391,10 +735,14 @@ function createMcpCore(options) {
     return toolsPromise;
   }
 
-  async function callTool(name, args) {
+  async function callTool(name, args, internalApproval) {
     await ensureReady();
     args = isObj(args) ? args : {};
     name = String(name || '');
+    if (Object.prototype.hasOwnProperty.call(args, '_internal_approved')) {
+      return { ok: false, error: '_internal_approved 是保留字段，不能由调用方传入。' };
+    }
+    syncSharedPermission();
 
     if (permission.paused && !['photo_permission_status', 'photo_set_permission_mode', 'photo_approve_action', 'photo_task_list', 'photo_task_status', 'photo_task_cancel', 'photo_search_tools', 'photo_get_guide'].includes(name)) {
       return { ok: false, error: 'MCP 权限处于 paused 状态。先调用 photo_set_permission_mode 恢复。' };
@@ -405,21 +753,39 @@ function createMcpCore(options) {
     if (name === 'photo_set_permission_mode') {
       const mode = String(args.mode || '').toLowerCase();
       if (!['draft', 'approval', 'controlled', 'paused'].includes(mode)) return { ok: false, error: 'mode 只能是 draft / approval / controlled / paused。' };
+      let nextRoots = permission.roots.slice();
+      if (Array.isArray(args.roots)) {
+        try {
+          nextRoots = Array.from(new Set(args.roots
+            .map((root) => String(root == null ? '' : root).trim())
+            .filter(Boolean)
+            .map(resolvePermissionRoot))).slice(0, 50);
+        }
+        catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      } else if (args.root) {
+        try { nextRoots = [resolvePermissionRoot(args.root)]; }
+        catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+      }
       permission.mode = mode;
       permission.paused = mode === 'paused';
-      if (Array.isArray(args.roots)) {
-        permission.roots = args.roots.map((r) => resolveUserPath(r));
-      } else if (args.root) {
-        permission.roots = [resolveUserPath(args.root)];
-      }
+      permission.roots = nextRoots;
       permission.tokens.clear();
       permission.updated_at = new Date().toISOString();
+      permission.shared_updated_at = permission.updated_at;
+      runtimeState.setPermission({
+        mode: permission.mode,
+        roots: permission.roots,
+        updated_at: permission.updated_at
+      });
       return Object.assign({ ok: true }, permissionPublic());
     }
 
     if (name === 'photo_approve_action') {
       const action = String(args.action || '').trim();
       if (!action) return { ok: false, error: 'photo_approve_action 需要 action，例如 photo_export_image / photo_save_project / photo_batch_apply。' };
+      if (action === 'photo_batch_apply' && !args.path) {
+        return { ok: false, error: 'photo_batch_apply 审批必须指定 path（输出目录或授权范围）。' };
+      }
       const ttl = Math.max(1000, Math.min(3600000, Number(args.ttl_ms) || 600000));
       const token = crypto.randomBytes(18).toString('base64url');
       const target = args.path ? resolveUserPath(args.path) : null;
@@ -429,61 +795,47 @@ function createMcpCore(options) {
     }
 
     if (name === 'photo_task_list') {
-      return { ok: true, tasks: Array.from(batchTasks.values()).slice(-50).reverse().map(batchTaskSummary) };
+      const local = Array.from(batchTasks.values()).map(batchTaskSummary);
+      const seen = new Set(local.map((task) => task.task_id));
+      const stored = runtimeState.listTasks(50).filter((task) => !seen.has(task.task_id)).map(taskSummaryFromPublic);
+      return {
+        ok: true,
+        tasks: local.concat(stored).sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''))).slice(0, 50)
+      };
     }
 
     if (name === 'photo_task_status') {
       const task = batchTasks.get(String(args.task_id || ''));
-      if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      if (!task) {
+        const stored = runtimeState.getTask(args.task_id);
+        if (stored) return taskSummaryFromPublic(stored);
+        return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
+      }
       return batchTaskSummary(task);
     }
 
     if (name === 'photo_task_cancel') {
       const task = batchTasks.get(String(args.task_id || ''));
       if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
-      task.cancel_requested = true;
-      task.updated_at = new Date().toISOString();
-      for (const item of task.items) if (item.status === 'queued') item.status = 'skipped';
-      return batchTaskSummary(task);
+      return await applyTaskAction(task, 'cancel', args);
     }
 
     if (name === 'photo_task_pause') {
       const task = batchTasks.get(String(args.task_id || ''));
       if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
-      task.paused = true;
-      if (task.status === 'running') task.status = 'paused';
-      task.updated_at = new Date().toISOString();
-      return batchTaskSummary(task);
+      return await applyTaskAction(task, 'pause', args);
     }
 
     if (name === 'photo_task_resume') {
       const task = batchTasks.get(String(args.task_id || ''));
       if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
-      task.paused = false;
-      task.cancel_requested = false;
-      task.updated_at = new Date().toISOString();
-      if (task.status === 'paused' && !task.running) {
-        task.running = true;
-        runBatchTask(task).catch((err) => {
-          task.status = 'failed'; task.error = (err && err.message) || String(err); task.finished_at = new Date().toISOString();
-        });
-      } else if (task.status === 'paused') task.status = 'running';
-      return batchTaskSummary(task);
+      return await applyTaskAction(task, 'resume', args);
     }
 
     if (name === 'photo_task_retry') {
       const task = batchTasks.get(String(args.task_id || ''));
       if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
-      for (const item of task.items) if (item.status === 'failed' || item.status === 'skipped') {
-        item.status = 'queued'; item.error = null; item.started_at = null; item.finished_at = null;
-      }
-      task.cancel_requested = false; task.paused = false; task.finished_at = null; task.status = 'queued';
-      if (!task.running) {
-        task.running = true;
-        if (args.wait === false) runBatchTask(task).catch(() => {});
-        else await runBatchTask(task);
-      }
-      return batchTaskSummary(task);
+      return await applyTaskAction(task, 'retry', args);
     }
 
     if (name === 'photo_batch_report') {
@@ -491,11 +843,16 @@ function createMcpCore(options) {
       if (!task) return { ok: false, error: '找不到 task_id：' + (args.task_id || '') };
       if (args.directory) {
         const dir = resolveUserPath(args.directory);
-        const perm = permissionRequire('photo_batch_report', dir, args);
+        const perm = permissionRequire('photo_batch_report', dir, args, internalApproval);
         if (!perm.ok) return perm;
-        const artifacts = await writeBatchReport(task, dir);
-        task.artifacts = artifacts;
-        return Object.assign({ ok: true }, batchTaskSummary(task), { artifacts });
+        try {
+          const artifacts = await writeBatchReport(task, dir, null, { overwrite: args.overwrite === true });
+          task.artifacts = artifacts;
+          persistTask(task);
+          return Object.assign({ ok: true }, batchTaskSummary(task), { artifacts });
+        } catch (err) {
+          return { ok: false, error: (err && err.message) || String(err) };
+        }
       }
       return Object.assign({ ok: true }, batchTaskSummary(task));
     }
@@ -533,11 +890,11 @@ function createMcpCore(options) {
     if (name === 'photo_get_guide') {
       const task = String(args.task || '').trim().toLowerCase();
       const guides = [
-        { match: /改字|文字|replace text|ocr/, title: '智能改字 / 锁版式改稿', steps: ['photo_open_image', 'photo_detect_text', 'photo_analyze_text_style', 'photo_snapshot', 'photo_replace_text(auto_style=true, keep_layout=true)', 'photo_assert(text_contains)', 'photo_edit_report', 'photo_export_report'] },
+        { match: /改字|文字|replace text|ocr/, title: '本地 OCR 改字 / 保版式复核', steps: ['photo_open_image', 'photo_detect_text', 'photo_snapshot', 'photo_replace_text', 'photo_assert(text_contains)', 'photo_edit_report', 'photo_export_report'] },
         { match: /脱敏|隐私|redact|privacy/, title: '发布前隐私脱敏', steps: ['photo_open_image', 'photo_privacy_preview', 'photo_detect_text', 'photo_redact_sensitive', 'photo_strip_metadata', 'photo_assert(text_contains)', 'photo_edit_report', 'photo_export_report'] },
-        { match: /电商|白底|主图|合规|ecommerce/, title: '电商主图合规', steps: ['photo_open_image', 'photo_check_ecommerce_compliance', 'photo_remove_background / photo_replace_background', 'photo_resize_document', 'photo_check_ecommerce_compliance', 'photo_edit_report'] },
+        { match: /电商|白底|主图|合规|ecommerce/, title: '电商主图配方与验收', steps: ['photo_open_image', 'photo_list_templates', 'photo_apply_recipe(template_id=community-ecommerce-white-bg)', 'photo_inspect / photo_assert', 'photo_edit_report', 'photo_export_report'] },
         { match: /批量|batch|流水线|watch/, title: '可观测批量流水线', steps: ['photo_permission_status', 'photo_task_list', 'photo_batch_apply(async=true)', 'photo_task_status', 'photo_task_cancel / photo_task_retry', 'photo_batch_report'] },
-        { match: /选片|best|pick|cull/, title: '选片 2.0', steps: ['photo_pick_best(preset=portrait, include_face=true, include_sequence=true)', 'photo_pick_best(blind=true)', 'photo_write_metadata', 'photo_export_metadata_manifest', 'photo_apply_recipe'] },
+        { match: /选片|best|pick|cull/, title: '选片 2.0', steps: ['photo_pick_best(preset=portrait)', 'photo_pick_best(blind=true)', 'photo_write_metadata', 'photo_export_metadata_manifest', 'photo_apply_recipe'] },
         { match: /证据|报告|receipt|verify|审计/, title: '可验证修改证据包', steps: ['photo_snapshot', '执行修改工具', 'photo_assert(rollback_on_fail=true)', 'photo_edit_report', 'photo_export_report', '失败时 photo_restore_snapshot / photo_goto_history'] },
         { match: /配方|技能|skill|recipe|workflow/, title: '配方 2.0 / 技能包', steps: ['photo_validate_recipe', 'photo_permission_status', 'photo_apply_recipe', 'photo_batch_apply', 'photo_export_skill_pack'] },
         { match: /raw|psd|lightroom|xmp|互通/, title: 'RAW / PSD / XMP 桥接', steps: ['photo_probe_raw_tools', 'photo_import_raw / photo_import_psd', 'photo_export_psd', 'photo_write_metadata', 'photo_read_metadata'] },
@@ -580,7 +937,7 @@ function createMcpCore(options) {
       if (fmt !== 'png' && fmt !== 'jpeg') return { ok: false, error: 'format 只能是 png 或 jpeg。' };
       let out = target;
       if (!path.extname(out)) out += fmt === 'jpeg' ? '.jpg' : '.png';
-      const perm = permissionRequire('photo_export_image', out, args);
+      const perm = permissionRequireFresh('photo_export_image', out, args, {}, internalApproval);
       if (!perm.ok) return perm;
       const data = await execute('window.PhotoStudioMcp.exportData(' + JSON.stringify(fmt) + ')');
       if (!data || data.ok === false) return data || { ok: false, error: '无法生成导出图片。' };
@@ -646,12 +1003,11 @@ function createMcpCore(options) {
       if (!args.path) return { ok: false, error: 'photo_save_project 需要 path（.pstudio 的绝对路径）。' };
       let out = resolveUserPath(args.path);
       if (path.extname(out).toLowerCase() !== '.pstudio') out += '.pstudio';
-      const perm = permissionRequire('photo_save_project', out, args);
+      const perm = permissionRequireFresh('photo_save_project', out, args, {}, internalApproval);
       if (!perm.ok) return perm;
       const payload = await execute('window.PhotoStudioMcp.serializeActiveProject()');
       if (!payload || payload.ok === false) return payload || { ok: false, error: '无法序列化当前文档。' };
-      await fsp.mkdir(path.dirname(out), { recursive: true });
-      await fsp.writeFile(out, payload.json, 'utf8');
+      await writeFileAtomic(out, payload.json);
       await execute('window.PhotoStudioMcp.noteProjectSaved(' + JSON.stringify({ path: out, name: path.basename(out) }) + ')');
       permission.source_path = out;
       return { ok: true, path: out, bytes: Buffer.byteLength(payload.json), width: payload.width, height: payload.height };
@@ -673,7 +1029,7 @@ function createMcpCore(options) {
     if (name === 'photo_export_psd') {
       if (!args.path) return { ok: false, error: 'photo_export_psd 需要 path。' };
       const out = resolveUserPath(args.path);
-      const perm = permissionRequire('photo_export_psd', out, args);
+      const perm = permissionRequireFresh('photo_export_psd', out, args, {}, internalApproval);
       if (!perm.ok) return perm;
       const payload = await execute('window.PhotoStudioMcp.exportPsdPayload()');
       if (!payload || payload.ok === false) return payload || { ok: false, error: '无法取得当前文档图层。' };
@@ -689,25 +1045,30 @@ function createMcpCore(options) {
       if (!args.report_id) return { ok: false, error: 'photo_export_report 需要 report_id。' };
       if (!args.directory) return { ok: false, error: 'photo_export_report 需要 directory（绝对目录路径）。' };
       const dir = resolveUserPath(args.directory);
-      const perm = permissionRequire('photo_export_report', dir, args);
+      const perm = permissionRequire('photo_export_report', dir, args, internalApproval);
       if (!perm.ok) return perm;
       const safeName = String(args.name || '').trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 80);
       const bundle = await execute('window.PhotoStudioMcp.exportEvidence(' + JSON.stringify(String(args.report_id)) + ')');
       if (!bundle || bundle.ok === false) return bundle || { ok: false, error: '无法读取证据包。' };
+      const bundleName = String(bundle.filename || 'report').trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 80) || 'report';
+      const baseName = safeName || bundleName;
+      const suffixes = ['.json', '.html', '.before.png', '.after.png', '.diff.png'];
+      const targets = suffixes.map((suffix) => path.join(dir, baseName + suffix));
+      const fresh = checkFreshTargets(targets, args);
+      if (!fresh.ok) return fresh;
       await fsp.mkdir(dir, { recursive: true });
       const files = [];
-      const write = async (suffix, data, mime) => {
-        const target = path.join(dir, (safeName || bundle.filename) + suffix);
+      const write = async (target, data, mime) => {
         await writeFileAtomic(target, data);
         const st = await fsp.stat(target);
         files.push({ path: target, bytes: st.size, mime });
         return target;
       };
-      const jsonPath = await write('.json', bundle.json, 'application/json');
-      const htmlPath = await write('.html', bundle.html, 'text/html');
-      const beforePath = await write('.before.png', dataUrlToBuffer(bundle.images.before).buf, 'image/png');
-      const afterPath = await write('.after.png', dataUrlToBuffer(bundle.images.after).buf, 'image/png');
-      const diffPath = await write('.diff.png', dataUrlToBuffer(bundle.images.diff).buf, 'image/png');
+      const jsonPath = await write(targets[0], bundle.json, 'application/json');
+      const htmlPath = await write(targets[1], bundle.html, 'text/html');
+      const beforePath = await write(targets[2], dataUrlToBuffer(bundle.images.before).buf, 'image/png');
+      const afterPath = await write(targets[3], dataUrlToBuffer(bundle.images.after).buf, 'image/png');
+      const diffPath = await write(targets[4], dataUrlToBuffer(bundle.images.diff).buf, 'image/png');
       return { ok: true, report_id: args.report_id, directory: dir, files, json: jsonPath, html: htmlPath, before: beforePath, after: afterPath, diff: diffPath };
     }
 
@@ -739,8 +1100,18 @@ function createMcpCore(options) {
           overwrite: args.overwrite === true
         });
       } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
-      const perm = permissionRequireFresh('photo_import_raw', plan.output, args, { sourcePath: input });
+      const perm = permissionRequireFresh('photo_import_raw', plan.output, args, { sourcePath: input }, internalApproval);
       if (!perm.ok) return perm;
+      if (plan.sidecar && path.resolve(plan.sidecar.source) !== path.resolve(plan.sidecar.target)) {
+        const sidecarPerm = permissionRequireFresh('photo_import_raw', plan.sidecar.target, args, {
+          sourcePath: input,
+          derivedFrom: plan.output,
+          approvalPath: perm.approval_path,
+          rejectHardlink: true,
+          allowExisting: true
+        }, internalApproval);
+        if (!sidecarPerm.ok) return sidecarPerm;
+      }
       let converted;
       try {
         const executableOverrides = args.tool_path
@@ -797,7 +1168,7 @@ function createMcpCore(options) {
       const target = embed
         ? (args.output ? resolveUserPath(args.output) : source)
         : (args.sidecar_path ? resolveUserPath(args.sidecar_path) : metadataMod.sidecarPathFor(source));
-      const perm = permissionRequireFresh('photo_write_metadata', target, args, { sourcePath: source });
+      const perm = permissionRequireFresh('photo_write_metadata', target, args, { sourcePath: source }, internalApproval);
       if (!perm.ok) return perm;
       try {
         return await metadataMod.writeMetadata(source, args.metadata, {
@@ -818,7 +1189,7 @@ function createMcpCore(options) {
       const target = args.output
         ? resolveUserPath(args.output)
         : path.join(parsed.dir, parsed.name + '-privacy' + parsed.ext);
-      const perm = permissionRequireFresh('photo_strip_metadata', target, args, { sourcePath: source });
+      const perm = permissionRequireFresh('photo_strip_metadata', target, args, { sourcePath: source }, internalApproval);
       if (!perm.ok) return perm;
       try {
         return await metadataMod.stripMetadata(source, { output: target, overwrite: args.overwrite === true });
@@ -828,6 +1199,8 @@ function createMcpCore(options) {
     if (name === 'photo_privacy_preview') {
       let metadataValue = isObj(args.metadata) ? args.metadata : null;
       let source = null;
+      let privacyFlags = null;
+      let rawXmp = '';
       if (!metadataValue && args.path) {
         let metadataMod;
         try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
@@ -835,24 +1208,43 @@ function createMcpCore(options) {
         try {
           const read = await metadataMod.readMetadata(p);
           metadataValue = read.metadata;
-          source = { path: p, metadataSource: read.source, sidecarPath: read.sidecarPath };
+          privacyFlags = read.privacy_flags;
+          rawXmp = String(read.rawXmp || '');
+          source = { path: p, metadataSource: read.source, sidecarPath: read.sidecarPath, privacy_flags: privacyFlags };
         } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
       }
       if (!metadataValue) return { ok: false, error: 'photo_privacy_preview 需要 metadata 对象或 path。' };
       const sanitized = Platform.privacyPreview(metadataValue);
-      const removed = Object.keys(metadataValue).filter((key) => !(key in sanitized));
+      const removed = Object.keys(metadataValue).filter((key) => !(key in sanitized) && Platform.metadataHasValue(metadataValue[key]));
+      const metadataKeys = Object.keys(metadataValue);
+      if (!privacyFlags) {
+        const hasField = (pattern) => metadataKeys.some((key) => pattern.test(key) && Platform.metadataHasValue(metadataValue[key]));
+        privacyFlags = {
+          format: 'metadata-object',
+          metadata_present: metadataKeys.some((key) => Platform.metadataHasValue(metadataValue[key])),
+          exif_present: hasField(/exif|device|serial|camera|makerNote|datetimeOriginal|software/i),
+          gps_present: hasField(/gps|geo|location|city|country|address/i),
+          xmp_present: Boolean(rawXmp),
+          iptc_present: hasField(/iptc/i),
+          comment_present: hasField(/comment/i),
+          png_text_present: false
+        };
+      }
+      const risk = Platform.metadataRiskSummary(metadataValue, Object.assign({}, privacyFlags, {
+        xmp_present: Boolean(privacyFlags.xmp_present || rawXmp),
+        iptc_present: Boolean(privacyFlags.iptc_present || /Iptc4xmp|iptc:/i.test(rawXmp))
+      }));
       return {
         ok: true,
         source,
+        privacy_flags: privacyFlags,
         preview: sanitized,
         removed_fields: removed,
         risk_summary: {
           sensitive_fields: removed.length,
-          has_location: Object.keys(metadataValue).some((key) => /gps|location/i.test(key)),
-          has_device: Object.keys(metadataValue).some((key) => /exif|device|serial|camera/i.test(key)),
-          has_thumbnail: Object.keys(metadataValue).some((key) => /thumb/i.test(key))
+          ...risk
         },
-        note: '这是预览；真正发布前请对图片副本调用 photo_strip_metadata。'
+        note: '这是预览；实际剥离会移除所有 EXIF、GPS、XMP/IPTC、缩略图、注释与 PNG 文本块，请对图片副本调用 photo_strip_metadata。'
       };
     }
 
@@ -861,7 +1253,7 @@ function createMcpCore(options) {
       let metadataMod;
       try { metadataMod = require('./metadata'); } catch (err) { return { ok: false, error: '元数据模块不可用：' + ((err && err.message) || err) }; }
       const target = resolveUserPath(args.path);
-      const perm = permissionRequireFresh('photo_export_metadata_manifest', target, args);
+      const perm = permissionRequireFresh('photo_export_metadata_manifest', target, args, {}, internalApproval);
       if (!perm.ok) return perm;
       let items = Array.isArray(args.items) ? args.items.slice() : [];
       if (Array.isArray(args.paths) && args.paths.length) {
@@ -886,7 +1278,7 @@ function createMcpCore(options) {
           baseUrl: args.base_url || undefined
         });
       } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
-      const perm = networkPermission('photo_probe_generation', args, context);
+      const perm = networkPermission('photo_probe_generation', args, context, internalApproval);
       if (!perm.ok) return perm;
       return await gen.probeProvider(args.provider, {
         baseUrl: args.base_url || undefined,
@@ -905,7 +1297,7 @@ function createMcpCore(options) {
           baseUrl: args.base_url || undefined
         });
       } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
-      const perm = networkPermission('photo_generate_layer', args, context);
+      const perm = networkPermission('photo_generate_layer', args, context, internalApproval);
       if (!perm.ok) return perm;
       let generated;
       try {
@@ -941,7 +1333,7 @@ function createMcpCore(options) {
         ? resolveUserPath(args.output_path)
         : path.join(os.tmpdir(), 'photostudio-generation-' + process.pid + '-' + crypto.randomBytes(6).toString('hex') + mimeExt);
       if (args.output_path) {
-        const outPerm = permissionRequireFresh('photo_generate_layer', target, Object.assign({}, args, { _internal_approved: true }));
+        const outPerm = permissionRequireFresh('photo_generate_layer', target, args, {}, internalApproval);
         if (!outPerm.ok) return outPerm;
       }
       const parsed = dataUrlToBuffer(artifact.dataUrl);
@@ -1022,7 +1414,7 @@ function createMcpCore(options) {
         try { metadataMod = require('./metadata'); } catch (_) { metadataMod = null; }
         if (!metadataMod) return { ok: false, error: 'metadata 模块不可用，无法写 XMP sidecar。' };
         sidecars = [];
-        for (const r of ranked.ranking) {
+        const plans = ranked.ranking.map((r) => {
           const decision = r.recommendation || (r.total >= 70 ? 'keep' : r.total >= 50 ? 'review' : 'reject');
           const meta = Object.assign({}, metadataByPhoto[r.id] || {}, {
             rating: decision === 'keep' || decision === 'sequence_keep' ? 4 : decision === 'review' ? 2 : 1,
@@ -1031,9 +1423,14 @@ function createMcpCore(options) {
             instructions: 'PhotoStudio selection v2: ' + decision
           });
           const target = metadataMod.sidecarPathFor(r.path);
-          const perm = permissionRequire('photo_pick_best', target, args);
+          return { r, meta, target };
+        });
+        const fresh = checkFreshTargets(plans.map((plan) => plan.target), args);
+        if (!fresh.ok) return fresh;
+        for (const plan of plans) {
+          const perm = permissionRequireFresh('photo_pick_best', plan.target, args, {}, internalApproval);
           if (!perm.ok) return perm;
-          sidecars.push(await metadataMod.writeSidecar(r.path, meta, { sidecarPath: target }));
+          sidecars.push(await metadataMod.writeSidecar(plan.r.path, plan.meta, { sidecarPath: plan.target }));
         }
       }
       return {
@@ -1104,7 +1501,7 @@ function createMcpCore(options) {
       const loaded = await loadRecipe(args);
       if (loaded.error) return { ok: false, error: loaded.error, validation: loaded.validation || null };
       const outDir = resolveUserPath(args.output_dir);
-      const perm = permissionRequire('photo_export_skill_pack', outDir, args);
+      const perm = permissionRequire('photo_export_skill_pack', outDir, args, internalApproval);
       if (!perm.ok) return perm;
       let pack;
       try {
@@ -1130,15 +1527,40 @@ function createMcpCore(options) {
         if (!rel || rel.startsWith('..' + path.sep) || rel === '..' || path.isAbsolute(rel)) {
           return { ok: false, error: '技能包包含越界路径：' + item.relative };
         }
-        if (fs.existsSync(item.target) && args.overwrite !== true) {
+        try {
+          await assertNoSymlinkComponents(outDir, rel);
+        } catch (err) {
+          return { ok: false, error: (err && err.message) || String(err) };
+        }
+        const resolvedOut = realPathForCheck(outDir);
+        const resolvedTarget = realPathForCheck(item.target);
+        const realRel = path.relative(resolvedOut, resolvedTarget);
+        if (realRel.startsWith('..' + path.sep) || realRel === '..' || path.isAbsolute(realRel)) {
+          return { ok: false, error: '技能包目标解析后越出输出目录：' + item.target };
+        }
+        if (isProtectedRuntimePath(item.target)) {
+          return { ok: false, error: '技能包不能写入运行时状态目录：' + item.target };
+        }
+        if (permission.mode === 'controlled' && !permissionCheckPath(item.target)) {
+          return { ok: false, error: '受控编辑模式只允许写入已授权目录：' + item.target };
+        }
+        if (perm.approval_path && !pathInside(perm.approval_path, item.target)) {
+          return { ok: false, error: '技能包目标超出本次审批范围：' + item.target };
+        }
+        let targetStat = null;
+        try { targetStat = fs.lstatSync(item.target); }
+        catch (err) { if (!err || err.code !== 'ENOENT') return { ok: false, error: '无法安全检查技能包目标：' + ((err && err.message) || err) }; }
+        if (targetStat && args.overwrite !== true) {
           return { ok: false, error: '技能包目标文件已存在：' + item.target + '；如需覆盖请传入 overwrite:true。' };
         }
-        if (fs.existsSync(item.target) && permission.mode === 'draft') {
+        if (targetStat && permission.mode === 'draft') {
           return { ok: false, error: '草稿模式禁止覆盖已有技能包文件：' + item.target };
         }
       }
       await fsp.mkdir(outDir, { recursive: true });
       for (const item of planned) {
+        try { await assertNoSymlinkComponents(outDir, item.relative); }
+        catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
         await writeFileAtomic(item.target, pack.files[item.relative]);
       }
       return {
@@ -1196,7 +1618,7 @@ function createMcpCore(options) {
       const recipe = loaded.recipe;
       const vars = Object.assign({}, loaded.vars, isObj(args.vars) ? args.vars : {});
       let st0 = null;
-      try { st0 = await callTool('photo_get_document_state', {}); if (st0 && st0.ok !== false) { vars.doc_width = st0.width; vars.doc_height = st0.height; } } catch (_) { /* optional */ }
+      try { st0 = await callTool('photo_get_document_state', {}, internalApproval); if (st0 && st0.ok !== false) { vars.doc_width = st0.width; vars.doc_height = st0.height; } } catch (_) { /* optional */ }
       if (st0 && recipe.inputs) {
         const inputCheck = WorkflowPack.validateInput(recipe.inputs, {
           input: {
@@ -1209,7 +1631,7 @@ function createMcpCore(options) {
         if (!inputCheck.ok) return { ok: false, error: '配方前置检查失败：' + inputCheck.errors.join('；'), validation: inputCheck };
       }
       const perms = recipe.permissions || {};
-      const approvalRequired = Boolean((recipe.approval && recipe.approval.required) || loaded.steps.some((s) => s && s.approval === true));
+      const approvalRequired = recipeRequiresApproval(recipe, loaded.steps);
       if (approvalRequired && args.approved !== true) {
         return {
           ok: false, pending_approval: true,
@@ -1220,13 +1642,13 @@ function createMcpCore(options) {
       }
       let beforeSnapshot = null;
       if (st0 && (recipe.on_fail === 'rollback' || (recipe.assertions && recipe.assertions.length) || (recipe.report && recipe.report.enabled !== false))) {
-        beforeSnapshot = await callTool('photo_snapshot', { name: '配方运行前 · ' + (loaded.name || '未命名') });
+        beforeSnapshot = await callTool('photo_snapshot', { name: '配方运行前 · ' + (loaded.name || '未命名') }, internalApproval);
       }
       const results = [];
       let rolledBack = false;
       const rollback = async () => {
         if (beforeSnapshot && beforeSnapshot.snapshot_id && !rolledBack) {
-          const rr = await callTool('photo_restore_snapshot', { snapshot_id: beforeSnapshot.snapshot_id });
+          const rr = await callTool('photo_restore_snapshot', { snapshot_id: beforeSnapshot.snapshot_id }, internalApproval);
           rolledBack = Boolean(rr && rr.ok !== false);
         }
       };
@@ -1243,6 +1665,11 @@ function createMcpCore(options) {
         if (!tool) { results.push({ i, tool: '', ok: false, error: 'step 缺少 tool' }); if (recipe.on_fail === 'rollback') await rollback(); break; }
         const targs = isObj(st.args) ? st.args : {};
         const tname = tool.startsWith('photo_') ? tool : 'photo_' + tool;
+        if (WorkflowPack.isControlPlaneTool(tname)) {
+          results.push({ i, tool: tname, ok: false, error: '配方步骤不能调用控制面工具：' + tname });
+          if (recipe.on_fail === 'rollback') await rollback();
+          break;
+        }
         if (Array.isArray(perms.deniedTools) && perms.deniedTools.includes(tname)) {
           results.push({ i, tool: tname, ok: false, error: '配方权限拒绝该工具：' + tname });
           if (recipe.on_fail === 'rollback') await rollback();
@@ -1275,8 +1702,11 @@ function createMcpCore(options) {
             break;
           }
         }
+        const callArgs = fileWriteTools.has(tname) && perms.overwrite === true && targs.overwrite == null
+          ? Object.assign({}, targs, { overwrite: true })
+          : targs;
         let r;
-        try { r = await callTool(tname, targs); } catch (err) { r = { ok: false, error: (err && err.message) || String(err) }; }
+        try { r = await callTool(tname, callArgs, internalApproval); } catch (err) { r = { ok: false, error: (err && err.message) || String(err) }; }
         if (r && r.layer_id) vars.last_layer_id = r.layer_id;
         if (r && r.candidate_id) vars.last_candidate_id = r.candidate_id;
         const ok = !(r && r.ok === false);
@@ -1314,7 +1744,7 @@ function createMcpCore(options) {
         report = await callTool('photo_edit_report', {
           title: '配方报告 · ' + (loaded.name || '未命名'),
           history_step: st0.history_index + results.filter((x) => x.ok && !x.skipped).length
-        });
+        }, internalApproval);
       }
       const ok = !failedStep && (!assertions || assertions.ok !== false);
       return {
@@ -1343,6 +1773,15 @@ function createMcpCore(options) {
     if (name === 'photo_batch_apply') {
       const loaded = await loadRecipe(args);
       if (loaded.error) return { ok: false, error: loaded.error };
+      const approvalRequired = recipeRequiresApproval(loaded.recipe, loaded.steps);
+      if (approvalRequired && args.approved !== true) {
+        return {
+          ok: false, pending_approval: true,
+          error: '该配方包含人工确认节点。审阅步骤后以 approved:true 重新运行。',
+          recipe: loaded.name, approval: loaded.recipe.approval || { required: true },
+          steps_preview: loaded.steps.map((step, index) => ({ i: index, tool: step.tool, args: step.args || {} }))
+        };
+      }
       let inputs = [];
       if (Array.isArray(args.inputs) && args.inputs.length) inputs = args.inputs.map((p) => resolveUserPath(p));
       else if (args.input_dir) {
@@ -1354,13 +1793,38 @@ function createMcpCore(options) {
       if (!inputs.length) return { ok: false, error: '没有可处理的输入图片（inputs 或 input_dir）。' };
       if (!args.output_dir) return { ok: false, error: 'photo_batch_apply 需要 output_dir。' };
       const outDir = resolveUserPath(args.output_dir);
-      const perm = permissionRequire('photo_batch_apply', outDir, args);
+      const perm = permissionRequire('photo_batch_apply', outDir, args, internalApproval);
       if (!perm.ok) return perm;
+      const perms = (loaded.recipe && loaded.recipe.permissions) || {};
+      const writeOutsideOutput = perms.writeOutsideOutput === true;
+      let internalRoots = [outDir];
+      if (writeOutsideOutput) {
+        const parentRoots = internalApproval && internalApproval[INTERNAL_APPROVAL] === true && Array.isArray(internalApproval.roots)
+          ? internalApproval.roots.slice()
+          : null;
+        if (permission.mode === 'controlled') {
+          const allowedRoots = permission.roots.slice();
+          internalRoots = parentRoots
+            ? parentRoots.filter((root) => allowedRoots.some((allowed) => pathInside(allowed, root)))
+            : allowedRoots;
+        } else if (parentRoots) {
+          internalRoots = parentRoots;
+        } else if (permission.mode === 'approval') {
+          if (!perm.approval_path) {
+            return { ok: false, error: 'approval 模式下启用 writeOutsideOutput 必须绑定明确的审批路径。' };
+          }
+          internalRoots = [path.resolve(perm.approval_path)];
+        } else {
+          internalRoots = null;
+        }
+      }
+      const batchInternal = createInternalApproval({ roots: internalRoots });
       await fsp.mkdir(outDir, { recursive: true });
       const fmt = String(args.format || '').toLowerCase() === 'jpeg' || String(args.format || '').toLowerCase() === 'jpg' ? 'jpeg' : 'png';
       const outputs = Array.isArray(args.outputs) ? args.outputs : (Array.isArray(loaded.outputs) ? loaded.outputs : [{}]);
       const task = {
         id: 'task_' + (++batchTaskSeq).toString(36) + '_' + Date.now().toString(36),
+        owner_id: instanceId,
         kind: 'batch_apply',
         status: 'queued',
         created_at: new Date().toISOString(),
@@ -1374,6 +1838,7 @@ function createMcpCore(options) {
         artifacts: null,
         args: Object.assign({}, args),
         loaded,
+        internal_approval: batchInternal,
         fmt,
         outputs,
         inputs,
@@ -1399,6 +1864,7 @@ function createMcpCore(options) {
         }
       }
       batchTasks.set(task.id, task);
+      persistTask(task);
       if (args.async === true || args.wait === false) {
         task.running = true;
         runBatchTask(task).catch((err) => {
@@ -1406,6 +1872,8 @@ function createMcpCore(options) {
           task.status = 'failed';
           task.error = (err && err.message) || String(err);
           task.finished_at = new Date().toISOString();
+          task.updated_at = task.finished_at;
+          persistTask(task);
         });
         return { ok: true, async: true, task_id: task.id, task: batchTaskSummary(task) };
       }
@@ -1421,7 +1889,8 @@ function createMcpCore(options) {
         ok: pub.progress.failed === 0 && pub.status !== 'cancelled' && pub.status !== 'failed',
         task_id: task.id, status: task.status, total: results.length,
         succeeded: pub.progress.succeeded, failed: pub.progress.failed + pub.progress.skipped,
-        output_dir: outDir, results, artifacts: task.artifacts, task: pub
+        output_dir: outDir, results, artifacts: task.artifacts, task: pub,
+        approval_required: approvalRequired
       };
     }
 
@@ -1433,24 +1902,30 @@ function createMcpCore(options) {
     task.started_at = task.started_at || new Date().toISOString();
     task.updated_at = new Date().toISOString();
     task.status = task.paused ? 'paused' : 'running';
+    persistTask(task);
     const loaded = task.loaded;
     const args = task.args || {};
     const outDir = task.output_dir;
     const ext = task.fmt === 'jpeg' ? '.jpg' : '.png';
     const usedOutputs = new Set();
     const perms = (loaded.recipe && loaded.recipe.permissions) || {};
+    const internalApproval = task.internal_approval;
     try {
       for (const item of task.items) {
         if (item.status !== 'queued') continue;
         while (task.paused && !task.cancel_requested) {
-          task.status = 'paused';
-          task.updated_at = new Date().toISOString();
+          if (task.status !== 'paused') {
+            task.status = 'paused';
+            task.updated_at = new Date().toISOString();
+            persistTask(task);
+          }
           await sleep(100);
         }
         if (task.cancel_requested) {
           item.status = 'skipped';
           item.error = 'cancelled';
           item.finished_at = new Date().toISOString();
+          persistTask(task);
           continue;
         }
         task.status = 'running';
@@ -1459,6 +1934,7 @@ function createMcpCore(options) {
         item.started_at = new Date().toISOString();
         item.error = null;
         task.updated_at = item.started_at;
+        persistTask(task);
         const inPath = item.input;
         const stem = path.basename(inPath, path.extname(inPath));
         const outSpec = item.out_spec || {};
@@ -1468,7 +1944,7 @@ function createMcpCore(options) {
           suffix: outSpec.suffix || ''
         }, isObj(args.vars) ? args.vars : {});
         try {
-          const opened = await callTool('photo_open_image', { path: inPath });
+          const opened = await callTool('photo_open_image', { path: inPath }, internalApproval);
           if (!opened || opened.ok === false) throw new Error((opened && opened.error) || '打开失败');
           vars.doc_width = opened.width;
           vars.doc_height = opened.height;
@@ -1499,6 +1975,9 @@ function createMcpCore(options) {
             if (!tool) throw new Error('recipe step 缺少 tool');
             const toolName = tool.startsWith('photo_') ? tool : 'photo_' + tool;
             const stepArgs = isObj(st.args) ? st.args : {};
+            if (WorkflowPack.isControlPlaneTool(toolName)) {
+              throw new Error('配方步骤不能调用控制面工具：' + toolName);
+            }
             if (Array.isArray(perms.deniedTools) && perms.deniedTools.includes(toolName)) {
               throw new Error('配方权限拒绝该工具：' + toolName);
             }
@@ -1511,7 +1990,7 @@ function createMcpCore(options) {
             if (perms.overwrite === false && stepArgs.overwrite === true) {
               throw new Error('配方声明 overwrite:false，拒绝步骤中的 overwrite:true。');
             }
-            const r = await callTool(toolName, stepArgs);
+            const r = await callTool(toolName, stepArgs, internalApproval);
             if (r && r.layer_id) vars.last_layer_id = r.layer_id;
             if (r && r.candidate_id) vars.last_candidate_id = r.candidate_id;
             if (r && r.ok === false) throw new Error(r.error || 'step failed: ' + tool);
@@ -1536,7 +2015,7 @@ function createMcpCore(options) {
             if (assertion && assertion.ok === false) throw new Error('配方验收失败：' + JSON.stringify(assertion.checks || []).slice(0, 500));
           }
           if (outSpec.width != null || outSpec.height != null) {
-            const r = await callTool('photo_resize_document', { width: outSpec.width, height: outSpec.height, fit: outSpec.fit || 'stretch' });
+            const r = await callTool('photo_resize_document', { width: outSpec.width, height: outSpec.height, fit: outSpec.fit || 'stretch' }, internalApproval);
             if (r && r.ok === false) throw new Error(r.error || 'resize failed');
           }
           const baseTemplate = String(args.name_template || loaded.name_template || '{{stem}}{{suffix}}').replace(/\.(png|jpe?g)$/i, '');
@@ -1553,7 +2032,11 @@ function createMcpCore(options) {
           if (fs.existsSync(outPath) && perms.overwrite === false) {
             throw new Error('配方声明 overwrite:false，拒绝覆盖已有输出：' + outPath);
           }
-          const exp = await callTool('photo_export_image', { path: outPath, format: task.fmt, _internal_approved: true });
+          const exp = await callTool('photo_export_image', {
+            path: outPath,
+            format: task.fmt,
+            overwrite: perms.overwrite === true
+          }, internalApproval);
           if (!exp || exp.ok === false) throw new Error((exp && exp.error) || '导出失败');
           usedOutputs.add(outPath);
           item.output = outPath;
@@ -1573,8 +2056,9 @@ function createMcpCore(options) {
             break;
           }
         } finally {
-          try { await callTool('photo_close_document', {}); } catch (_) { /* ignore */ }
+          try { await callTool('photo_close_document', {}, internalApproval); } catch (_) { /* ignore */ }
           task.updated_at = new Date().toISOString();
+          persistTask(task);
         }
       }
       if (task.cancel_requested) task.status = 'cancelled';
@@ -1585,9 +2069,10 @@ function createMcpCore(options) {
       task.updated_at = task.finished_at;
       task.running = false;
       if (args.report !== false) {
-        try { task.artifacts = await writeBatchReport(task, outDir); }
+        try { task.artifacts = await writeBatchReport(task, outDir, internalApproval, { overwrite: args.overwrite === true }); }
         catch (err) { task.report_error = (err && err.message) || String(err); }
       }
+      persistTask(task);
       return task;
     } catch (err) {
       task.status = 'failed';
@@ -1595,6 +2080,7 @@ function createMcpCore(options) {
       task.finished_at = new Date().toISOString();
       task.updated_at = task.finished_at;
       task.running = false;
+      persistTask(task);
       return task;
     }
   }
@@ -1623,10 +2109,54 @@ function createMcpCore(options) {
     return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  async function writeBatchReport(task, targetDir) {
+  async function writeBatchReport(task, targetDir, scope, options = {}) {
     const dir = path.resolve(targetDir || task.output_dir);
+    if (isProtectedRuntimePath(dir)) throw new Error('批量报告不能写入运行时状态目录：' + dir);
+    if (scope) {
+      const perm = permissionRequire('photo_batch_report', dir, {}, scope);
+      if (!perm.ok) throw new Error(perm.error);
+    }
+    const overwrite = options.overwrite === true;
+    const jsonPath = path.join(dir, 'batch-report.json');
+    const htmlPath = path.join(dir, 'batch-report.html');
+    for (const reportPath of [jsonPath, htmlPath]) {
+      let reportStat = null;
+      try { reportStat = await fsp.lstat(reportPath); }
+      catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+      if (reportStat && reportStat.isSymbolicLink()) throw new Error('批量报告目标不能是符号链接：' + reportPath);
+      if (reportStat && !overwrite) throw new Error('批量报告文件已存在：' + reportPath + '；如需覆盖请传入 overwrite:true。');
+      if (reportStat && permission.mode === 'draft') throw new Error('草稿模式禁止覆盖已有批量报告：' + reportPath);
+    }
     const assets = path.join(dir, 'batch-report-assets');
+    let assetsStat = null;
+    try { assetsStat = await fsp.lstat(assets); }
+    catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    if (assetsStat && (assetsStat.isSymbolicLink() || !assetsStat.isDirectory())) {
+      throw new Error('批量报告素材目录必须是普通目录：' + assets);
+    }
+    const plannedAssets = [];
+    const plannedBefore = new Set();
+    for (const item of task.items) {
+      if (!plannedBefore.has(item.input_index)) {
+        plannedBefore.add(item.input_index);
+        const inExt = path.extname(item.input).toLowerCase() || '.img';
+        plannedAssets.push(path.join(assets, 'before-' + item.input_index + inExt));
+      }
+      if (item.status === 'succeeded' && item.output) {
+        const outExt = path.extname(item.output).toLowerCase() || '.png';
+        plannedAssets.push(path.join(assets, 'after-' + item.id + outExt));
+      }
+    }
+    for (const assetPath of plannedAssets) {
+      let assetStat = null;
+      try { assetStat = await fsp.lstat(assetPath); }
+      catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+      if (assetStat && assetStat.isSymbolicLink()) throw new Error('批量报告素材目标不能是符号链接：' + assetPath);
+      if (assetStat && !overwrite) throw new Error('批量报告素材已存在：' + assetPath + '；如需覆盖请传入 overwrite:true。');
+      if (assetStat && permission.mode === 'draft') throw new Error('草稿模式禁止覆盖已有批量报告素材：' + assetPath);
+    }
     await fsp.mkdir(assets, { recursive: true });
+    if (isProtectedRuntimePath(assets)) throw new Error('批量报告素材目录不能位于运行时状态目录：' + assets);
     const beforeCache = new Map();
     const rows = [];
     for (const item of task.items) {
@@ -1635,14 +2165,14 @@ function createMcpCore(options) {
         const inExt = path.extname(item.input).toLowerCase() || '.img';
         const beforeName = 'before-' + item.input_index + inExt;
         const beforePath = path.join(assets, beforeName);
-        try { await fsp.copyFile(item.input, beforePath); beforeCache.set(item.input_index, beforeName); beforeRel = beforeName; }
+        try { await copyFileAtomic(item.input, beforePath); beforeCache.set(item.input_index, beforeName); beforeRel = beforeName; }
         catch (_) { beforeCache.set(item.input_index, null); }
       } else beforeRel = beforeCache.get(item.input_index);
       let afterRel = null;
       if (item.status === 'succeeded' && item.output) {
         const outExt = path.extname(item.output).toLowerCase() || '.png';
         afterRel = 'after-' + item.id + outExt;
-        try { await fsp.copyFile(item.output, path.join(assets, afterRel)); } catch (_) { afterRel = null; }
+        try { await copyFileAtomic(item.output, path.join(assets, afterRel)); } catch (_) { afterRel = null; }
       }
       rows.push({
         id: item.id, input: item.input, output: item.output, status: item.status,
@@ -1653,8 +2183,6 @@ function createMcpCore(options) {
       });
     }
     const summary = batchTaskPublic(task);
-    const jsonPath = path.join(dir, 'batch-report.json');
-    const htmlPath = path.join(dir, 'batch-report.html');
     const reportJson = {
       schema_version: '1.0', generated_at: new Date().toISOString(),
       task: summary, recipe: task.loaded.name || null,
@@ -1724,7 +2252,20 @@ function createMcpCore(options) {
     }
   }
 
-  return { handleMessage, callTool, callToolContent, getTools, ensureReady };
+  startTaskControlWatcher();
+  return {
+    handleMessage,
+    callTool,
+    callToolContent,
+    getTools,
+    ensureReady,
+    stop() {
+      if (controlTimer) {
+        clearInterval(controlTimer);
+        controlTimer = null;
+      }
+    }
+  };
 }
 
 function startMcpServer(options) {

@@ -353,12 +353,35 @@
   /* Privacy helpers                                                     */
   /* ------------------------------------------------------------------ */
 
-  const SENSITIVE_METADATA_KEY = /^(exif|gps|gpsinfo|location|geolocation|thumbnail|thumb|makerNote|serial|serialNumber|device|datetimeOriginal|software|userComment|comment)$/i;
+  const SENSITIVE_METADATA_KEY = /^(exif|gps|gpsinfo|location|geolocation|city|country|address|thumbnail|thumb|makerNote|serial|serialNumber|device|datetimeOriginal|software|userComment|comment)$/i;
+
+  function metadataHasValue(value) {
+    if (value == null) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.some(metadataHasValue);
+    if (typeof value === 'object') return Object.keys(value).some((key) => metadataHasValue(value[key]));
+    return true;
+  }
+
+  function metadataRiskSummary(metadata, flags) {
+    const source = metadata && typeof metadata === 'object' ? metadata : {};
+    const container = flags && typeof flags === 'object' ? flags : {};
+    const hasField = (pattern) => Object.keys(source).some((key) => pattern.test(key) && metadataHasValue(source[key]));
+    return {
+      has_location: Boolean(container.gps_present || hasField(/gps|geo|location|city|country|address/i)),
+      has_device: Boolean(container.exif_present || hasField(/exif|device|serial|camera|makerNote|datetimeOriginal|software/i)),
+      has_thumbnail: hasField(/thumb/i),
+      has_xmp: Boolean(container.xmp_present || metadataHasValue(source.rawXmp)),
+      has_iptc: Boolean(container.iptc_present || hasField(/iptc/i)),
+      has_comment: Boolean(container.comment_present || hasField(/comment/i)),
+      has_png_text: Boolean(container.png_text_present)
+    };
+  }
 
   function sanitizeMetadata(value, options) {
     const opts = Object.assign({ removeExif: true, removeGps: true, removeThumbnails: true }, options || {});
     const blocked = (key) => {
-      if (opts.removeGps && /gps|location|geolocation/i.test(key)) return true;
+      if (opts.removeGps && /gps|location|geolocation|city|country|address/i.test(key)) return true;
       if (opts.removeThumbnails && /thumb/i.test(key)) return true;
       if (opts.removeExif && /^(exif|makerNote|datetimeOriginal|software|userComment|serial|serialNumber|device)$/i.test(key)) return true;
       return SENSITIVE_METADATA_KEY.test(key) && opts.removeExif !== false;
@@ -1399,6 +1422,8 @@
     makeDiffHeatmap,
     sanitizeMetadata,
     privacyPreview,
+    metadataHasValue,
+    metadataRiskSummary,
     OriginalByteGuard,
     planOutputPath,
     createEvidenceBundle,

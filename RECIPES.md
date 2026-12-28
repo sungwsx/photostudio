@@ -49,7 +49,7 @@ cd app && npm start -- --batch recipes/watermark.json --in ~/Pictures/in --out ~
 
 输入只扫描目录顶层的 PNG/JPG/JPEG/WebP/GIF/BMP，按文件名排序。每个输出会重新打开原图，所以多个 `outputs` 之间互不影响。
 
-## 六个内置场景模板（`app/recipes/`）
+## 17 个场景模板（6 个内置 + 11 个社区）
 
 | template_id | 名称 | 做什么 |
 | --- | --- | --- |
@@ -60,7 +60,9 @@ cd app && npm start -- --batch recipes/watermark.json --in ~/Pictures/in --out ~
 | `privacy-redact` | 截图隐私打码 | 本地 OCR 找手机号 / 身份证 / 邮箱 / 长数字并像素化 |
 | `screenshot-title-bar` | 截图标题栏 | 顶部深色标题栏 + 标题文字（`vars.title`） |
 
-在应用里打开 **文件 → 场景模板与批处理…**，可以看说明并把“编辑步骤”应用到当前文档；多尺寸输出用批处理。
+另有 11 个社区模板（截图改数字、电商白底 / 主图、证件照、隐私打码、社交卡片、扫描件清理、水印、播客封面、海报标题条等），完整列表与变量见 [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md)。
+
+在应用里打开 **文件 → 场景模板与批处理…**，可以看说明并把“编辑步骤”应用到当前文档；多尺寸输出用批处理。应用内执行会先校验配方，按需审批、保存修改前快照，失败时回滚并生成运行回执；不会直接循环执行未校验步骤。
 
 ## MCP 用法
 

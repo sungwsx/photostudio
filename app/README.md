@@ -8,7 +8,9 @@ The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a 
 
 > **1.2.0 — AI best-photo picker**: `best-photo.js` scores 2–30 photos of a burst (sharpness, exposure, contrast, colour, composition, noise + dHash near-duplicate grouping), the **选最佳** dialog (`dialog-best-photo`) shows ranked cards with reasons, optional AI re-ranking through Magpie (`ai:rank-photos`), keep / open / save-copy actions (`photos:save-copies`), and the new MCP tool `photo_pick_best`.
 >
-> **1.2.0 — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); 55 MCP tools / 39 in-app tools in total.
+> **Unreleased — P0/P1/P2 platform**: `js/platform.js` (evidence bundles, permissions, tool discovery, observable batch tasks), `runtime-state.js` (shared task / permission state between the window and MCP), `js/feature-enhancements.js` (candidate / comment / privacy / task / permission workbench), `selection-v2.js` + `learning-loop.js` (selection 2.0 and learn → assess → fix), `workflow-pack.js` (recipe 2.0 / skill packs), and RAW / XMP / generation bridges. The current tree exposes **91 MCP tools**, **50 in-app AI tools** and **17 scene templates** (6 built-in + 11 community).
+>
+> **1.2.0 — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); at release: 55 MCP tools / 39 in-app tools.
 >
 > **1.3.1 — proxy-aware updater**: `updater.js` now uses an Electron `net.request` adapter in the main process, validates every redirect hop, retries transient API/checksum/asset failures, streams progress and maps TLS/proxy errors to actionable Chinese guidance. Automatic checks download installable updates in the background and only ask to restart after `SHA256SUMS.txt` verification. v1.3.0 and earlier need one manual v1.3.1 install when their old TLS path is affected.
 >
@@ -114,7 +116,9 @@ Blend-mode dropdown (Normal, Multiply, Screen, Overlay, Darken, Lighten, Color D
 11. **Quick actions** — local rule-based prompt (section 7), Adjust colors (opens Brightness/Contrast), Remove background and the "More" demo items (section 8).
 12. **Files** — Export PNG / JPG merges all visible layers at full resolution (JPG is flattened onto white); Save Project writes a `.pstudio` file; Open re-loads both images and projects.
 13. **Native menu bar** — File / Edit / Image / Layer / Select / Filter / View / Window / Help in the macOS menu bar with accelerators. Native items and in-app menus send the same command IDs over IPC to the renderer.
-14. **Agent (optional)** — an OpenAI Agents SDK harness that edits the real document through 39 PhotoStudio tools over the local Magpie gateway. It also accepts uploaded images / text files and can replace red-boxed pictures in a screenshot (section 8).
+14. **Agent (optional)** — an OpenAI Agents SDK harness that edits the real document through 50 PhotoStudio tools over the local Magpie gateway. It also accepts uploaded images / text files, can replace red-boxed pictures in a screenshot, and can inspect candidates, comments and selection context (section 8).
+15. **Review & privacy workbench** — the top-bar **审阅** entry opens five tabs: candidates (compare AI / generated layers), layer comments (add / reply / resolve / hand the selection to AI), privacy (JPEG / PNG EXIF / GPS / XMP / IPTC preview and a clean copy), tasks (progress, failures, pause / resume / cancel / retry) and permissions (`draft` / `approval` / `controlled` / `paused`, with shared roots).
+16. **Selection 2.0 and learn → assess → fix** — 选最佳 adds subject presets, local style feedback and a blind calibration pass. Tutorials can analyse the current canvas locally, show findings, generate a practice recipe and send it to AI for review.
 
 ### `.pstudio` project format
 
@@ -236,7 +240,7 @@ PHOTOSTUDIO_AI_BASE_URL=http://127.0.0.1:3425/v1 PHOTOSTUDIO_AI_KEY=magpie PHOTO
 ### What happens when you send a message
 
 1. The user message is an Agents SDK `AgentInputItem`: `{type:"message", role:"user", content:[input_text, input_image, ...]}`. The text carries the instruction, `[Current document]` JSON (name, size, zoom, every layer with id/name/type/visibility/opacity/blend mode/text or shape data, active layer id, selection bounds), an attachment catalog (`[本条消息的附件]` / `[本会话可用附件]`, each with an `attachment_id`) and any text-file contents. `input_image` is a JPEG of the composited canvas (long edge ≤900 px, quality 0.72) plus every uploaded image (as data URL). Only the newest message carries images; older images are replaced by a short “Earlier screenshots or uploaded images omitted…” note before sending. Attachments stay in `session.attachments` and can be referenced by `attachment_id` later.
-2. The renderer calls `photoStudio.aiRun(payload)` via preload → IPC → `ai-harness.js` in main. Main creates an OpenAI SDK provider (`OpenAIProvider({baseURL: Magpie, useResponses:false})`), builds an `Agent` with the system prompt and 39 tools, and calls `Runner.run(agent, session.items, {stream:true, maxTurns, signal})`. When the selected model has a thinking depth, `payload.reasoning` is validated in main (`aiNormalizeReasoningEffort`) and passed as `Agent.modelSettings = { reasoning: { effort } }`, which the Agents SDK sends as `reasoning_effort` in the Chat Completions request body. `ai:summarize` and `ai:rank-photos` keep the model default.
+2. The renderer calls `photoStudio.aiRun(payload)` via preload → IPC → `ai-harness.js` in main. Main creates an OpenAI SDK provider (`OpenAIProvider({baseURL: Magpie, useResponses:false})`), builds an `Agent` with the system prompt and 50 tools, and calls `Runner.run(agent, session.items, {stream:true, maxTurns, signal})`. When the selected model has a thinking depth, `payload.reasoning` is validated in main (`aiNormalizeReasoningEffort`) and passed as `Agent.modelSettings = { reasoning: { effort } }`, which the Agents SDK sends as `reasoning_effort` in the Chat Completions request body. `ai:summarize` and `ai:rank-photos` keep the model default.
 3. Main consumes the Agents SDK stream. `raw_model_stream_event → output_text_delta` becomes `ai:event {type:"text-delta"}`; the renderer updates the assistant bubble via requestAnimationFrame. `stream.currentTurn` becomes a `step` event (“运行中 — 第 n / 8 步”).
 4. When the model calls a tool, main sends `tool-call` to the renderer and waits. The renderer runs `AI_TOOL_HANDLERS` against the live document, then sends the JSON result back through `photoStudio.aiToolResult({runId, callId, result})`. Main returns `JSON.stringify(result)` to the SDK and the loop continues. A failed call returns `{ "ok": false, "error": "…" }` to the model so it can correct itself.
 5. **Destructive tools need approval.** `delete_layer` and `crop_document` are declared with `needsApproval: true`. The SDK pauses at an interruption; main sends `approval-request` and the renderer shows **“允许这次修改吗？”** with the action, tool name and JSON arguments. Allow calls `state.approve(interruption)`, Deny calls `state.reject(interruption, {message:…})`, then the same `Runner.run(agent, stream.state, …)` resumes the paused turn. Deny does not execute the tool.
@@ -269,7 +273,7 @@ The supplied order screenshot (1333×604 with two red annotation rectangles) + a
 5. `replace_red_boxes_with_image` creates a new layer that first copies the whole current document (so scaled edges don’t show a pink seam), fills each outer box with the sampled background (default; removes the red outline), then draws the uploaded image into the inner rectangle with `fit: "cover"` (default; `contain` / `stretch` also supported). Optional `indexes`, `remove_boxes: false`, `radius`, `name`.
 6. History entry: `AI: 替换红框图片`; the turn’s **撤销本轮** restores the original screenshot. For arbitrary rectangles use `replace_region_with_image` with `attachment_id` and document-pixel x/y/width/height.
 
-### The 39 tools (the original 15 are documented below; the 1.1.0 additions are listed in ../MCP.md)
+### The 50 tools (the original 15 are documented below; later additions are listed in ../MCP.md)
 
 All tools validate and clamp their arguments, never evaluate strings as code, and return JSON. Unknown tool names and malformed arguments return an error. Every successful edit pushes one History entry labelled `AI: …` (so `Cmd/Ctrl+Z` undoes it), refreshes the canvas, Layers panel, Properties panel and status bar, and updates the context bar.
 
@@ -301,11 +305,11 @@ Coordinates are document pixels (origin top-left). The default model handles req
 - **The gateway key never reaches the renderer.** `ai:config` returns only the base URL, default model and host. The self-test asserts zero requests from the renderer session.
 - **SDK tracing is off.** `setTracingDisabled(true)` is called when the harness loads, and the `Runner` is constructed with `tracingDisabled: true`. No OpenAI API key or account is involved.
 - **Your prompt, the document summary, uploaded attachments, and — while Screenshot is on — a JPEG of the canvas are sent to the Magpie gateway, which routes them to the selected model.** Magpie is local, but the model behind it may be a cloud model: if the picture must not leave the machine, turn **截图** off, do not attach files, or leave the Agent view closed. Previous screenshots are stripped from history before each new message; sent attachments stay in the local session store and can be referenced by id.
-- Chat sessions, uploaded attachment data and the chosen model are stored only in this app's `localStorage`. The model can only change the document through the 39 tools above; it cannot run scripts or reach files. Destructive tools (`delete_layer`, `crop_document`) pause for human approval.
+- Chat sessions, uploaded attachment data and the chosen model are stored only in this app's `localStorage`. The model can only change the document through the 50 tools above; it cannot run scripts or reach files. Destructive tools (`delete_layer`, `crop_document`) pause for human approval. Candidate and comment data, plus selection / review context, are available through the dedicated tools; generated files are imported only as new candidate layers.
 
 ### Limits
 
-- The assistant edits with PhotoStudio's own tools — it does not generate new images (no text-to-image, inpainting or generative fill). It can place an uploaded image over a red-box region or rectangle.
+- The assistant edits with PhotoStudio's own tools — it does not call a generation model directly (no text-to-image, inpainting or generative fill). It can place an uploaded image over a red-box region or rectangle and import an externally generated file as a candidate layer. The MCP generation bridge is a separate, explicitly configured path.
 - Quality and speed depend on the selected model. Reasoning models can take several seconds per round; there is no per-request 120s cap now (the SDK/AbortSignal runs until completion or Stop). A hung gateway can be stopped with Stop / Abort.
 - One active run at a time. `Stop` keeps already-applied edits. `maxTurns` default 8 (4 / 8 / 16 / 24 selectable); 20 tool calls per turn is a hard safety limit.
 - Upload limits: 6 pending attachments; raw image ≤24 MB (larger than 2400 px / ~2.2 MB data URL is downscaled); text file ≤5 MB / 20,000 chars; unsupported binary types rejected. Pending attachments are cleared on chat switch.
@@ -314,13 +318,14 @@ Coordinates are document pixels (origin top-left). The default model handles req
 
 ## 9. Mocks and limits (what is deliberately not real)
 
-- **No cloud, no accounts; offline by default.** The renderer has `contextIsolation`, `sandbox`, `nodeIntegration: false` and CSP `connect-src 'none'`; the session records any external request — the self-test asserts zero. The main process only connects to the optional local Magpie gateway for Agent (section 8) and to GitHub Releases for packaged auto-update checks/downloads. The "Offline" badge refers to the editor itself.
+- **No cloud, no accounts; offline by default.** The renderer has `contextIsolation`, `sandbox`, `nodeIntegration: false` and CSP `connect-src 'none'`; the session records any external request — the self-test asserts zero. The main process connects to the optional local Magpie gateway for Agent (section 8) and to GitHub Releases for packaged auto-update checks/downloads. The explicit MCP generation bridge can also reach a configured local backend, or a remote endpoint only with `allow_network:true`. The "Offline" badge refers to the editor itself.
 - **The local rule-based prompt runs no AI model.** "Prompt to edit" and "AI Assisted" are local helpers (section 7); only the Agent view talks to a model.
 - **Demo placeholders** — these show a clear toast saying they are a local demo placeholder and change nothing:
   - **Generative Fill**, **Neural Filters**, **Sky Replacement** (More menu and Filter menu).
-  - **Filter Gallery…** (Filter menu) and **Select and Mask…** (marquee options bar).
+  - **Select and Mask…** (marquee options bar).
   - **Remove background** is no longer a placeholder in 1.1.0: it runs the local border-colour subject detector. Local OCR, privacy redaction, adjustment layers, masks, groups, PSD and recipes are also real (see root README).
-- **PSD** — 1.1.0 supports PSD import/export through MCP (`photo_import_psd` / `photo_export_psd`, RGB 8-bit regular layers; groups flattened, text rasterised). Open/export in the UI remains PNG, JPG and WebP; projects are `.pstudio`.
+- **PSD** — PSD import/export through MCP (`photo_import_psd` / `photo_export_psd`) preserves the original structure (groups, text, masks, adjustment layers, effects and blend modes) for an unedited round-trip; after edits it safely flattens current pixels by default. Open/export in the UI remains PNG, JPG and WebP; projects are `.pstudio`.
+- **RAW / generation bridges** — RAW development calls locally installed RawTherapee / dcraw / RAWmakase and writes a new developed file. Generation calls a configured ComfyUI / Ollama / LM Studio / OpenAI-compatible endpoint; remote endpoints require `allow_network:true`, and every result becomes a candidate layer rather than overwriting pixels. These are MCP-first paths; the workbench provides guidance while actual calls go through MCP.
 - **Export** is the merged visible composite at full document resolution; there is no per-layer export or format options dialog (PNG is lossless, JPG is quality 0.92 on white).
 - **History** keeps 40 states per document; adjustments are applied destructively to pixels (the dialog preview is non-destructive until Apply).
 
@@ -343,14 +348,14 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 
 ## 11. MCP server (stdio, external agents)
 
-`mcp-server.js` exposes PhotoStudio as a local **stdio MCP server** for agents such as Doubao Agent, Claude Desktop, Cursor or Codex. Start it with `PhotoStudio.exe --mcp` on Windows or `PhotoStudio --mcp` on macOS (or `npm run mcp` in dev). It opens a hidden window, resets the workspace to zero documents, and speaks newline-delimited JSON-RPC over stdin/stdout. No LLM or network call is made in this mode.
+`mcp-server.js` exposes PhotoStudio as a local **stdio MCP server** for agents such as Doubao Agent, Claude Desktop, Cursor or Codex. Start it with `PhotoStudio.exe --mcp` on Windows or `PhotoStudio --mcp` on macOS (or `npm run mcp` in dev). It opens a hidden window, resets the workspace to zero documents, and speaks newline-delimited JSON-RPC over stdin/stdout. No LLM or network call is made by default; generation endpoints are opt-in through the bridge.
 
-- **55 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id) plus 30 in 1.1.0 (snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch), `photo_pick_best` for the best-photo picker, and 2 for the filter gallery (`photo_list_filters`, `photo_apply_filter`). See [../MCP.md](../MCP.md).
+- **91 tools** — the original 22 (`photo_open_image`, `photo_list_documents`, `photo_select_document`, `photo_get_document_state`, `photo_get_preview`, `photo_export_image`, `photo_undo`, `photo_redo`, plus the 12 editing tools with a `photo_` prefix, and `photo_replace_red_boxes_with_image` / `photo_replace_region_with_image` which accept **`image_path`** (absolute local path) instead of an attachment id), 30 in 1.1.0 (snapshot / inspect / assert / diff / update_text / resize, new / close / save project, adjustment layers, masks, groups, OCR, subject/background, PSD, recipes and batch), `photo_pick_best`, 2 filter-gallery tools, and 36 P0/P1/P2 tools (evidence, permissions, tool discovery, observable tasks, candidates, comments, selection context, privacy, metadata manifests, RAW, generation and recipe / skill-pack validation). See [../MCP.md](../MCP.md).
 - **HTTP transport** — `--mcp-http --mcp-port 3845` serves Streamable HTTP on 127.0.0.1 (POST /mcp, GET /health) for clients that only accept a URL.
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
 - Windows build: GitHub Releases `PhotoStudio-1.3.1-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
-- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (54), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (31), `node ../tests/e2e_ui_updater.mjs` (29) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (99), `node ../tests/test-tutorials.mjs` (13), `node ../tests/test-ai-reasoning.mjs` (19).
+- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (54), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_ui_enhancements.mjs` (16), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (36), `node ../tests/e2e_ui_updater.mjs` (29) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (99), `node ../tests/test-tutorials.mjs` (13), `node ../tests/test-ai-reasoning.mjs` (19), `node ../tests/test-platform.mjs` (84), `node ../tests/test-runtime-state.mjs` (35), `node ../tests/test-p1.mjs` (43), `node ../tests/test-interop.mjs` (89), `node ../tests/test-mcp-p2.mjs` (95).
 
 ## 12. Self-test
 
@@ -386,7 +391,16 @@ app/
   filters.js            25 offline preset filters (window.PhotoStudioFilters; UMD, require()-able in Node)
   best-photo.js         Best-photo scoring engine (window.BestPhoto; UMD, require()-able in Node)
   js/app.js             UI + document model: state, history, rendering, tools, panels, dialogs, commands, prompts,
-                        Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 39 tools, attachments + red-box replacement
+                        Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 50 tools, attachments + red-box replacement
+  js/platform.js        P0 evidence bundles, permissions, tool discovery and observable batch tasks
+  js/agent-bridge.js    selection, candidate and comment bridge
+  js/feature-enhancements.js review / privacy workbench
+  runtime-state.js      shared task and permission state between window and MCP
+  selection-v2.js       selection 2.0
+  learning-loop.js      learn → assess → fix loop
+  workflow-pack.js      recipe 2.0, skill packs and brand profiles
+  raw-bridge.js         local RAW CLI bridge
+  generation-bridge.js  local / explicit remote generation bridge
   js/feature-filters.js 滤镜库 dialog: thumbnails, live preview, intensity, apply / filter adjustment layer, AI + MCP glue
   js/selftest.js        In-app automated UI test (only runs with --selftest)
   scripts/              patch-electron-env.js (postinstall), package-mac.sh

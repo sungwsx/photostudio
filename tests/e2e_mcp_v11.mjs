@@ -248,7 +248,7 @@ try {
     input_dir: binDir, output_dir: boutDir, format: 'png'
   });
   const b1 = path.join(boutDir, 'alpha_sq.png'), b2 = path.join(boutDir, 'beta_sq.png');
-  check('photo_batch_apply processes both inputs and writes 32×32 outputs', batch.out.ok === true && batch.out.succeeded === 2 && batch.out.failed === 0 && fs.existsSync(b1) && fs.existsSync(b2) && pngSize(b1).w === 32 && pngSize(b1).h === 32 && pngSize(b2).w === 32, JSON.stringify(batch.out).slice(0, 250));
+  check('photo_batch_apply processes both inputs and writes 32×32 outputs', batch.out.ok === true && batch.out.succeeded === 2 && batch.out.failed === 0 && fs.existsSync(b1) && fs.existsSync(b2) && pngSize(b1).w === 32 && pngSize(b1).h === 32 && pngSize(b2).w === 32, JSON.stringify(batch.out));
 
   // ---------- I. photo_pick_best (local best-photo selection) ----------
   const pickDir = path.join(outDir, 'pick-best');

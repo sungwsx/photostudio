@@ -90,6 +90,15 @@ let reviewed = SelectionV2.submitBlindReview(blind, 1, 'keep', '眼神更好');
 reviewed = SelectionV2.submitBlindReview(reviewed, 2, 'reject', '闭眼');
 const reviewSummary = SelectionV2.summarizeBlindReview(reviewed);
 check('blind review computes agreement and disagreements', reviewSummary.total === 2 && reviewSummary.agreementRate >= 0 && Array.isArray(reviewSummary.disagreements));
+const sequenceReview = SelectionV2.summarizeBlindReview({
+  rounds: [
+    { photoId: 'bracket-a', modelDecision: 'sequence_keep', modelScore: 80, userDecision: 'keep', reason: '' },
+    { photoId: 'bracket-b', modelDecision: 'sequence_keep', modelScore: 78, userDecision: 'skip', reason: '' }
+  ]
+});
+check('blind review treats sequence_keep as a model keep and excludes skipped rounds',
+  sequenceReview.total === 1 && sequenceReview.agreed === 1 && sequenceReview.disagreements.length === 0,
+  JSON.stringify(sequenceReview));
 
 const meta = {
   rating: 5,
@@ -148,6 +157,24 @@ check('bridge state can be serialized and restored', bridge2.getContext().commen
 
 const migrated = WorkflowPack.migrateRecipe({ name: '旧配方', steps: [{ tool: 'photo_open_image', args: { path: '{{input.path}}' } }] });
 check('v1 recipe migrates to schema v2 with safe defaults', migrated.recipe.schema_version === 2 && migrated.recipe.permissions.network === false && migrated.recipe.permissions.overwrite === false);
+const legacyVars = WorkflowPack.migrateRecipe({ name: '旧变量', vars: { title: '旧标题' }, steps: [] });
+check('legacy vars are preserved as workflow variables', legacyVars.recipe.variables.title === '旧标题');
+let layerIdSeen = null;
+const legacyLayerRun = await WorkflowPack.runWorkflow({
+  schema_version: 2,
+  name: '图层变量兼容',
+  vars: { title: '标题' },
+  steps: [
+    { id: 'text', tool: 'photo_add_text', args: { text: '{{title}}' } },
+    { id: 'opacity', tool: 'photo_set_layer_properties', args: { layer_id: '{{last_layer_id}}', opacity: 60 } }
+  ],
+  permissions: { network: false, overwrite: false }
+}, { input: { extension: 'png' } }, async (tool, args) => {
+  if (tool === 'photo_add_text') return { ok: true, layer_id: 'layer-new' };
+  if (tool === 'photo_set_layer_properties') { layerIdSeen = args.layer_id; return { ok: true }; }
+  return { ok: true };
+});
+check('workflow exposes the last created layer to later steps', legacyLayerRun.status === 'completed' && layerIdSeen === 'layer-new', JSON.stringify(legacyLayerRun.steps));
 check('condition evaluator handles safe boolean expressions', WorkflowPack.evaluateCondition('input.width >= 1000 && input.format == "jpeg"', { input: { width: 1600, format: 'jpeg' } }) === true);
 check('condition evaluator rejects arbitrary code', (() => { try { WorkflowPack.evaluateCondition('process.exit()', {}); return false; } catch (_) { return true; } })());
 check('nested variable interpolation preserves exact values', WorkflowPack.interpolate('{{ input.width }}', { input: { width: 1600 } }) === 1600 && WorkflowPack.interpolate('w={{input.width}}', { input: { width: 1600 } }) === 'w=1600');

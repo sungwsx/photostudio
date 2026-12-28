@@ -23,6 +23,13 @@ contextBridge.exposeInMainWorld('photoStudio', {
   aiSummarize: (payload) => ipcRenderer.invoke('ai:summarize', payload),
   aiRankPhotos: (payload) => ipcRenderer.invoke('ai:rank-photos', payload),
   savePhotoCopies: (payload) => ipcRenderer.invoke('photos:save-copies', payload),
+  privacyPreview: (payload) => ipcRenderer.invoke('privacy:preview', payload),
+  privacyStrip: (payload) => ipcRenderer.invoke('privacy:strip', payload),
+  tasksList: (payload) => ipcRenderer.invoke('tasks:list', payload),
+  tasksStatus: (payload) => ipcRenderer.invoke('tasks:status', payload),
+  taskControl: (payload) => ipcRenderer.invoke('tasks:control', payload),
+  permissionsGet: () => ipcRenderer.invoke('permissions:get'),
+  permissionsSet: (payload) => ipcRenderer.invoke('permissions:set', payload),
   onAiEvent: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, payload) => callback(payload);

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -39,6 +40,34 @@ function makeExecutable(filePath) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, '#!/bin/sh\nexit 0\n');
   if (process.platform !== 'win32') fs.chmodSync(filePath, 0o755);
+}
+
+function tiffWithGps() {
+  const tiff = Buffer.alloc(44);
+  tiff.write('II', 0, 2, 'latin1');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  tiff.writeUInt16LE(1, 8);
+  tiff.writeUInt16LE(0x8825, 10);
+  tiff.writeUInt16LE(4, 12);
+  tiff.writeUInt32LE(1, 14);
+  tiff.writeUInt32LE(26, 18);
+  tiff.writeUInt32LE(0, 22);
+  tiff.writeUInt16LE(1, 26);
+  tiff.writeUInt16LE(0x0001, 28);
+  tiff.writeUInt16LE(2, 30);
+  tiff.writeUInt32LE(2, 32);
+  tiff.write('N\0\0\0', 36, 4, 'latin1');
+  tiff.writeUInt32LE(0, 40);
+  return tiff;
+}
+
+function jpegSegment(marker, payload) {
+  const header = Buffer.alloc(4);
+  header[0] = 0xff;
+  header[1] = marker;
+  header.writeUInt16BE(payload.length + 2, 2);
+  return Buffer.concat([header, payload]);
 }
 
 async function main() {
@@ -99,6 +128,39 @@ async function main() {
   try { await raw.runConversion(plan, { runner: async () => ({ code: 0, stdout: '', stderr: '' }) }); }
   catch (err) { existsError = err.message; }
   check('默认不覆盖已有输出', /已存在/.test(existsError), existsError);
+
+  if (process.platform !== 'win32') {
+    const hardlinkOutput = path.join(tmp, 'out-hardlink', 'source-developed.tif');
+    const hardlinkSidecar = path.join(tmp, 'out-hardlink', 'source-developed.xmp');
+    const hardlinkSentinel = path.join(tmp, 'out-hardlink', 'sentinel.xmp');
+    fs.mkdirSync(path.dirname(hardlinkOutput), { recursive: true });
+    fs.writeFileSync(hardlinkSentinel, 'keep-sidecar-sentinel');
+    fs.linkSync(hardlinkSentinel, hardlinkSidecar);
+    const hardlinkPlan = raw.buildConversionPlan('rawtherapee', {
+      input,
+      output: hardlinkOutput,
+      executable: fakeExe,
+      overwrite: true
+    });
+    let hardlinkError = '';
+    let hardlinkCalls = 0;
+    try {
+      await raw.runConversion(hardlinkPlan, {
+        runner: async () => {
+          hardlinkCalls++;
+          return { code: 0, stdout: '', stderr: '' };
+        }
+      });
+    } catch (err) {
+      hardlinkError = err.message;
+    }
+    check('RAW sidecar 目标硬链接在转换前被拒绝',
+      /硬链接/.test(hardlinkError)
+      && hardlinkCalls === 0
+      && fs.readFileSync(hardlinkSentinel, 'utf8') === 'keep-sidecar-sentinel'
+      && !fs.existsSync(hardlinkOutput),
+      JSON.stringify({ hardlinkError, hardlinkCalls }));
+  }
 
   const inspected = await raw.inspectRawFile(input, {
     tool: { id: 'raw-identify', executable: fakeExe },
@@ -244,12 +306,30 @@ async function main() {
   checkEq('读取 JPEG 内嵌 XMP 来源', embeddedRead.source, 'embedded');
   checkEq('读取 JPEG 内嵌 title', embeddedRead.metadata.title, 'Embedded title');
   checkDeep('读取 JPEG 内嵌 keywords', embeddedRead.metadata.keywords, ['embedded']);
+  checkEq('JPEG 隐私扫描识别内嵌 XMP', embeddedRead.privacy_flags.xmp_present, true);
+  const iptcJpeg = path.join(tmp, 'embedded-iptc.jpg');
+  await meta.writeEmbeddedJpeg(imagePath, { location: '上海' }, { output: iptcJpeg });
+  const iptcJpegRead = await meta.readMetadata(iptcJpeg, { embeddedOnly: true });
+  check('JPEG 隐私扫描识别 XMP 中的 IPTC 字段', iptcJpegRead.privacy_flags.iptc_present);
+  const app13Iptc = jpegSegment(0xed, Buffer.concat([
+    Buffer.from('Photoshop 3.0\0', 'latin1'),
+    Buffer.from('8BIM', 'latin1'),
+    Buffer.from([0x04, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+  ]));
+  const iptcResourceJpeg = Buffer.concat([
+    Buffer.from([0xff, 0xd8]), app13Iptc,
+    Buffer.from([0xff, 0xda, 0x00, 0x02, 0x11, 0x22, 0xff, 0xd9])
+  ]);
+  const iptcResourceFlags = meta.scanPrivacyMetadata(iptcResourceJpeg);
+  check('JPEG 隐私扫描识别 APP13 IPTC 资源', iptcResourceFlags.iptc_present
+    && !iptcResourceFlags.xmp_present);
   const dispatchOut = path.join(tmp, 'dispatch.jpg');
   const dispatchWrite = await meta.writeMetadata(jpegOut, { rating: 3 }, { embed: true, output: dispatchOut });
   checkEq('writeMetadata(embed:true) 分派到 JPEG 内嵌', dispatchWrite.embeddedXmp, true);
 
   const privacyJpeg = path.join(tmp, 'privacy-source.jpg');
-  const app1Exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0x00, 0x08]), Buffer.from('Exif\0\0')]);
+  const gpsTiff = tiffWithGps();
+  const app1Exif = jpegSegment(0xe1, Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), gpsTiff]));
   const app2Icc = Buffer.concat([Buffer.from([0xff, 0xe2, 0x00, 0x18]), Buffer.from('ICC_PROFILE\0'), Buffer.alloc(10, 1)]);
   const comment = Buffer.concat([Buffer.from([0xff, 0xfe, 0x00, 0x06]), Buffer.from('GPS!')]);
   const privacyJpegBytes = Buffer.concat([
@@ -257,6 +337,10 @@ async function main() {
     Buffer.from([0xff, 0xda, 0x00, 0x02, 0x11, 0x22, 0xff, 0xd9])
   ]);
   fs.writeFileSync(privacyJpeg, privacyJpegBytes);
+  const privacyJpegRead = await meta.readMetadata(privacyJpeg, { embeddedOnly: true });
+  check('JPEG 隐私扫描识别 EXIF', privacyJpegRead.privacy_flags.exif_present);
+  check('JPEG 隐私扫描解析 EXIF GPS IFD', privacyJpegRead.privacy_flags.gps_present);
+  check('JPEG 隐私扫描识别注释段', privacyJpegRead.privacy_flags.comment_present);
   const privacyJpegOut = path.join(tmp, 'privacy-clean.jpg');
   const privacyJpegResult = await meta.stripMetadata(privacyJpeg, { output: privacyJpegOut });
   const privacyJpegClean = fs.readFileSync(privacyJpegOut);
@@ -264,6 +348,9 @@ async function main() {
   check('JPEG 剥离 EXIF 与注释', privacyJpegResult.stripped.includes('APP1') && privacyJpegResult.stripped.includes('COM'));
   check('JPEG 保留 ICC 色彩配置', privacyJpegClean.includes(Buffer.from('ICC_PROFILE\0')));
   check('JPEG 原图保持不变', fs.readFileSync(privacyJpeg).equals(privacyJpegBytes));
+  const privacyJpegCleanFlags = meta.scanPrivacyMetadata(privacyJpegClean);
+  check('JPEG 剥离后 EXIF/GPS/注释检测消失', !privacyJpegCleanFlags.exif_present
+    && !privacyJpegCleanFlags.gps_present && !privacyJpegCleanFlags.comment_present);
 
   const pngChunk = (type, data) => {
     const head = Buffer.alloc(8);
@@ -275,15 +362,37 @@ async function main() {
   const privacyPngBytes = Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk('IHDR', Buffer.alloc(13)),
+    pngChunk('eXIf', gpsTiff),
     pngChunk('tEXt', Buffer.from('Author\0Private')),
+    pngChunk('tEXt', Buffer.from('Comment\0Private note')),
     pngChunk('iTXt', Buffer.from('XML:com.adobe.xmp\0\0\0\0\0<x:xmpmeta/>')),
     pngChunk('IEND', Buffer.alloc(0))
   ]);
   fs.writeFileSync(privacyPng, privacyPngBytes);
+  const privacyPngRead = await meta.readMetadata(privacyPng, { embeddedOnly: true });
+  check('PNG 隐私扫描识别 eXIf', privacyPngRead.privacy_flags.exif_present);
+  check('PNG 隐私扫描解析 eXIf GPS', privacyPngRead.privacy_flags.gps_present);
+  check('PNG 隐私扫描识别文本块', privacyPngRead.privacy_flags.png_text_present
+    && privacyPngRead.privacy_flags.comment_present);
+  check('PNG 隐私扫描识别 XMP 文本块', privacyPngRead.privacy_flags.xmp_present);
   const privacyPngResult = await meta.stripMetadata(privacyPng, { output: path.join(tmp, 'privacy-clean.png') });
   const privacyPngClean = fs.readFileSync(privacyPngResult.path);
   check('PNG 剥离文本与 XMP 数据块', privacyPngResult.stripped.includes('tEXt') && privacyPngResult.stripped.includes('iTXt'));
   check('PNG 保留像素与结束数据块', privacyPngClean.includes(Buffer.from('IHDR')) && privacyPngClean.includes(Buffer.from('IEND')));
+  const privacyPngCleanFlags = meta.scanPrivacyMetadata(privacyPngClean);
+  check('PNG 剥离后 EXIF/GPS/文本/XMP 检测消失', !privacyPngCleanFlags.exif_present
+    && !privacyPngCleanFlags.gps_present && !privacyPngCleanFlags.png_text_present
+    && !privacyPngCleanFlags.comment_present && !privacyPngCleanFlags.xmp_present);
+  const compressedBomb = zlib.deflateSync(Buffer.alloc(2 * 1024 * 1024, 0x41));
+  const bombPng = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', Buffer.alloc(13)),
+    pngChunk('zTXt', Buffer.concat([Buffer.from('Comment\0\0', 'latin1'), compressedBomb])),
+    pngChunk('IEND', Buffer.alloc(0))
+  ]);
+  const bombFlags = meta.scanPrivacyMetadata(bombPng);
+  check('compressed PNG text chunks are bounded and still reported as text metadata',
+    bombFlags.png_text_present === true && bombFlags.comment_present === true);
 
   const manifestItems = [
     { filePath: '/photos/a.jpg', metadata: { rating: 5, label: '绿色', keywords: ['人像', '户外'], title: 'A', description: '说明', creator: ['我'], source: 'PhotoStudio' } },

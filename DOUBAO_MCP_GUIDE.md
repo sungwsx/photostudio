@@ -17,7 +17,7 @@
 3. 可以双击 `PhotoStudio.exe` 单独用（界面全中文；和 macOS 版同一套功能）。
 4. 第一次运行如果出现 Windows SmartScreen（应用未签名）：**更多信息 → 仍要运行**。
 
-> PhotoStudio 的渲染层不发起外网请求；主进程只有两处联网：你在应用内使用 AI 助手时连接本机 Magpie，以及打包版检查 / 下载 GitHub Releases 更新。**MCP 模式不调用任何大模型，也不检查更新**，只是把编辑工具交给豆包。
+> PhotoStudio 的渲染层不发起外网请求；你在应用内使用 AI 助手时连接本机 Magpie，打包版检查 / 下载 GitHub Releases 更新。**MCP 默认不调用任何大模型，也不检查更新**，只是把编辑工具交给豆包；只有显式调用生成桥接并设置 `allow_network:true` 时，才可能访问你配置的远程生成端点。
 
 ## 第 2 步：在豆包里添加本地 MCP 连接器
 
@@ -62,9 +62,9 @@
 
 豆包会自己调用 `photo_open_image`、`photo_find_red_boxes`、`photo_replace_red_boxes_with_image`、`photo_export_image` 等工具。你不需要自己算坐标，也不需要开 PhotoStudio 窗口（MCP 模式窗口默认隐藏）。
 
-## 可用的 55 个工具
+## 可用的 91 个工具
 
-1.0 的 22 个基础工具仍在下表；1.1.0 新增 30 个（快照 / 断言 / 差异、调整图层、蒙版、图层组、OCR 改字、隐私打码、主体抠图、PSD、配方 / 批处理等），1.2.0 新增选最佳照片与滤镜库的 3 个工具；完整清单见 [MCP.md](MCP.md)。
+1.0 的 22 个基础工具仍在下表；1.1.0 新增 30 个（快照 / 断言 / 差异、调整图层、蒙版、图层组、OCR 改字、隐私打码、主体抠图、PSD、配方 / 批处理等），1.2.0 新增选最佳照片与滤镜库的 3 个工具，当前 main 再增加 P0/P1/P2 的 36 个工具：证据包、权限、工具发现、批量任务、候选与评论、选片 2.0、配方 / 技能包、RAW / XMP / 生成桥接等。完整清单、参数与安全边界见 [MCP.md](MCP.md)。
 
 | 工具 | 作用 |
 | --- | --- |
@@ -83,6 +83,14 @@
 | `photo_undo` / `photo_redo` | 撤销 / 重做一步 |
 
 所有坐标都是文档像素；图片替换工具的 `image_path` 直接填本地图片的**绝对路径**即可（不必手动上传）。
+
+### 建议的新手工作流
+
+1. 先让豆包调用 `photo_permission_status`，确认当前是 `draft` 模式；需要覆盖原图或写受控目录时，先在 App 的「审阅 → 权限」里明确切换模式并填写绝对目录。
+2. 处理发布图前调用 `photo_privacy_preview`；需要交付隐私副本时调用 `photo_strip_metadata`，它会写新文件，不改原图。
+3. 要证明修改结果，先 `photo_snapshot`，修改后 `photo_assert`，再用 `photo_edit_report` + `photo_export_report` 导出 HTML / JSON / 前后图 / 差异图。
+4. 批量处理使用 `photo_batch_apply`；任务进度可在 App 的「审阅 → 任务」查看，或在对话里用 `photo_task_list` / `photo_task_status` 查询。暂停、继续、取消与重试依赖创建任务的 MCP 进程仍然存活。
+5. 生成式结果只作为候选图层：`photo_list_candidates` / `photo_compare_candidates` / `photo_select_candidate` 用来审阅和选择，不会静默覆盖原图。
 
 ## 排查
 

@@ -129,8 +129,14 @@ const aiServer = http.createServer((req, res) => {
 await new Promise((resolve) => aiServer.listen(0, '127.0.0.1', resolve));
 const aiPort = aiServer.address().port;
 
-async function launchApp(aiBaseUrl) {
-  const env = { ...process.env, PHOTOSTUDIO_AI_BASE_URL: aiBaseUrl, PHOTOSTUDIO_AI_MODEL: 'fake-vision' };
+async function launchApp(aiBaseUrl, userDataDir) {
+  const env = {
+    ...process.env,
+    PHOTOSTUDIO_AI_BASE_URL: aiBaseUrl,
+    PHOTOSTUDIO_AI_MODEL: 'fake-vision',
+    PHOTOSTUDIO_USER_DATA_DIR: userDataDir,
+    PHOTOSTUDIO_UPDATE_DISABLE: '1'
+  };
   delete env.ELECTRON_RUN_AS_NODE;
   const electronPath = require('electron');
   const app = await electron.launch({ executablePath: electronPath, args: process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir], cwd: appDir, env });
@@ -152,10 +158,14 @@ async function launchApp(aiBaseUrl) {
 }
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'photostudio-best-photo-'));
+const userDataDir1 = path.join(tempDir, 'user-data-1');
+const userDataDir2 = path.join(tempDir, 'user-data-2');
+fs.mkdirSync(userDataDir1);
+fs.mkdirSync(userDataDir2);
 let app1 = null, app2 = null;
 try {
   /* =========================== Launch 1: fake Magpie online =========================== */
-  app1 = await launchApp(`http://127.0.0.1:${aiPort}/v1`);
+  app1 = await launchApp(`http://127.0.0.1:${aiPort}/v1`, userDataDir1);
   const { page, waitUntil } = app1;
 
   // 1. Entry point.
@@ -254,13 +264,70 @@ try {
   const statusAfterSave = await page.evaluate(() => document.getElementById('best-photo-status').textContent);
   check('status line reports the save destination', /已另存 3 张到/.test(statusAfterSave), statusAfterSave);
 
-  // 7. Non-image files are ignored with a warning.
+  // 7. Personal style feedback and blind calibration.
+  await page.click('[data-testid="best-photo-learn"]');
+  await waitUntil(() => /风格样本 4/.test(document.getElementById('best-photo-status').textContent), null, 10000);
+  const learned = await page.evaluate(() => ({
+    status: document.getElementById('best-photo-status').textContent,
+    samples: window.PhotoStudioDebug.bestPhoto.state().result.style.samples,
+    stored: JSON.parse(localStorage.getItem('photostudio.selection.feedback.v1') || '[]').length,
+    rows: JSON.parse(localStorage.getItem('photostudio.selection.feedback.v1') || '[]')
+  }));
+  check('personal keep/reject feedback is stored locally with stable keys and shown as style confidence',
+    learned.samples === 4 && learned.stored >= 4 && /置信/.test(learned.status)
+    && learned.rows.every((row) => Boolean(row.key))
+    && new Set(learned.rows.map((row) => row.key)).size === learned.rows.length,
+    JSON.stringify({ status: learned.status, stored: learned.stored, keys: learned.rows.map((row) => row.key) }));
+
+  await page.click('[data-testid="best-photo-blind"]');
+  await waitUntil(() => document.getElementById('best-photo-blind-panel').hidden === false && document.getElementById('best-photo-grid').hidden === true);
+  const blindStart = await page.evaluate(() => ({
+    text: document.getElementById('best-photo-blind-panel').textContent,
+    scoreVisible: /#1|\d+ 分/.test(document.getElementById('best-photo-blind-panel').textContent)
+  }));
+  check('blind review hides scores and presents one randomized candidate at a time', /盲评 1 \/ 4/.test(blindStart.text) && blindStart.scoreVisible === false, JSON.stringify(blindStart));
+  for (let index = 0; index < 4; index++) {
+    await page.click('[data-blind-action="' + (index % 2 ? 'reject' : 'keep') + '"]');
+    await page.waitForTimeout(80);
+  }
+  await waitUntil(() => /盲评完成/.test(document.getElementById('best-photo-blind-panel').textContent), null, 10000);
+  const blindSummary = await page.evaluate(() => document.getElementById('best-photo-blind-panel').textContent);
+  check('blind review reports agreement and calibration disagreements', /次判断一致/.test(blindSummary) && /模型/.test(blindSummary), blindSummary.slice(0, 200));
+  await page.click('[data-blind-action="finish"]');
+  await waitUntil(() => document.getElementById('best-photo-blind-panel').hidden === true && document.getElementById('best-photo-grid').hidden === false, null, 10000);
+  check('blind feedback returns to the ranked grid without overwriting the original image', await page.evaluate(() => document.querySelectorAll('#best-photo-grid .bp-card').length === 4 && document.getElementById('best-photo-blind-panel').hidden === true));
+  await page.click('[data-testid="best-photo-blind"]');
+  await waitUntil(() => document.getElementById('best-photo-blind-panel').hidden === false);
+  const skipState = await page.evaluate(() => ({
+    rows: JSON.parse(localStorage.getItem('photostudio.selection.feedback.v1') || '[]'),
+    skipId: window.PhotoStudioDebug.bestPhoto.state().blindReview.rounds[0].photoId
+  }));
+  const skipBefore = skipState.rows.find((row) => row.photoId === skipState.skipId) || null;
+  await page.click('[data-blind-action="skip"]');
+  for (let index = 0; index < 3; index++) {
+    await page.click('[data-blind-action="' + (index % 2 ? 'reject' : 'keep') + '"]');
+    await page.waitForTimeout(80);
+  }
+  await waitUntil(() => /盲评完成/.test(document.getElementById('best-photo-blind-panel').textContent), null, 10000);
+  await page.click('[data-blind-action="finish"]');
+  await waitUntil(() => document.getElementById('best-photo-blind-panel').hidden === true);
+  const skipResult = await page.evaluate((skipKey) => {
+    const rows = JSON.parse(localStorage.getItem('photostudio.selection.feedback.v1') || '[]');
+    return rows.find((row) => row.key === skipKey) || null;
+  }, skipBefore && skipBefore.key);
+  check('skipped blind candidates are not recorded as an explicit keep or reject',
+    Boolean(skipBefore) && Boolean(skipResult)
+    && skipResult.decision === skipBefore.decision
+    && skipResult.at === skipBefore.at,
+    JSON.stringify({ skipId: skipState.skipId, key: skipBefore && skipBefore.key, before: skipBefore, after: skipResult }));
+
+  // 8. Non-image files are ignored with a warning.
   await page.setInputFiles('#best-photo-input', [{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') }]);
   await waitUntil(() => /已忽略非图片文件/.test(document.getElementById('toast').textContent || ''), null, 10000);
   const countAfterBad = await page.evaluate(() => document.querySelectorAll('#best-photo-grid .bp-card').length);
   check('non-image files are ignored and the grid is unchanged', countAfterBad === 4, 'cards=' + countAfterBad);
 
-  // 8. The renderer helpers used by MCP (bestPhotoAnalyze + bestPhotoRank) work on real pixels.
+  // 9. The renderer helpers used by MCP (bestPhotoAnalyze + bestPhotoRank) work on real pixels.
   const mcpRank2 = await page.evaluate(async (payload) => {
     const B = window.PhotoStudioDebug.bestPhoto;
     const a = await B.analyze({ id: 'p1', name: 'sharp.png', path: '/x/sharp.png', dataUrl: payload.sharp });
@@ -270,7 +337,7 @@ try {
   }, { sharp: 'data:image/png;base64,' + sharpBuf.toString('base64'), blur: 'data:image/png;base64,' + blurBuf.toString('base64') });
   check('renderer analyze+rank helpers (used by photo_pick_best) rank the sharp photo first and keep paths', mcpRank2 && mcpRank2.ok === true && mcpRank2.bestId === 'p1' && mcpRank2.paths.includes('/x/sharp.png') && mcpRank2.reasons.length > 0, JSON.stringify(mcpRank2).slice(0, 300));
 
-  // 9. Health checks for launch 1.
+  // 10. Health checks for launch 1.
   check('no page errors during the best-photo UI flow', app1.pageErrors.length === 0, app1.pageErrors.slice(0, 3).join(' | '));
   check('no console errors during the best-photo UI flow', app1.consoleErrors.length === 0, app1.consoleErrors.slice(0, 3).join(' | '));
   const netCount = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /^https?:/i.test(r.name)).length);
@@ -281,7 +348,7 @@ try {
   app1 = null;
 
   /* =========================== Launch 2: Magpie unreachable =========================== */
-  app2 = await launchApp('http://127.0.0.1:9/v1');
+  app2 = await launchApp('http://127.0.0.1:9/v1', userDataDir2);
   const p2 = app2.page;
   await p2.evaluate(() => window.PhotoStudioDebug.dispatchCommand('best-photo-dialog'));
   await app2.waitUntil(() => document.getElementById('dialog-best-photo').hidden === false);
