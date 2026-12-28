@@ -34,7 +34,53 @@ function makeImage(width, height, fn) {
   return { width, height, data };
 }
 
+function makeHeuristicFace(closedEyes) {
+  const width = 160;
+  const height = 120;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let color = [35, 65, 105];
+      const dx = (x - 80) / 42;
+      const dy = (y - 56) / 54;
+      if (dx * dx + dy * dy < 1) color = [220, 174, 148];
+      if (!closedEyes && y >= 44 && y <= 48 && ((x >= 57 && x <= 61) || (x >= 98 && x <= 102))) color = [25, 20, 20];
+      if (closedEyes && y >= 45 && y <= 46 && ((x >= 55 && x <= 64) || (x >= 95 && x <= 104))) color = [25, 20, 20];
+      if (y >= 76 && y <= 78 && x >= 67 && x <= 93) color = [125, 45, 45];
+      const offset = (y * width + x) * 4;
+      data[offset] = color[0];
+      data[offset + 1] = color[1];
+      data[offset + 2] = color[2];
+      data[offset + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
 /* ----------------------------- selection v2 ----------------------------- */
+
+const invalidHints = SelectionV2.detectFaceHints({ width: 10, height: 10, data: [] });
+check('offline face hints reject malformed image data safely', invalidHints.ok === false && invalidHints.count === 0 && invalidHints.faces.length === 0, JSON.stringify(invalidHints));
+const emptyHints = SelectionV2.detectFaceHints(makeImage(80, 60, () => [30, 60, 110]));
+check('offline face hints return no faces for a featureless scene', emptyHints.ok === true && emptyHints.count === 0 && emptyHints.faces.length === 0, JSON.stringify(emptyHints));
+const openFaceHints = SelectionV2.detectFaceHints(makeHeuristicFace(false));
+const closedFaceHints = SelectionV2.detectFaceHints(makeHeuristicFace(true));
+check('offline face hints detect one synthetic face with explicit heuristic metadata',
+  openFaceHints.ok && openFaceHints.count === 1 && openFaceHints.faces[0].method === 'offline-skin-dark-heuristic-v1' && /不是人脸识别模型/.test(openFaceHints.note) && openFaceHints.faces[0].bbox.width > 0,
+  JSON.stringify(openFaceHints));
+check('offline per-face hints separate open and closed eyes',
+  openFaceHints.faces[0].eyesDetected === true && closedFaceHints.faces[0].eyesDetected === true &&
+  openFaceHints.faces[0].closedEyeProbability < 0.25 && closedFaceHints.faces[0].closedEyeProbability > 0.65 &&
+  openFaceHints.faces[0].expressionScore >= 35 && openFaceHints.faces[0].expressionScore <= 96,
+  JSON.stringify({ open: openFaceHints.faces[0], closed: closedFaceHints.faces[0] }));
+const autoAnalyzed = SelectionV2.analyzeImage(makeHeuristicFace(true), { id: 'auto-closed', metadata: { timestamp: '2026-12-28T10:00:00.000Z' } });
+check('image analysis automatically attaches offline face hints', autoAnalyzed.faceSource === 'offline_heuristic' && autoAnalyzed.faces.count === 1 && autoAnalyzed.faces.closedEyes === 1 && autoAnalyzed.issues.some((item) => item.code === 'face_eyes'), JSON.stringify({ source: autoAnalyzed.faceSource, faces: autoAnalyzed.faces }));
+const explicitOverride = SelectionV2.analyzeImage(makeHeuristicFace(true), {
+  id: 'explicit-open',
+  faces: [{ closedEyeProbability: 0.02, expressionScore: 90, quality: 88, confidence: 0.99 }],
+  metadata: { timestamp: '2026-12-28T10:00:00.000Z' }
+});
+check('explicit face facts override offline heuristics', explicitOverride.faceSource === 'provided' && explicitOverride.faces.closedEyes === 0 && explicitOverride.faces.faces[0].closedEyeProbability === 0.02, JSON.stringify(explicitOverride.faces));
 
 const portrait = makeImage(96, 72, (x, y, width, height) => {
   const dx = x - width / 2;
@@ -69,6 +115,41 @@ const bracketB = Object.assign({}, analysis, {
 });
 const sequences = SelectionV2.classifySequences([bracketA, bracketB]);
 check('exposure brackets are grouped and protected', sequences.length === 1 && sequences[0].protected === true && sequences[0].kind === 'exposure_bracket', JSON.stringify(sequences));
+const hdrLow = Object.assign({}, analysis, {
+  id: 'hdr-low',
+  name: 'hdr-low.jpg',
+  metadata: { timestamp: '2026-12-28T10:05:00.000Z', exposureBias: -2, sequenceType: 'hdr', sequenceId: 'set-a' },
+  analysis: Object.assign({}, analysis.base, { dhash: '1111111111111111', total: 44 })
+});
+const hdrMid = Object.assign({}, analysis, {
+  id: 'hdr-mid',
+  name: 'hdr-mid.jpg',
+  metadata: { timestamp: '2026-12-28T10:05:00.500Z', exposureBias: 0, sequenceType: 'hdr', sequenceId: 'set-a' },
+  analysis: Object.assign({}, analysis.base, { dhash: '1111111111111110', total: 72 })
+});
+const hdrHigh = Object.assign({}, analysis, {
+  id: 'hdr-high',
+  name: 'hdr-high.jpg',
+  metadata: { timestamp: '2026-12-28T10:05:01.000Z', exposureBias: 2, sequenceType: 'hdr', sequenceId: 'set-a' },
+  analysis: Object.assign({}, analysis.base, { dhash: '1111111111111101', total: 91 })
+});
+const hdrRanked = SelectionV2.rankPhotos([
+  hdrLow,
+  {
+    id: 'solo',
+    name: 'solo.jpg',
+    analysis: Object.assign({}, analysis.base, { dhash: '0000000000000000', total: 98 }),
+    metadata: { timestamp: '2026-12-28T10:05:30.000Z', exposureBias: 0 }
+  },
+  hdrMid,
+  hdrHigh
+], { preset: 'landscape' });
+const hdrItems = hdrRanked.ranking.filter((item) => item.id.startsWith('hdr-'));
+check('HDR sets stay grouped and protected during ranking',
+  hdrRanked.sequences.some((group) => group.kind === 'hdr' && group.protected && group.ids.length === 3) &&
+  hdrItems.length === 3 && hdrItems.every((item) => item.protected && item.recommendation === 'sequence_keep' && item.sequenceGroupIds.length === 1) &&
+  new Set(hdrItems.flatMap((item) => item.sequenceGroupIds)).size === 1,
+  JSON.stringify({ groups: hdrRanked.sequences, items: hdrItems.map((item) => [item.id, item.protected, item.recommendation, item.sequenceGroupIds]) }));
 
 const style = SelectionV2.learnStyleWeights([
   { decision: 'keep', features: { quality: 88, face: 90, eyes: 95, expression: 90, motionBlur: 92, exposure: 85, noise: 82 } },
