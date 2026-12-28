@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">色彩关系示意</title>
+  <desc id="desc">青蓝主色与暖橙强调色形成对比，中性灰区域保持稳定。</desc>
+  <defs>
+    <linearGradient id="cool" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="warm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#be123c"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#cool)"/>
+  <circle cx="456" cy="112" r="110" fill="url(#warm)"/>
+  <path d="M0 250c95-58 172-59 264-6s167 51 376-31v147H0z" fill="#082f49" opacity=".78"/>
+  <path d="M72 92h180a68 68 0 0 1 0 136H72z" fill="#e7e5e4"/>
+  <circle cx="123" cy="124" r="23" fill="#0f766e"/>
+  <circle cx="171" cy="160" r="23" fill="#14b8a6"/>
+  <circle cx="221" cy="196" r="23" fill="#f97316"/>
+  <rect x="36" y="278" width="268" height="44" rx="22" fill="#f8fafc" opacity=".92"/>
+  <text x="170" y="306" text-anchor="middle" fill="#0f172a" font-family="system-ui,sans-serif" font-size="16">主色青蓝 · 强调暖橙 · 中性灰缓冲</text>
+</svg>

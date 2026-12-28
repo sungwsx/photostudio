@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">导出与三层备份示意</title>
+  <desc id="desc">原始文件、可编辑工程与交付导出分别保存，并连接两份独立备份介质。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ecfeff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle">
+    <rect x="34" y="70" width="150" height="104" rx="14" fill="#0f766e"/>
+    <text x="109" y="112" fill="#ecfeff" font-size="19">原始文件</text>
+    <text x="109" y="142" fill="#a7f3d0" font-size="14">相机 / 存储卡</text>
+    <rect x="244" y="70" width="150" height="104" rx="14" fill="#1d4ed8"/>
+    <text x="319" y="112" fill="#eff6ff" font-size="19">可编辑工程</text>
+    <text x="319" y="142" fill="#bfdbfe" font-size="14">图层 / 历史</text>
+    <rect x="454" y="70" width="150" height="104" rx="14" fill="#b45309"/>
+    <text x="529" y="112" fill="#fffbeb" font-size="19">交付导出</text>
+    <text x="529" y="142" fill="#fde68a" font-size="14">JPG / PNG / 印刷</text>
+  </g>
+  <path d="M184 122h60m150 0h60" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M229 112l15 10-15 10m150 0l15-10-15-10" fill="none" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M110 226c0-28 48-46 107-18m0 0-4-31m4 31-31-9m150 27c0-28 48-46 107-18m0 0-4-31m4 31-31-9" fill="none" stroke="#0369a1" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="168" y="252" width="144" height="64" rx="15" fill="#334155"/>
+  <circle cx="200" cy="284" r="12" fill="#22d3ee"/>
+  <text x="263" y="290" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16">备份 A</text>
+  <rect x="332" y="252" width="144" height="64" rx="15" fill="#334155"/>
+  <circle cx="364" cy="284" r="12" fill="#fbbf24"/>
+  <text x="427" y="290" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16">异地备份 B</text>
+  <text x="320" y="34" text-anchor="middle" fill="#0f172a" font-family="system-ui,sans-serif" font-size="19">至少两份独立介质，并定期抽查恢复</text>
+</svg>

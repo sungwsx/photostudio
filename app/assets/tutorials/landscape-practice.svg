@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">风光前景与层次示意</title>
+  <desc id="desc">前景岩石、中景湖面、远景山脉和天空构成四层空间。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset=".55" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset=".5" stop-color="#0369a1"/>
+      <stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <circle cx="472" cy="116" r="46" fill="#fff7ed" opacity=".94"/>
+  <path d="M0 210l106-112 71 78 80-100 112 134 80-72 191 101v47H0z" fill="#334155"/>
+  <path d="M0 242l144-61 109 46 102-58 125 64 160-41v42H0z" fill="#475569"/>
+  <rect y="249" width="640" height="111" fill="url(#lake)"/>
+  <path d="M0 278c106 18 170-10 266 3s192 25 374-7v28c-157 26-277 3-374-10s-159 11-266-6z" fill="#bae6fd" opacity=".32"/>
+  <path d="M0 360l112-74 127 31 88-42 124 48 189-39v76z" fill="#1c1917"/>
+  <path d="M80 315l55-36 48 18-17 33z" fill="#78716c"/>
+  <rect x="32" y="28" width="238" height="38" rx="19" fill="#0f172a" opacity=".78"/>
+  <text x="151" y="53" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16">前景 → 中景 → 远景 → 天空</text>
+</svg>

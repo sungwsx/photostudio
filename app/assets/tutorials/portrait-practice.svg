@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">人像眼神与背景分离示意</title>
+  <desc id="desc">人物眼睛有清晰眼神光，浅色轮廓与低对比背景分开。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dbeafe"/>
+      <stop offset="1" stop-color="#334155"/>
+    </linearGradient>
+    <radialGradient id="skin" cx="36%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#fde3cf"/>
+      <stop offset=".65" stop-color="#d99a78"/>
+      <stop offset="1" stop-color="#7f4f3e"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="102" cy="74" r="64" fill="#bfdbfe" opacity=".42"/>
+  <circle cx="556" cy="96" r="88" fill="#fef3c7" opacity=".34"/>
+  <path d="M182 360c8-91 60-145 138-145s130 54 138 145z" fill="#0f172a" stroke="#f8fafc" stroke-width="7"/>
+  <path d="M242 185c0-96 54-148 122-148s122 52 122 148c0 81-49 128-122 128s-122-47-122-128z" fill="#0f172a"/>
+  <ellipse cx="319" cy="177" rx="83" ry="106" fill="url(#skin)"/>
+  <path d="M235 151c22-77 91-103 160-67 30 15 48 42 50 76-50-44-112-52-210-9z" fill="#0f172a"/>
+  <ellipse cx="284" cy="174" rx="23" ry="13" fill="#fff"/>
+  <ellipse cx="364" cy="174" rx="23" ry="13" fill="#fff"/>
+  <circle cx="286" cy="174" r="9" fill="#3b2418"/>
+  <circle cx="362" cy="174" r="9" fill="#3b2418"/>
+  <circle cx="289" cy="171" r="3.5" fill="#fff"/>
+  <circle cx="365" cy="171" r="3.5" fill="#fff"/>
+  <path d="M258 150q27-17 53-4m28 0q27-13 51 4" fill="none" stroke="#3b2418" stroke-width="7" stroke-linecap="round"/>
+  <path d="M319 187l-8 39h18" fill="none" stroke="#9a5b46" stroke-width="4" stroke-linecap="round"/>
+  <path d="M285 249q35 22 69 0" fill="none" stroke="#8f3544" stroke-width="7" stroke-linecap="round"/>
+  <rect x="406" y="28" width="202" height="38" rx="19" fill="#0f172a" opacity=".82"/>
+  <text x="507" y="53" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16">对焦眼睛 · 留出眼神光</text>
+</svg>

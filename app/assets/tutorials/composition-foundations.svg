@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">构图与引导线示意</title>
+  <desc id="desc">一条道路从前景弯向三分线交点处的人物，边缘保持干净。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bae6fd"/>
+      <stop offset="1" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#475569"/>
+      <stop offset="1" stop-color="#94a3b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <path d="M0 242L188 185l102 37 95-62 255 52v148H0z" fill="#4d7c0f"/>
+  <path d="M188 360c16-80 92-122 236-184l29 13c-99 71-115 111-106 171z" fill="url(#road)"/>
+  <path d="M297 302l-13 10M327 276l-16 12M366 247l-19 14M413 217l-21 15" stroke="#f8fafc" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="427" cy="122" r="17" fill="#7c2d12"/>
+  <path d="M427 138v63m0-42-27 25m27-25 29 19m-29 0-17 47m17-47 19 48" stroke="#7c2d12" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#ffffff" stroke-width="2" stroke-dasharray="7 8" opacity=".85">
+    <path d="M213 0v360M426 0v360M0 120h640M0 240h640"/>
+  </g>
+  <circle cx="426" cy="120" r="27" fill="none" stroke="#f97316" stroke-width="5"/>
+  <rect x="30" y="28" width="240" height="36" rx="18" fill="#0f172a" opacity=".82"/>
+  <text x="150" y="52" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16">道路引导视线到三分点</text>
+</svg>
