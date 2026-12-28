@@ -1,0 +1,164 @@
+{
+  "at": "2026-12-28T15:08:47.378Z",
+  "passed": 31,
+  "failed": 0,
+  "skipped": 0,
+  "total": 31,
+  "checks": [
+    {
+      "name": "smart-text fixture generator drew 4 synthetic text images (different fonts/colours/slant/gradient)",
+      "ok": true,
+      "detail": "[[\"flat\",\"PingFang SC\",36,\"#1d3557\"],[\"gradient\",\"Hiragino Sans GB\",28,\"#b23a48\"],[\"slant\",\"Heiti SC\",34,\"#ffffff\"],[\"big\",\"PingFang SC\",48,\"#1d3557\"]]"
+    },
+    {
+      "name": "initialize succeeds",
+      "ok": true,
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.3.1\"}"
+    },
+    {
+      "name": "tools/list includes photo_analyze_text_style with bbox/text/min_font_score schema",
+      "ok": true,
+      "detail": "count=92 props=index,match,bbox,text,min_confidence,min_font_score"
+    },
+    {
+      "name": "photo_replace_text schema exposes auto_style, keep_layout, verify, ocr, diff_threshold, tolerance",
+      "ok": true,
+      "detail": "text,index,match,bbox,auto_style,keep_layout,font_size,font_family,font_weight,bold,italic,color,background,padding,letter_spacing,angle,source_text,verify,ocr,tolerance,diff_threshold"
+    },
+    {
+      "name": "analyze_text_style recovers font family, size and weight for flat (PingFang SC 36px)",
+      "ok": true,
+      "detail": "{\"rec\":{\"font_family\":\"PingFang SC\",\"weight\":400,\"bold\":false,\"score\":0.927,\"font_size\":36.3},\"fs\":36.3,\"manual\":false,\"top\":[{\"font_family\":\"PingFang SC\",\"weight\":400,\"bold\":false,\"score\":0.927,\"font_size\":36.3},{\"font_family\":\"PingFang SC\",\"weight\":500,\"bold\":false,\"score\":0.862,\"font_size\":36.3},{\"font_family\":\"PingFang SC\",\"weight\":600,\"bold\":true,\"score\":0.826,\"font_size\":36.3}]}"
+    },
+    {
+      "name": "analyze_text_style recovers colour, background, angle and spacing for flat",
+      "ok": true,
+      "detail": "{\"color\":\"#1d3557\",\"bg\":{\"type\":\"solid\",\"top\":\"#f1faee\",\"bottom\":\"#f1faee\"},\"angle\":0,\"ls\":{\"px\":0,\"em\":0},\"text\":\"限时特惠2026\"}"
+    },
+    {
+      "name": "analyze_text_style min_font_score above the best candidate sets needs_manual_font",
+      "ok": true,
+      "detail": "{\"manual\":true,\"score\":0.927}"
+    },
+    {
+      "name": "analyze_text_style accepts an OCR line index and uses the detected text",
+      "ok": true,
+      "detail": "{\"ocr\":\"限时特惠 2026\",\"idx\":0,\"rec\":{\"font_family\":\"PingFang SC\",\"weight\":400,\"bold\":false,\"score\":0.926,\"font_size\":36.3},\"fs\":36.3}"
+    },
+    {
+      "name": "analyze_text_style recovers font family, size and weight for gradient (Hiragino Sans GB 28px)",
+      "ok": true,
+      "detail": "{\"rec\":{\"font_family\":\"Hiragino Sans GB\",\"weight\":400,\"bold\":false,\"score\":0.877,\"font_size\":27.7},\"fs\":27.7,\"manual\":false,\"top\":[{\"font_family\":\"Hiragino Sans GB\",\"weight\":400,\"bold\":false,\"score\":0.877,\"font_size\":27.7},{\"font_family\":\"PingFang SC\",\"weight\":400,\"bold\":false,\"score\":0.79,\"font_size\":27.7},{\"font_family\":\"Hiragino Sans GB\",\"weight\":600,\"bold\":true,\"score\":0.721,\"font_size\":27.1}]}"
+    },
+    {
+      "name": "analyze_text_style recovers colour, background, angle and spacing for gradient",
+      "ok": true,
+      "detail": "{\"color\":\"#b23a48\",\"bg\":{\"type\":\"gradient\",\"top\":\"#ffefd0\",\"bottom\":\"#ffe9c4\"},\"angle\":0,\"ls\":{\"px\":0,\"em\":0},\"text\":\"智能改字保持版式\"}"
+    },
+    {
+      "name": "analyze_text_style recovers font family, size and weight for slant (Heiti SC 34px)",
+      "ok": true,
+      "detail": "{\"rec\":{\"font_family\":\"Heiti SC\",\"weight\":400,\"bold\":false,\"score\":0.617,\"font_size\":36.5},\"fs\":36.5,\"manual\":false,\"top\":[{\"font_family\":\"Heiti SC\",\"weight\":400,\"bold\":false,\"score\":0.617,\"font_size\":36.5},{\"font_family\":\"Songti SC\",\"weight\":700,\"bold\":true,\"score\":0.556,\"font_size\":35},{\"font_family\":\"Hiragino Sans GB\",\"weight\":600,\"bold\":true,\"score\":0.555,\"font_size\":36.5}]}"
+    },
+    {
+      "name": "analyze_text_style recovers colour, background, angle and spacing for slant",
+      "ok": true,
+      "detail": "{\"color\":\"#ffffff\",\"bg\":{\"type\":\"solid\",\"top\":\"#264653\",\"bottom\":\"#264653\"},\"angle\":-8.75,\"ls\":{\"px\":-2.94,\"em\":-0.081},\"text\":\"斜体海报文字\"}"
+    },
+    {
+      "name": "analyze_text_style recovers font family, size and weight for big (PingFang SC 48px)",
+      "ok": true,
+      "detail": "{\"rec\":{\"font_family\":\"PingFang SC\",\"weight\":400,\"bold\":false,\"score\":0.889,\"font_size\":46.7},\"fs\":46.7,\"manual\":false,\"top\":[{\"font_family\":\"PingFang SC\",\"weight\":400,\"bold\":false,\"score\":0.889,\"font_size\":46.7},{\"font_family\":\"Hiragino Sans GB\",\"weight\":400,\"bold\":false,\"score\":0.819,\"font_size\":48},{\"font_family\":\"PingFang SC\",\"weight\":500,\"bold\":false,\"score\":0.8,\"font_size\":46.7}]}"
+    },
+    {
+      "name": "analyze_text_style recovers colour, background, angle and spacing for big",
+      "ok": true,
+      "detail": "{\"color\":\"#1d3557\",\"bg\":{\"type\":\"solid\",\"top\":\"#f1faee\",\"bottom\":\"#f1faee\"},\"angle\":0,\"ls\":{\"px\":0,\"em\":0},\"text\":\"限时特惠2026\"}"
+    },
+    {
+      "name": "replace_text auto_style+keep_layout redraws per character with the estimated style",
+      "ok": true,
+      "detail": "{\"ok\":true,\"layout\":\"per_char_uniform\",\"style\":{\"f\":\"PingFang SC\",\"w\":400,\"fs\":32.27,\"c\":\"#1d3557\"},\"verify\":{\"ok\":true,\"diff\":{\"changed_pixels\":4745,\"changed_fraction\":0.04634,\"bbox\":{\"x\":41,\"y\":60,\"w\":240,\"h\":37},\"max_delta\":212,\"mean_delta\":143.7,\"allowed\":{\"x\":31,\"y\":52,\"w\":261,\"h\":56},\"outside_px\":0,\"ok\":true},\"ocr\":{\"skipped\":true,\"degraded\":true,\"reason\":\"ocr:false\"}}}"
+    },
+    {
+      "name": "diff after smart replace stays inside the target text region (± tolerance)",
+      "ok": true,
+      "detail": "{\"changed\":4745,\"bbox\":{\"x\":41,\"y\":60,\"w\":240,\"h\":37},\"allowed\":{\"x\":31,\"y\":52,\"w\":261,\"h\":56}}"
+    },
+    {
+      "name": "photo_assert confirms the new layer, history step and layer count",
+      "ok": true,
+      "detail": "{\"ok\":true,\"passed\":4,\"failed\":0,\"total\":4,\"checks\":[{\"type\":\"size\",\"ok\":true,\"detail\":{\"width\":640,\"height\":160,\"expected\":{\"width\":640,\"height\":160}}},{\"type\":\"layer_exists\",\"ok\":true,\"detail\":{\"layer_id\":\"layer_12\",\"name\":\"改字 · 新品上市 2027\",\"type\":\"raster\"}},{\"type\":\"history_contains\",\"ok\":true,\"de"
+    },
+    {
+      "name": "replace_text rolls back automatically when verification fails",
+      "ok": true,
+      "detail": "{\"ok\":false,\"rb\":true,\"err\":\"自动校验失败，已回滚：画布没有发生变化\",\"layers\":[2,2],\"hi\":[1,1]}"
+    },
+    {
+      "name": "photo_list_templates includes the smart-replace-text recipe",
+      "ok": true,
+      "detail": "[\"community-ecommerce-16x9-hero\",\"community-ecommerce-white-bg\",\"community-id-photo-blue\",\"community-id-photo-white-square\",\"community-podcast-square\",\"community-poster-title-strip\",\"community-privacy-redact-all\",\"community-scan-cleanup\",\"community-screenshot-number-edit\",\"community-social-card\",\"community-watermark-badge\",\"ecommerce-multi-size\",\"id-photo-bg\",\"privacy-redact\",\"screenshot-title-bar\",\"smart-replace-text\",\"watermark\",\"wechat-cover\"]"
+    },
+    {
+      "name": "photo_batch_apply runs a replace_text auto_style recipe on both inputs and exports new images",
+      "ok": true,
+      "detail": "{\"ok\":true,\"succeeded\":2,\"failed\":0,\"results\":[[\"a.png\",true,null],[\"b.png\",true,null]]}"
+    },
+    {
+      "name": "7700 crop: OCR finds the small 6000万 line in the cropped, 2× upscaled banner",
+      "ok": true,
+      "detail": "{\"open\":[1080,1920],\"line\":{\"t\":\"东风汽车感恩 6000 万用户相伴暨全新岚图梦想家上市发布会\",\"c\":86,\"b\":{\"x\":21,\"y\":21,\"w\":1019,\"h\":43}}}"
+    },
+    {
+      "name": "7700 crop: original crop exported as 1070×96 PNG for the batch step",
+      "ok": true,
+      "detail": "{\"ok\":true,\"path\":\"<repo>/tests/out/smart-text/7700-crop.png\",\"format\":\"png\",\"bytes\":149716,\"width\":1070,\"height\":96}"
+    },
+    {
+      "name": "7700 crop: analyze_text_style estimates a CJK font, ~32px size, gradient background and slight slant",
+      "ok": true,
+      "detail": "{\"rec\":{\"font_family\":\"PingFang SC\",\"weight\":600,\"bold\":true,\"score\":0.79,\"font_size\":32},\"fs\":32,\"color\":\"#5b5755\",\"ls\":{\"px\":6.45,\"em\":0.202},\"ang\":-0.75,\"bg\":\"gradient\",\"manual\":false}"
+    },
+    {
+      "name": "7700 crop: replace_text auto_style+keep_layout redraws the line, passes diff + OCR verification",
+      "ok": true,
+      "detail": "{\"ok\":true,\"layout\":\"per_char\",\"style\":{\"f\":\"PingFang SC\",\"w\":600,\"fs\":32,\"c\":\"#575452\",\"ls\":6.45,\"ang\":-0.75},\"verify\":{\"ok\":true,\"diff\":{\"ok\":true,\"outside_px\":0},\"ocr\":{\"skipped\":false,\"matched\":true,\"degraded\":false,\"text\":\"一和\\n东风汽车感恩 7700 万用户相伴暨全新岚图梦想家上市发布会\\nsy Sa WA\"}}}"
+    },
+    {
+      "name": "7700 crop: photo_diff reports changed pixels confined to the text line region",
+      "ok": true,
+      "detail": "{\"n\":54433,\"b\":{\"x\":16,\"y\":15,\"w\":1029,\"h\":54}}"
+    },
+    {
+      "name": "7700 crop: photo_assert text_contains reads the new 7700 line back and 6000 is gone",
+      "ok": true,
+      "detail": "{\"pass\":2,\"old\":false}"
+    },
+    {
+      "name": "7700 crop: exported PNG is 1070×96",
+      "ok": true,
+      "detail": "{\"exp\":true,\"size\":{\"w\":1070,\"h\":96,\"bytes\":99565}}"
+    },
+    {
+      "name": "photo_apply_recipe smart-replace-text applies the replace_text step with verify and OCR re-check",
+      "ok": true,
+      "detail": "{\"ok\":true,\"applied\":1,\"step\":{\"ok\":true}}"
+    },
+    {
+      "name": "photo_batch_apply smart-replace-text recipe rewrites both banner crops and exports 1070×96 PNGs",
+      "ok": true,
+      "detail": "{\"ok\":true,\"succeeded\":2,\"failed\":0,\"results\":[[\"banner1.png\",true,null],[\"banner2.png\",true,null]]}"
+    },
+    {
+      "name": "MCP stdout contained only JSON-RPC lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "server exits cleanly after stdin closes",
+      "ok": true,
+      "detail": "exit=0 stderr="
+    }
+  ]
+}

@@ -47,7 +47,7 @@ const READ_ONLY_TOOLS = new Set([
   'photo_permission_status', 'photo_search_tools', 'photo_get_guide', 'photo_task_list',
   'photo_task_status', 'photo_list_candidates', 'photo_get_selection_context', 'photo_list_comments',
   'photo_probe_raw_tools', 'photo_read_metadata', 'photo_privacy_preview', 'photo_probe_generation',
-  'photo_validate_recipe', 'photo_validate_skill_pack'
+  'photo_validate_recipe', 'photo_validate_skill_pack', 'photo_analyze_text_style'
 ]);
 const DESTRUCTIVE_TOOLS = new Set([
   'photo_export_image', 'photo_export_psd', 'photo_save_project', 'photo_export_report',

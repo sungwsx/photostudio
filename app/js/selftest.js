@@ -167,7 +167,7 @@
       check('quick actions bar has all four actions', ['prompt-edit', 'remove-bg', 'adjust-colors', 'more'].every((a) => dom.quickActions.querySelector(`[data-action="${a}"]`)));
       check('adjustment panel lists 6 adjustments', dom.adjustGrid.querySelectorAll('.adjust-btn').length === 6);
       check('palette has 24 swatches', dom.palette.querySelectorAll('[data-color]').length === 24);
-      check('menubar exposes 8 dropdown triggers', dom.menuTriggers.length === 8, dom.menuTriggers.length);
+      check('menubar exposes 9 dropdown triggers (incl. 文字)', dom.menuTriggers.length === 9, dom.menuTriggers.length);
       check('native color input is available off-screen', !dom.nativeColor.hasAttribute('hidden'));
 
       // Layout: no horizontal scrollbars / clipping
@@ -789,6 +789,10 @@
       helpTrigger.click(); await raf();
       check('Help menu lists 检查更新…', dom.menuDropdown.textContent.includes('检查更新'));
       escape(); await raf();
+      const textMenuTrigger = dom.menuTriggers.find((b) => b.dataset.menu === 'text');
+      textMenuTrigger.click(); await raf();
+      check('文字 menu lists 智能改字… and OCR 改字（基础）…', /智能改字/.test(dom.menuDropdown.textContent) && /OCR 改字/.test(dom.menuDropdown.textContent), dom.menuDropdown.textContent.slice(0, 60));
+      escape(); await raf();
       // mode pills
       dom.modePro.click(); await raf();
       check('Pro Editor pill activates and explains workspace', D.state.mode === 'pro' && dom.modePro.classList.contains('active') && /专业编辑/.test(toastText()));
@@ -1127,8 +1131,8 @@
       check('unknown tools return an error listing the available tools', r.ok === false && /未知工具/.test(r.error) && /apply_adjustment/.test(r.error), r.error);
       r = runTool('apply_adjustment', 'not json');
       check('non-JSON tool arguments return an error', r.ok === false && /有效的 JSON/.test(r.error), r.error);
-      const expectedTools = ['get_document_state', 'apply_adjustment', 'set_layer_properties', 'select_layer', 'add_layer', 'duplicate_layer', 'delete_layer', 'add_text', 'add_shape', 'move_layer', 'crop_document', 'set_selection', 'find_red_boxes', 'replace_region_with_image', 'replace_red_boxes_with_image', 'snapshot', 'list_snapshots', 'restore_snapshot', 'inspect', 'assert', 'diff', 'update_text', 'resize_document', 'add_adjustment_layer', 'update_adjustment_layer', 'add_mask', 'remove_mask', 'create_group', 'set_group_properties', 'set_layer_group', 'remove_group', 'select_subject', 'remove_background', 'replace_background', 'detect_text', 'replace_text', 'redact_sensitive', 'list_filters', 'apply_filter'];
-      check('every documented tool is registered', expectedTools.every((n) => AI.toolNames.includes(n)) && AI.toolNames.length === 50 && AI.tools.length === 50, AI.toolNames.join(','));
+      const expectedTools = ['get_document_state', 'apply_adjustment', 'set_layer_properties', 'select_layer', 'add_layer', 'duplicate_layer', 'delete_layer', 'add_text', 'add_shape', 'move_layer', 'crop_document', 'set_selection', 'find_red_boxes', 'replace_region_with_image', 'replace_red_boxes_with_image', 'snapshot', 'list_snapshots', 'restore_snapshot', 'inspect', 'assert', 'diff', 'update_text', 'resize_document', 'add_adjustment_layer', 'update_adjustment_layer', 'add_mask', 'remove_mask', 'create_group', 'set_group_properties', 'set_layer_group', 'remove_group', 'select_subject', 'remove_background', 'replace_background', 'detect_text', 'replace_text', 'analyze_text_style', 'redact_sensitive', 'list_filters', 'apply_filter'];
+      check('every documented tool is registered', expectedTools.every((n) => AI.toolNames.includes(n)) && AI.toolNames.length === 51 && AI.tools.length === 51, AI.toolNames.join(','));
       check('tool definitions are OpenAI function tools with object schemas', AI.tools.every((t) => t.type === 'function' && t.function && typeof t.function.name === 'string' && t.function.parameters && t.function.parameters.type === 'object'));
       const addTextDef = AI.tools.find((t) => t.function.name === 'add_text').function;
       check('add_text description documents the x anchor for each align', /anchor/i.test(addTextDef.description) && /centre/i.test(addTextDef.description) && /right edge/i.test(addTextDef.description) && /left edge/i.test(addTextDef.description));
@@ -1174,7 +1178,7 @@
       check('agent loop finishes and returns to idle', aiState.running === false && dom.aiSend.hidden === false && dom.aiStop.hidden === true && dom.aiNewChat.disabled === false);
       check('agent made exactly one harness run', fake.runCalls.length === 1, fake.runCalls.length);
       const firstPayload = fake.runCalls[0] || {};
-      check('run payload carries model, system prompt, 50 tools and step budget', firstPayload.model === 'auto/glm-5.2' && /PhotoStudio/.test(firstPayload.systemPrompt || '') && /Reply in the same language/.test(firstPayload.systemPrompt || '') && Array.isArray(firstPayload.tools) && firstPayload.tools.length === 50 && firstPayload.maxTurns === 8, firstPayload.model);
+      check('run payload carries model, system prompt, 51 tools and step budget', firstPayload.model === 'auto/glm-5.2' && /PhotoStudio/.test(firstPayload.systemPrompt || '') && /Reply in the same language/.test(firstPayload.systemPrompt || '') && Array.isArray(firstPayload.tools) && firstPayload.tools.length === 51 && firstPayload.maxTurns === 8, firstPayload.model);
       check('run payload marks delete_layer and crop_document for approval', Array.isArray(firstPayload.approvalTools) && firstPayload.approvalTools.includes('delete_layer') && firstPayload.approvalTools.includes('crop_document') && firstPayload.approvalTools.length === 2, JSON.stringify(firstPayload.approvalTools));
       check('run payload carries the thinking depth chosen for the model', firstPayload.reasoning === 'high', firstPayload.reasoning);
       const firstUser = (firstPayload.input || [])[0] || {};
@@ -1443,6 +1447,47 @@
       AI.setClient(null);
       AI.reset();
       AI_STORE_KEYS.forEach((k, i) => { try { if (storeSnapshot[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, storeSnapshot[i]); } catch (_) {} });
+
+      /* ============ O3. Smart text: analyze_text_style + replace_text auto_style / keep_layout ============ */
+      section('smart text');
+      {
+        const TS = window.PhotoStudioTextStyle;
+        check('text style module is loaded', Boolean(TS) && typeof TS.analyze === 'function' && typeof TS.layoutPerChar === 'function' && typeof TS.drawPerCharText === 'function');
+        check('smart text UI entries exist (OCR 智能改字 toggle + minimal 改字 button)', Boolean(document.getElementById('ocr-smart')) && Boolean(document.querySelector('#minimal-guide [data-testid="minimal-smart-text"]')) && document.querySelector('#minimal-guide [data-testid="minimal-smart-text"]').getAttribute('data-command') === 'smart-text-dialog');
+        const fam = ['PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', 'Arial Unicode MS'].find((f) => TS.fontAvailable(f)) || 'sans-serif';
+        const stc = PS.createCanvas(520, 200);
+        const stx = stc.getContext('2d');
+        stx.fillStyle = '#f1faee'; stx.fillRect(0, 0, 520, 200);
+        stx.fillStyle = '#1d3557';
+        stx.font = '400 36px "' + fam + '", sans-serif';
+        stx.textBaseline = 'alphabetic';
+        stx.fillText('限时特惠 2026', 40, 110);
+        const stData = stx.getImageData(0, 0, 520, 200).data;
+        const sb = { x0: 520, y0: 200, x1: -1, y1: -1 };
+        for (let y = 0; y < 200; y++) for (let x = 0; x < 520; x++) {
+          const i = (y * 520 + x) * 4;
+          if (Math.abs(stData[i] - 0xf1) > 40 || Math.abs(stData[i + 1] - 0xfa) > 40 || Math.abs(stData[i + 2] - 0xee) > 40) {
+            if (x < sb.x0) sb.x0 = x; if (x > sb.x1) sb.x1 = x; if (y < sb.y0) sb.y0 = y; if (y > sb.y1) sb.y1 = y;
+          }
+        }
+        const sBBox = { x: Math.max(0, sb.x0 - 3), y: Math.max(0, sb.y0 - 3), w: sb.x1 - sb.x0 + 7, h: sb.y1 - sb.y0 + 7 };
+        await D.openImageDataUrl(stc.toDataURL('image/png'), 'smart-text.png', null); await raf();
+        const sd = doc();
+        let sr = await AI.runTool('analyze_text_style', { bbox: sBBox, text: '限时特惠 2026' });
+        check('analyze_text_style estimates font size, colour, background and candidates from pixels', sr.ok === true && sr.font_size >= 30 && sr.font_size <= 42 && sr.color === '#1d3557' && Array.isArray(sr.candidates) && sr.candidates.length >= 3 && Boolean(sr.recommended) && Boolean(sr.background) && sr.background.type === 'solid' && Math.abs(sr.angle_deg) < 0.6 && Math.abs(sr.letter_spacing.px) < 2, JSON.stringify({ fs: sr.font_size, c: sr.color, rec: sr.recommended, bg: sr.background, a: sr.angle_deg, ls: sr.letter_spacing, err: sr.error }).slice(0, 260));
+        check('analyze_text_style recommends the drawn font family with a strong glyph-correlation score', Boolean(sr.recommended) && sr.recommended.font_family === fam && sr.recommended.weight === 400 && sr.recommended.score >= 0.6 && sr.needs_manual_font === false, sr.recommended && (sr.recommended.font_family + ' ' + sr.recommended.weight + ' ' + sr.recommended.score + ' vs ' + fam));
+        sr = await AI.runTool('analyze_text_style', { bbox: sBBox, text: '限时特惠 2026', min_font_score: 0.999 });
+        check('analyze_text_style flags needs_manual_font when the score is below min_font_score', sr.ok === true && sr.needs_manual_font === true, sr.needs_manual_font);
+
+        const layersBefore = sd.layers.length;
+        sr = await AI.runTool('replace_text', { text: '新品上市 2027', bbox: sBBox, source_text: '限时特惠 2026', auto_style: true, keep_layout: true, ocr: false });
+        check('replace_text auto_style+keep_layout redraws per character and verifies the diff', sr.ok === true && Boolean(sr.layer_id) && sd.layers.length === layersBefore + 1 && /^per_char/.test(sr.layout) && Boolean(sr.style) && sr.style.font_family === fam && sr.style.font_weight === 400 && sr.style.color === '#1d3557' && sr.style.font_size >= 30 && sr.style.font_size <= 42 && Boolean(sr.verify) && sr.verify.ok === true && Boolean(sr.verify.diff) && sr.verify.diff.ok === true && sr.verify.diff.outside_px === 0 && Boolean(sr.verify.ocr) && sr.verify.ocr.degraded === true, JSON.stringify({ ok: sr.ok, err: sr.error, layout: sr.layout, style: sr.style && sr.style.summary, verify: sr.verify && { ok: sr.verify.ok, diff: sr.verify.diff && { ok: sr.verify.diff.ok, outside: sr.verify.diff.outside_px }, ocr: sr.verify.ocr } }).slice(0, 320));
+        const histAfterReplace = sd.historyIndex;
+        sr = await AI.runTool('replace_text', { text: '回滚测试 2028', bbox: sBBox, source_text: '新品上市 2027', auto_style: true, keep_layout: true, verify: true, ocr: false, diff_threshold: 255 });
+        check('failed verification rolls the replacement back automatically', sr.ok === false && sr.rolled_back === true && /已回滚/.test(sr.error) && sr.layer_id === null && sd.layers.length === layersBefore + 1 && sd.historyIndex === histAfterReplace, JSON.stringify({ ok: sr.ok, rolled: sr.rolled_back, err: sr.error, layers: sd.layers.length, hist: sd.historyIndex }).slice(0, 260));
+        D.dispatchCommand('close-document'); await raf();
+        check('closing the smart-text document returns to the previous active document', D.state.docs.length === 2, D.state.docs.map((x) => x.name).join(','));
+      }
 
       /* ============ P. Interface style: minimal (AI natural language) / full ============ */
       section('interface style');

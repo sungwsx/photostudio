@@ -296,6 +296,7 @@
   const availabilityCache = new Map();
   function fontAvailable(family, createCanvas) {
     if (availabilityCache.has(family)) return availabilityCache.get(family);
+    createCanvas = createCanvas || defaultCreateCanvas;
     let ok = false;
     try {
       const c = createCanvas(16, 16);
@@ -561,20 +562,21 @@
           if (ch < 0.5 * H0 || cw > 1.4 * H0 || cw < 2) { clustersOk = false; break; }
         }
       }
-      return { angleDeg: angleDegVal, slope: sl, intercept: interceptVal, dx, dy, nx, ny, W0, H0, uMin, vMin, wMask, wDist, strokePx, fs0, hasCjk, clusters, useClusters: clustersOk };
+      return { angleDeg: angleDegVal, slope: sl, intercept: interceptVal, dx, dy, nx, ny, W0, H0, uMin, vMin, wMask, wDist, strokePx, fs0, hasCjk, clusters, clustersOk, clusterDims: clusters.map((c) => [c.x1 - c.x0 + 1, c.bottom - c.top + 1]), useClusters: clustersOk };
     };
 
     let work = buildWork(angle0, yc0 - Math.tan(angle0 * Math.PI / 180) * xc0);
     const dbg = opts.debug ? { env_angle: round(envAngle, 2), env_mad: round(envFit.mad, 2), scan_angle: round(angle0, 2), scan_gain: round(scanBestE / Math.max(1e-9, eZero), 2), passes: 1, cluster_corr: null, cluster_slopes: null } : null;
-    // 用字簇底边/顶边再精修一次倾斜角（逐列包络容易被单字形状带偏，尤其是短行）
-    if (work.useClusters && work.clusters.length >= 3) {
+    // 投影扫描已给出倾斜角时，再用字簇底边/顶边同向精修一次。
+    // 扫描判平（angle 0）时不让字簇拟合另起一个角度：数字与汉字的字高/底边差会把直行带偏 ~1°。
+    if (work.useClusters && work.clusters.length >= 3 && Math.abs(work.angleDeg) >= 0.5) {
       const pts = work.clusters.map((c) => ({ x: c.cx, bot: work.vMin + c.bottom + 0.5, top: work.vMin + c.top + 0.5 }));
       const cfBot = theilSen(pts, 'bot'), cfTop = theilSen(pts, 'top');
       const cf = pickLineFit(cfBot, cfTop);
       if (cf) {
         const corr = Math.atan(cf.slope) * 180 / Math.PI;
         if (dbg) { dbg.cluster_corr = round(corr, 2); dbg.cluster_slopes = [cfBot ? round(cfBot.slope, 4) : null, cfTop ? round(cfTop.slope, 4) : null]; }
-        if (Math.abs(corr) >= 0.8) {
+        if (Math.abs(corr) >= 0.8 && corr * work.angleDeg > 0) {
           let a2 = clamp(work.angleDeg + corr, -20, 20);
           if (Math.abs(a2) < 0.4) a2 = 0;
           if (Math.abs(a2 - work.angleDeg) >= 0.6) {
@@ -608,20 +610,32 @@
       const lo = thr * 0.6, hi = Math.max(thr + 1, dmax);
       for (let i = 0; i < W0 * H0; i++) soft[i] = clamp((wDist[i] - lo) / (hi - lo), 0, 1);
       const list = (Array.isArray(opts.candidates) && opts.candidates.length) ? opts.candidates : defaultCandidates(createCanvas, hasCjk);
+      // 原文带空格（如“限时特惠 2026”）时，紧凑串整行渲染会丢空格宽度 → 整行 NCC 整体错位。
+      // 紧凑串与保留空格的原文各渲染一次，取相关度更高的那个。
+      const rawNorm = text.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+      const renderTexts = rawNorm && rawNorm !== compact ? [compact, rawNorm] : [compact];
       const seenHash = new Set();
       for (const cd of list) {
-        let ink = null;
-        try { ink = renderInk(compact, cd.font_family, cd.weight, REF_SIZE, 0, false, createCanvas); } catch (_) { ink = null; }
-        if (!ink) continue;
+        let bestInk = null, bestScore = -1, compactW = 0;
+        for (const rt of renderTexts) {
+          let ink = null;
+          try { ink = renderInk(rt, cd.font_family, cd.weight, REF_SIZE, 0, false, createCanvas); } catch (_) { ink = null; }
+          if (!ink) continue;
+          if (rt === compact) compactW = ink.w;
+          const scaled = resampleAlpha(ink.alpha, ink.w, ink.h, W0, H0);
+          const score = ncc(soft, scaled);
+          if (score > bestScore) { bestScore = score; bestInk = ink; }
+        }
+        if (!bestInk) continue;
+        const ink = bestInk;
         const h = hashAlpha(ink.alpha);
         if (seenHash.has(h)) continue;
         seenHash.add(h);
-        const scaled = resampleAlpha(ink.alpha, ink.w, ink.h, W0, H0);
-        const score = ncc(soft, scaled);
+        const score = bestScore;
         candidates.push({
           font_family: cd.font_family, weight: cd.weight, bold: cd.weight >= 600,
           score: round(score, 3), font_size: round(REF_SIZE * H0 / ink.h, 1),
-          _w: ink.w, _h: ink.h, _lineScore: score, _lineSize: REF_SIZE * H0 / ink.h
+          _w: ink.w, _wCompact: compactW || ink.w, _h: ink.h, _lineScore: score, _lineSize: REF_SIZE * H0 / ink.h
         });
       }
       if (useClusters && candidates.length) {
@@ -681,7 +695,7 @@
             if (deltas.length) { spacingPx = median(deltas); spacingKnown = true; }
           }
           if (!spacingKnown) {
-            const rendered = recommended._w * k;
+            const rendered = (recommended._wCompact || recommended._w) * k;
             spacingPx = (W0 - rendered) / (nChars - 1);
           }
           if (Math.abs(spacingPx) < 0.05 * fontSize) spacingPx = 0;
@@ -762,7 +776,7 @@
       }
     };
     if (!recommended && nChars > 0) out.note = '没有匹配到可用候选字体，请手动传 font_family。';
-    if (dbg) { dbg.W0 = W0; dbg.H0 = H0; dbg.nChars = nChars; dbg.clusters = clusters.length; out.debug = dbg; }
+    if (dbg) { dbg.W0 = W0; dbg.H0 = H0; dbg.nChars = nChars; dbg.clusters = clusters.length; dbg.clusterDims = work.clusterDims; out.debug = dbg; }
     return out;
   }
 

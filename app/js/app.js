@@ -4381,7 +4381,8 @@
       match: { type: 'string', description: 'Substring of the OCR line to analyse.' },
       bbox: { type: 'object', description: 'Alternative region {x,y,w,h} in document pixels (pass text too).' },
       text: { type: 'string', description: 'Line text used for glyph matching (default: the detected OCR line text).' },
-      min_confidence: { type: 'number', description: 'Optional OCR minimum confidence 0..100 when detection runs.' }
+      min_confidence: { type: 'number', description: 'Optional OCR minimum confidence 0..100 when detection runs.' },
+      min_font_score: { type: 'number', description: 'Optional 0..1 glyph-correlation threshold; below it needs_manual_font is true (default 0.4).' }
     }, []),
     aiToolDef('replace_text', 'Replace one detected text line in place on a new layer; adds an undo step "AI: 替换文字". Call photo_detect_text first and pass index (0-based) or match (substring), or pass bbox directly. Basic mode covers the old line with a sampled/given flat background and draws the new text at matched size/colour. Smart mode (auto_style:true) estimates the original typography — candidate system fonts by glyph correlation, font size, weight, colour, letter spacing, slant, and background (solid or vertical gradient) — and redraws with it; keep_layout:true additionally places each new character at the original character centres and baseline with the original slant, so the layout stays the same. Smart mode verifies the result: the pixel diff must stay inside the target region (± tolerance) and OCR must read the new text back (pass ocr:false to skip the OCR re-check); on failure the edit is rolled back automatically and the result has ok:false, rolled_back:true.', {
       text: { type: 'string', description: 'New text content (single line for smart mode).' },
@@ -5544,7 +5545,7 @@
     const comp = composeDoc(doc, doc.width, doc.height, { noPreview: true });
     const data = PS.readPixels(comp).data;
     const srcText = t.target ? t.target.text : (typeof args.text === 'string' ? args.text : '');
-    const style = TS.analyze({ data, width: doc.width, height: doc.height }, t.bbox, { text: srcText, neighbors: aiTextNeighbors(doc, t.target) });
+    const style = TS.analyze({ data, width: doc.width, height: doc.height }, t.bbox, { text: srcText, neighbors: aiTextNeighbors(doc, t.target), min_font_score: args.min_font_score });
     if (style.ok === false) return style;
     state.textStyleLast = { docId: doc.id, at: Date.now(), bbox: t.bbox, text: srcText, style };
     return Object.assign({ ok: true, source_text: t.target ? t.target.text : null, bbox: t.bbox }, style);
