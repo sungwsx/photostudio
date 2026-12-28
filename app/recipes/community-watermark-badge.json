@@ -1,0 +1,33 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 右上角品牌水印",
+  "description": "在右上角添加半透明文字水印；可替换品牌名和透明度。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["watermark", "brand", "batch"],
+  "vars": {
+    "text": "© PhotoStudio",
+    "opacity": 42
+  },
+  "steps": [
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{text}}",
+        "align": "right",
+        "x": "{{doc_width}}",
+        "y": 18,
+        "font_size": 28,
+        "color": "#ffffff",
+        "name": "品牌水印"
+      }
+    },
+    {
+      "tool": "photo_set_layer_properties",
+      "args": {
+        "layer_id": "{{last_layer_id}}",
+        "opacity": "{{opacity}}"
+      }
+    }
+  ]
+}

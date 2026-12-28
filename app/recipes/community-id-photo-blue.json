@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 证件照蓝底双尺寸",
+  "description": "离线抠图后替换为证件蓝底，输出一寸与二寸标准比例。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["id-photo", "blue-background", "offline"],
+  "vars": {
+    "bg": "#438edb",
+    "tolerance": 30
+  },
+  "steps": [
+    {
+      "tool": "photo_select_subject",
+      "args": {
+        "tolerance": "{{tolerance}}"
+      }
+    },
+    {
+      "tool": "photo_replace_background",
+      "args": {
+        "color": "{{bg}}",
+        "reuse_selection": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_1inch",
+      "width": 295,
+      "height": 413,
+      "fit": "cover"
+    },
+    {
+      "suffix": "_2inch",
+      "width": 413,
+      "height": 579,
+      "fit": "cover"
+    }
+  ]
+}

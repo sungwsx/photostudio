@@ -25,7 +25,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 
 function parseArgs(argv) {
-  const out = { screenshot: null, width: 1440, height: 900, sizeGiven: false, selftest: false, mcp: false, mcpHttp: false, mcpPort: 3845, batch: null, inDir: null, outDir: null, batchFormat: null, nameTemplate: null };
+  const out = { screenshot: null, width: 1440, height: 900, sizeGiven: false, selftest: false, mcp: false, mcpHttp: false, mcpPort: 3845, batch: null, inDir: null, outDir: null, batchFormat: null, nameTemplate: null, watch: null };
   const takeSize = (value) => {
     const m = String(value || '').match(/^(\d+)\s*[xX,]\s*(\d+)$/);
     if (!m) return;
@@ -61,6 +61,10 @@ function parseArgs(argv) {
       out.batch = argv[i + 1] || null; i++;
     } else if (a.startsWith('--batch=')) {
       out.batch = a.slice('--batch='.length) || null;
+    } else if (a === '--watch') {
+      out.watch = argv[i + 1] || null; i++;
+    } else if (a.startsWith('--watch=')) {
+      out.watch = a.slice('--watch='.length) || null;
     } else if (a === '--recipe') {
       out.batch = argv[i + 1] || null; i++;
     } else if (a === '--in') {
@@ -91,6 +95,7 @@ const isSelfTest = args.selftest;
 const isMcp = Boolean(args.mcp);
 const isMcpHttp = Boolean(args.mcpHttp);
 const isBatch = Boolean(args.batch);
+const isWatch = Boolean(args.watch);
 
 // Tests can isolate updater settings / localStorage by pointing userData elsewhere.
 if (process.env.PHOTOSTUDIO_USER_DATA_DIR) {
@@ -770,8 +775,79 @@ app.whenReady().then(async () => {
       app.exit(1);
     }
   }
+  if (isWatch) {
+    try {
+      if (!args.batch || !args.outDir) {
+        process.stderr.write('PhotoStudio watch: 需要 --watch <输入目录> --recipe <配方> --out <输出目录>。\n');
+        app.exit(2); return;
+      }
+      const watchDir = path.resolve(args.watch);
+      const outDir = path.resolve(args.outDir);
+      const recipePath = path.resolve(args.batch);
+      const watchStat = fs.statSync(watchDir, { throwIfNoEntry: false });
+      if (!watchStat || !watchStat.isDirectory()) {
+        process.stderr.write('PhotoStudio watch: 输入目录不存在：' + watchDir + '\n');
+        app.exit(2); return;
+      }
+      fs.mkdirSync(outDir, { recursive: true });
+      const { createMcpCore } = require('./mcp-server');
+      const core = createMcpCore({ app, window: mainWindow });
+      const extensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp']);
+      const seen = new Map();
+      const pending = new Set();
+      let chain = Promise.resolve();
+      let closed = false;
+      const insideOutput = (file) => {
+        const rel = path.relative(outDir, path.resolve(file));
+        return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+      };
+      const processFile = (file) => {
+        const abs = path.resolve(file);
+        if (closed || insideOutput(abs) || !extensions.has(path.extname(abs).toLowerCase())) return;
+        let st;
+        try { st = fs.statSync(abs); } catch (_) { return; }
+        if (!st.isFile()) return;
+        const signature = st.size + ':' + st.mtimeMs;
+        if (seen.get(abs) === signature || pending.has(abs)) return;
+        seen.set(abs, signature);
+        pending.add(abs);
+        chain = chain.then(async () => {
+          const payload = { recipe: recipePath, inputs: [abs], output_dir: outDir, report: true };
+          if (args.batchFormat) payload.format = args.batchFormat;
+          if (args.nameTemplate) payload.name_template = args.nameTemplate;
+          let res;
+          try { res = await core.callTool('photo_batch_apply', payload); }
+          catch (err) { res = { ok: false, error: (err && err.message) || String(err) }; }
+          process.stdout.write('PHOTOSTUDIO_WATCH ' + JSON.stringify({ at: new Date().toISOString(), input: abs, result: res }) + '\n');
+          pending.delete(abs);
+        }).catch((err) => {
+          pending.delete(abs);
+          process.stderr.write('PhotoStudio watch task error: ' + ((err && err.stack) || err) + '\n');
+        });
+      };
+      for (const name of fs.readdirSync(watchDir).sort()) processFile(path.join(watchDir, name));
+      const watcher = fs.watch(watchDir, { persistent: true }, (_event, filename) => {
+        if (!filename) return;
+        const name = String(filename);
+        setTimeout(() => processFile(path.join(watchDir, name)), 250);
+      });
+      process.stdout.write('PHOTOSTUDIO_WATCH_READY ' + JSON.stringify({ input_dir: watchDir, output_dir: outDir, recipe: recipePath }) + '\n');
+      const stop = () => {
+        if (closed) return;
+        closed = true;
+        try { watcher.close(); } catch (_) {}
+        chain.finally(() => app.quit());
+      };
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      app.on('before-quit', () => { closed = true; try { watcher.close(); } catch (_) {} });
+    } catch (err) {
+      process.stderr.write('PhotoStudio watch failed: ' + (err && err.stack ? err.stack : err) + '\n');
+      app.exit(1);
+    }
+  }
   app.on('activate', () => {
-    if (!isMcp && !isMcpHttp && !isBatch && BrowserWindow.getAllWindows().length === 0 && !isScreenshot && !isSelfTest) createWindow();
+    if (!isMcp && !isMcpHttp && !isBatch && !isWatch && BrowserWindow.getAllWindows().length === 0 && !isScreenshot && !isSelfTest) createWindow();
   });
 });
 
@@ -783,5 +859,5 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' || isScreenshot || isSelfTest || isMcp || isMcpHttp || isBatch) app.quit();
+  if (process.platform !== 'darwin' || isScreenshot || isSelfTest || isMcp || isMcpHttp || isBatch || isWatch) app.quit();
 });

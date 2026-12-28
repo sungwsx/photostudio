@@ -1,0 +1,138 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit:
+    name: Windows · syntax + pure-Node unit tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install dependencies (skip Electron binary download)
+        working-directory: app
+        run: npm ci --ignore-scripts
+      - name: Syntax checks
+        working-directory: app
+        run: npm run build
+      - name: Pure-Node unit tests
+        run: |
+          set -e
+          for t in test-platform test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
+            echo "== $t"
+            node "tests/$t.mjs"
+          done
+      - name: Upload unit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unit-results
+          path: |
+            tests/out/*-results.json
+            tests/out/platform/results.json
+          if-no-files-found: ignore
+
+  selftest:
+    name: Windows · Electron selftest (real window)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install dependencies (with Electron binary)
+        working-directory: app
+        run: npm ci
+      - name: In-app selftest (real Electron window, 1440×900)
+        working-directory: app
+        run: npm run test:selftest
+      - name: Upload selftest screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-selftest-artifacts
+          path: app/shots/selftest*
+          if-no-files-found: ignore
+
+  mcp:
+    name: Windows · MCP stdio/HTTP + batch CLI E2E
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install dependencies (with Electron binary)
+        working-directory: app
+        run: npm ci
+      - name: MCP stdio E2E
+        run: node tests/e2e_mcp.mjs
+      - name: MCP feature E2E (verification, P0/P1/P2 tools, recipes, batch)
+        run: node tests/e2e_mcp_v11.mjs
+      - name: MCP loopback HTTP E2E
+        run: node tests/e2e_mcp_http.mjs
+      - name: Batch CLI E2E (--batch, batch-report.json/html)
+        run: node tests/e2e_batch_cli.mjs
+      - name: Upload MCP results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-mcp-results
+          path: tests/out/*-results.json
+          if-no-files-found: ignore
+
+  ui:
+    name: Windows · UI E2E (Playwright Electron)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install dependencies (with Electron binary)
+        working-directory: app
+        run: npm ci
+      - name: UI E2E — v1.1 workspace
+        run: node tests/e2e_ui_v11.mjs
+      - name: UI E2E — interface styles (minimal / full)
+        run: node tests/e2e_ui_modes.mjs
+      - name: UI E2E — filter gallery
+        run: node tests/e2e_filters.mjs
+      - name: UI E2E — best-photo picker
+        run: node tests/e2e_best_photo.mjs
+      - name: UI E2E — tutorials and workspace
+        run: node tests/e2e_ui_workspace_tutorials.mjs
+      - name: UI E2E — updater dialog
+        run: node tests/e2e_ui_updater.mjs
+      - name: Upload UI results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-ui-results
+          path: tests/out/*-results.json
+          if-no-files-found: ignore

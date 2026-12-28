@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "photostudio-workflows",
+  "name": "PhotoStudio Verified Workflows",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "可验证中文改字与 Agent 修图工作流技能包。",
+  "recipe": "recipe.psrecipe.json",
+  "brand_profile": "brand-profile.json",
+  "files": [
+    "SKILL.md",
+    "recipe.psrecipe.json",
+    "brand-profile.json",
+    "checklist.md",
+    "skill-pack.json"
+  ],
+  "createdWith": "PhotoStudio Workflow Pack 2.0.0"
+}

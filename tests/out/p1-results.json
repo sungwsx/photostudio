@@ -1,0 +1,208 @@
+{
+  "suite": "p1-intelligence",
+  "passed": 40,
+  "total": 40,
+  "checks": [
+    {
+      "name": "selection v2 analyzes pixels and faces together",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "closed eyes are detected and explained",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "motion-blur probability and score are finite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exposure verdict is present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exposure brackets are grouped and protected",
+      "ok": true,
+      "detail": "[{\"id\":\"seq_1\",\"kind\":\"exposure_bracket\",\"protected\":true,\"ids\":[\"bracket-a\",\"bracket-b\"],\"exposureRangeStops\":3,\"advice\":\"保留包围曝光组，交给后续合成或选最佳曝光\"}]"
+    },
+    {
+      "name": "personal style learning returns normalized weights",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "style learning raises eye/face weights after feedback",
+      "ok": true,
+      "detail": "{\"quality\":0.178642,\"face\":0.241207,\"eyes\":0.182729,\"expression\":0.120101,\"motionBlur\":0.119933,\"exposure\":0.098302,\"noise\":0.059086}"
+    },
+    {
+      "name": "selection v2 ranks open-eye portrait above closed-eye frame",
+      "ok": true,
+      "detail": "[[\"open\",90.9],[\"closed\",62.9]]"
+    },
+    {
+      "name": "blind review shuffles deterministically and hides no ids",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blind review computes agreement and disagreements",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "XMP packet is well-formed enough for round trip",
+      "ok": true,
+      "detail": "{\"rating\":5,\"label\":\"Green\",\"title\":\"产品主图 & 细节\",\"headline\":null,\"description\":\"白底 <主图>\",\"caption\":null,\"creator\":\"PhotoStudio\",\"rights\":\"© PhotoStudio\",\"instructions\":null,\"city\":null,\"country\":null,\"keywords\":[\"产品\",\"电商\"]}"
+    },
+    {
+      "name": "XMP keywords are deduplicated and escaped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "XMP merge preserves existing fields",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Lightroom handoff creates XMP sidecars and CSV",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "selection bridge packages document, layer and selection",
+      "ok": true,
+      "detail": "{\"kind\":\"region\",\"documentId\":\"doc-1\",\"layerId\":\"layer-2\",\"name\":\"标题\",\"bounds\":{\"x\":10,\"y\":20,\"w\":300,\"h\":100}}"
+    },
+    {
+      "name": "comment creates a structured edit request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "agent result routes highlight and reply",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "agent reply is attached to the comment thread",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bridge shares snapshot, undo and restore hooks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo selection can be sent as Agent context",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bridge state can be serialized and restored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "v1 recipe migrates to schema v2 with safe defaults",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "condition evaluator handles safe boolean expressions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "condition evaluator rejects arbitrary code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nested variable interpolation preserves exact values",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "valid recipe v2 passes schema validation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "workflow executes steps, assertions and produces a receipt",
+      "ok": true,
+      "detail": "{\"status\":\"completed\",\"errors\":[]}"
+    },
+    {
+      "name": "workflow snapshots before mutating steps",
+      "ok": true,
+      "detail": "[\"before:export\"]"
+    },
+    {
+      "name": "denied tools are blocked before execution",
+      "ok": true,
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T14:53:12.061Z\",\"finishedAt\":\"2026-12-28T14:53:12.061Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T14:53:12.061Z\",\"finishedAt\":\"2026-12-28T14:53:12.061Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+    },
+    {
+      "name": "approval denial stops the workflow with an explicit error",
+      "ok": true,
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.062Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.062Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+    },
+    {
+      "name": "failed step triggers rollback and does not report success",
+      "ok": true,
+      "detail": "{\"id\":\"run_0d57d170\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.063Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T14:53:12.062Z\",\"finishedAt\":\"2026-12-28T14:53:12.063Z\",\"args\":{},\"result\":"
+    },
+    {
+      "name": "skill pack exports manifest, recipe, examples, templates and tutorial",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "bundled Agent skill recipe and brand profile validate cleanly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "brand profile scores compliant design highly",
+      "ok": true,
+      "detail": "{\"ok\":true,\"score\":100,\"grade\":\"A\",\"issues\":[],\"metrics\":{\"fontsUsed\":1,\"colorsUsed\":2,\"minContrast\":18.88,\"logoWidthPercent\":11.11}}"
+    },
+    {
+      "name": "brand profile flags forbidden word, font, color, contrast and logo issues",
+      "ok": true,
+      "detail": "[{\"code\":\"font_not_allowed\",\"severity\":\"error\",\"message\":\"使用了品牌规范外字体：Comic Sans MS\",\"deduction\":10},{\"code\":\"forbidden_word\",\"severity\":\"error\",\"message\":\"文案包含禁用词：全网最低\",\"deduction\":20},{\"code\":\"font_too_small\",\"severity\":\"warning\",\"message\":\"存在小于 16px 的文字\",\"deduction\":5},{\"code\":\"contrast_low\",\"severity\":\"error\",\"message\":\"文字与背景对比度 1.37:1，低于 4.5:1\",\"deduction\":25},{\"code\":\"logo_safe_zone\",\"severity\":\"warning\",\"message\":\"Logo 超出安全区（四周 5%）\",\"deduction\":12},{\"code\":\"logo_too_small\",\"severity\":\"warn"
+    },
+    {
+      "name": "learning assessment finds exposure and shadow issues with fixes",
+      "ok": true,
+      "detail": "[{\"code\":\"exposure_dark\",\"severity\":\"warning\",\"message\":\"画面偏暗约 1.2 EV\",\"why\":\"画面偏暗约 1.2 EV\",\"nextAction\":\"提亮并保留高光\",\"recipe\":\"exposure-recovery\",\"tutorialIds\":[\"exposure-triangle\"]},{\"code\":\"shadow_clip\",\"severity\":\"warning\",\"message\":\"暗部死黑比例 22%\",\"why\":\"暗部死黑比例 22%\",\"nextAction\":\"暗部死黑：先检查是否还能恢复\",\"recipe\":\"shadow-recovery\",\"tutorialIds\":[\"exposure-triangle\",\"light-direction-quality\"]}]"
+    },
+    {
+      "name": "learning assessment passes a compliant practice",
+      "ok": true,
+      "detail": "{\"version\":\"1.0.0\",\"tutorialId\":\"exposure-triangle\",\"score\":87.2,\"passed\":true,\"grade\":\"B\",\"findings\":[],\"fixes\":[],\"nextTutorialIds\":[],\"summary\":\"达标：主要问题已解决，可以继续下一节或提交作品。\"}"
+    },
+    {
+      "name": "learning loop generates a valid v2 practice recipe",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "learning store records attempts, best score and completion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "learning summary reports progress and next lesson",
+      "ok": true,
+      "detail": "{\"total\":9,\"started\":1,\"passed\":1,\"completionPercent\":11.1,\"weak\":[],\"next\":{\"id\":\"focus-and-depth\",\"title\":\"对焦与景深：让该清楚的地方真的清楚\",\"category\":\"basics\",\"level\":\"入门\",\"minutes\":7,\"summary\":\"清晰不是“整张都锐”，而是把视觉重点放在焦平面上，并让前后景按照你的表达意图自然虚化。\",\"objectives\":[\"理解焦平面、景深和安全快门\",\"根据主体和背景选择对焦点\",\"用光圈和拍摄距离控制虚化程度\"],\"sections\":[{\"heading\":\"先找对焦，再谈景深\",\"paragraphs\":[\"对焦点决定哪一层最清楚。人像通常把对焦点放在靠近镜头的那只眼睛上，风光则根据前景或主体选择焦点。自动对焦时要注意相机是否真的锁在主体上，而不是锁在背景的高反差边缘；半按快门后重新构图也可能让焦点发生偏移。\",\"景深是“看起来可接受的清晰范围”，不是一条绝对边界。光圈越大、焦距越长、主体越近，景深越浅；光圈越小、焦距"
+    }
+  ],
+  "finishedAt": "2026-12-28T14:53:12.070Z"
+}

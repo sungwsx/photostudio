@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 电商白底主图",
+  "description": "本地主体抠图 → 纯白底 → 输出 1080×1080 与 2000×2000 两个主图尺寸。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["ecommerce", "white-background", "batch"],
+  "vars": {
+    "bg": "#ffffff",
+    "tolerance": 28
+  },
+  "steps": [
+    {
+      "tool": "photo_select_subject",
+      "args": {
+        "tolerance": "{{tolerance}}"
+      }
+    },
+    {
+      "tool": "photo_replace_background",
+      "args": {
+        "color": "{{bg}}",
+        "reuse_selection": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_1080x1080",
+      "width": 1080,
+      "height": 1080,
+      "fit": "cover"
+    },
+    {
+      "suffix": "_2000x2000",
+      "width": 2000,
+      "height": 2000,
+      "fit": "cover"
+    }
+  ]
+}

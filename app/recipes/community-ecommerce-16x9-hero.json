@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 电商横版主视觉",
+  "description": "为商品图加一层深色标题底板与标题，导出 1600×900 横版主视觉。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["ecommerce", "hero", "social"],
+  "vars": {
+    "title": "新品上市",
+    "subtitle": "本地修图 · 可验证交付"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_shape",
+      "args": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "width": "{{doc_width}}",
+        "height": 180,
+        "fill": "#111827",
+        "name": "标题底板"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{title}}",
+        "align": "left",
+        "x": 64,
+        "y": 38,
+        "font_size": 54,
+        "bold": true,
+        "color": "#ffffff",
+        "name": "主标题"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{subtitle}}",
+        "align": "left",
+        "x": 68,
+        "y": 126,
+        "font_size": 24,
+        "color": "#cbd5e1",
+        "name": "副标题"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_1600x900",
+      "width": 1600,
+      "height": 900,
+      "fit": "cover"
+    }
+  ]
+}

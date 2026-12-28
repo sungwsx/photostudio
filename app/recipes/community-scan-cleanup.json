@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 扫描件清爽增强",
+  "description": "对文档扫描件做轻度提亮、对比度、降饱和与锐化，保持文字可读。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["scan", "document", "adjustment"],
+  "steps": [
+    {
+      "tool": "photo_apply_adjustment",
+      "args": {
+        "type": "brightness-contrast",
+        "layer_id": "all",
+        "brightness": 12,
+        "contrast": 18
+      }
+    },
+    {
+      "tool": "photo_apply_adjustment",
+      "args": {
+        "type": "hue-saturation",
+        "layer_id": "all",
+        "saturation": -8
+      }
+    },
+    {
+      "tool": "photo_apply_adjustment",
+      "args": {
+        "type": "sharpen",
+        "layer_id": "all",
+        "amount": 90
+      }
+    }
+  ]
+}

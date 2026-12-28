@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "passed": 111,
+  "passed": 134,
   "failed": 0,
-  "total": 111,
+  "total": 134,
   "checks": [
     {
       "name": "writePsdFile 返回 ok=true",
@@ -556,6 +556,121 @@
     },
     {
       "name": "小 dataUrl 其余区域透明",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认读取 fidelityReport.mode=flattened",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认读取仍只返回展平像素层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认读取结构不可见",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认读取报告 group 降级",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认读取报告 adjustment 降级",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认读取报告 textStyle 降级",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真读取返回 2 个顶层结构节点",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真读取报告 mode=preserved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真报告节点数=4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真报告识别 1 个组",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真报告识别 1 个调整层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真报告识别 1 个蒙版",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真结构保留文字样式",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真结构保留调整层参数",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真结构保留蒙版像素",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真结构保留组混合模式",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真写入 verified",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真写入节点数=4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真往返节点数一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真往返组数一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真往返调整层数一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真往返蒙版数一致",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真往返文字样式仍存在",
       "ok": true,
       "detail": ""
     }

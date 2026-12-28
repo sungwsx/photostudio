@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 公众号社交卡片",
+  "description": "生成 1200×630 社交卡片：深色底板、主标题与副标题，可替换颜色与文案。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["social", "cover", "text"],
+  "vars": {
+    "bg": "#0f172a",
+    "title": "PhotoStudio",
+    "subtitle": "本地、离线、可验证的图像编辑"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_shape",
+      "args": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "width": "{{doc_width}}",
+        "height": "{{doc_height}}",
+        "fill": "{{bg}}",
+        "name": "卡片底板"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{title}}",
+        "align": "center",
+        "x": "{{doc_width}}",
+        "y": 210,
+        "font_size": 86,
+        "bold": true,
+        "color": "#ffffff",
+        "name": "卡片标题"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{subtitle}}",
+        "align": "center",
+        "x": "{{doc_width}}",
+        "y": 350,
+        "font_size": 34,
+        "color": "#93c5fd",
+        "name": "卡片副标题"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_1200x630",
+      "width": 1200,
+      "height": 630,
+      "fit": "stretch"
+    }
+  ]
+}

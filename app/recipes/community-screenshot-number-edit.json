@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 截图数字改字",
+  "description": "本地 OCR 找到截图中的旧数字，原位重绘为新数字。适合报表、展板和后台截图；不会联网。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["screenshot", "ocr", "text-edit", "zh-CN"],
+  "vars": {
+    "match": "6000万",
+    "text": "7700万"
+  },
+  "steps": [
+    {
+      "tool": "photo_detect_text",
+      "args": {}
+    },
+    {
+      "tool": "photo_replace_text",
+      "args": {
+        "match": "{{match}}",
+        "text": "{{text}}"
+      }
+    }
+  ]
+}

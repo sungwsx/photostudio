@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 海报标题条",
+  "description": "在图片顶部加半透明标题条与主标题，适合文章头图、课程封面和活动海报。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["poster", "title", "cover"],
+  "vars": {
+    "title": "活动标题",
+    "eyebrow": "PHOTO STUDIO"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_shape",
+      "args": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "width": "{{doc_width}}",
+        "height": 220,
+        "fill": "#111827",
+        "name": "标题条"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{eyebrow}}",
+        "align": "left",
+        "x": 54,
+        "y": 42,
+        "font_size": 24,
+        "bold": true,
+        "color": "#f97316",
+        "name": "眉题"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{title}}",
+        "align": "left",
+        "x": 54,
+        "y": 96,
+        "font_size": 66,
+        "bold": true,
+        "color": "#ffffff",
+        "name": "主标题"
+      }
+    }
+  ]
+}

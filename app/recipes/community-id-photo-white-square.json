@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 证件照白底方图",
+  "description": "将主体换为纯白底并导出 600×600 方图，适合签证/平台头像等需要白底的场景。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["id-photo", "white-background", "square"],
+  "vars": {
+    "bg": "#ffffff",
+    "tolerance": 30
+  },
+  "steps": [
+    {
+      "tool": "photo_select_subject",
+      "args": {
+        "tolerance": "{{tolerance}}"
+      }
+    },
+    {
+      "tool": "photo_replace_background",
+      "args": {
+        "color": "{{bg}}",
+        "reuse_selection": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_600x600",
+      "width": 600,
+      "height": 600,
+      "fit": "cover"
+    }
+  ]
+}

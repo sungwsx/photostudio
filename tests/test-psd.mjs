@@ -499,6 +499,102 @@ checkDeep('小 dataUrl 按左上角放置', pixelAt(mmPng, 0, 0), [9, 8, 7, 255]
 checkDeep('小 dataUrl 其余区域透明', pixelAt(mmPng, 3, 3), [0, 0, 0, 0]);
 
 /* ------------------------------------------------------------------ */
+/* 10. P2 保真模式：组 / 调整层 / 蒙版 / 文字样式 / 报告              */
+/* ------------------------------------------------------------------ */
+
+console.log('\n── 10. preserveStructure 保真往返 ──');
+
+const preservePath = path.join(outDir, 'psd-preserve.psd');
+const preserveOutPath = path.join(outDir, 'psd-preserve-out.psd');
+const preserveW = 8;
+const preserveH = 6;
+const preservePx = new Uint8ClampedArray(preserveW * preserveH * 4);
+const preserveMask = new Uint8ClampedArray(preserveW * preserveH * 4);
+for (let i = 0; i < preserveW * preserveH; i++) {
+  preservePx[i * 4] = 220;
+  preservePx[i * 4 + 1] = 60;
+  preservePx[i * 4 + 2] = 20;
+  preservePx[i * 4 + 3] = 255;
+  preserveMask[i * 4] = 255;
+  preserveMask[i * 4 + 1] = 255;
+  preserveMask[i * 4 + 2] = 255;
+  preserveMask[i * 4 + 3] = 255;
+}
+fs.writeFileSync(preservePath, ag.writePsdBuffer({
+  width: preserveW,
+  height: preserveH,
+  children: [
+    {
+      name: '顶部文字',
+      left: 1,
+      top: 1,
+      imageData: { width: 4, height: 4, data: preservePx.slice(0, 4 * 4 * 4) },
+      text: {
+        text: 'Hi',
+        style: { font: { name: 'ArialMT' }, fontSize: 12, fillColor: { r: 255, g: 0, b: 0 } }
+      }
+    },
+    {
+      name: '组 A',
+      opened: true,
+      opacity: 0.8,
+      blendMode: 'multiply',
+      children: [
+        { name: '调整', adjustment: { type: 'brightness/contrast', brightness: 10, contrast: 5 } },
+        {
+          name: '带蒙版',
+          imageData: { width: preserveW, height: preserveH, data: preservePx },
+          mask: {
+            top: 0, left: 0, bottom: preserveH, right: preserveW,
+            imageData: { width: preserveW, height: preserveH, data: preserveMask }
+          }
+        }
+      ]
+    }
+  ]
+}, { noBackground: true }));
+
+const preserveDefault = await readPsdFile(preservePath);
+checkEq('默认读取 fidelityReport.mode=flattened', preserveDefault.fidelityReport.mode, 'flattened');
+checkEq('默认读取仍只返回展平像素层', preserveDefault.layers.length, 2);
+checkEq('默认读取结构不可见', preserveDefault.structure, undefined);
+check('默认读取报告 group 降级', preserveDefault.fidelityReport.downgraded.includes('groupsFlattened'));
+check('默认读取报告 adjustment 降级', preserveDefault.fidelityReport.downgraded.includes('adjustmentLayersSkipped'));
+check('默认读取报告 textStyle 降级', preserveDefault.fidelityReport.downgraded.includes('textStyleRasterized'));
+
+const preserveRead = await readPsdFile(preservePath, { preserveStructure: true });
+checkEq('保真读取返回 2 个顶层结构节点', preserveRead.structure.length, 2);
+checkEq('保真读取报告 mode=preserved', preserveRead.fidelityReport.mode, 'preserved');
+checkEq('保真报告节点数=4', preserveRead.fidelityReport.counts.nodes, 4);
+checkEq('保真报告识别 1 个组', preserveRead.fidelityReport.counts.groups, 1);
+checkEq('保真报告识别 1 个调整层', preserveRead.fidelityReport.counts.adjustmentLayers, 1);
+checkEq('保真报告识别 1 个蒙版', preserveRead.fidelityReport.counts.maskedLayers, 1);
+const preserveTextNode = preserveRead.structure.find((node) => node.kind === 'text');
+check('保真结构保留文字样式', preserveTextNode && preserveTextNode.textStyle && preserveTextNode.textStyle.fontSize === 12);
+const preserveGroup = preserveRead.structure.find((node) => node.kind === 'group');
+const preserveAdjustment = preserveGroup && preserveGroup.children.find((node) => node.kind === 'adjustment');
+const preserveMasked = preserveGroup && preserveGroup.children.find((node) => node.mask);
+check('保真结构保留调整层参数', preserveAdjustment && preserveAdjustment.adjustment.type === 'brightness/contrast');
+check('保真结构保留蒙版像素', preserveMasked && /^data:image\/png;base64,/.test(preserveMasked.mask.dataUrl));
+checkEq('保真结构保留组混合模式', preserveGroup && preserveGroup.psdBlendMode, 'multiply');
+
+const preserveWrite = await writePsdFile(preserveOutPath, {
+  width: preserveW,
+  height: preserveH,
+  preserveStructure: true,
+  structure: preserveRead.structure
+});
+checkEq('保真写入 verified', preserveWrite.verified, true);
+checkEq('保真写入节点数=4', preserveWrite.nodes, 4);
+const preserveRound = await readPsdFile(preserveOutPath, { preserveStructure: true });
+checkEq('保真往返节点数一致', preserveRound.fidelityReport.counts.nodes, 4);
+checkEq('保真往返组数一致', preserveRound.fidelityReport.counts.groups, 1);
+checkEq('保真往返调整层数一致', preserveRound.fidelityReport.counts.adjustmentLayers, 1);
+checkEq('保真往返蒙版数一致', preserveRound.fidelityReport.counts.maskedLayers, 1);
+const roundText = preserveRound.structure.find((node) => node.kind === 'text');
+check('保真往返文字样式仍存在', roundText && roundText.textStyle && roundText.textStyle.fontSize === 12);
+
+/* ------------------------------------------------------------------ */
 /* Summary                                                             */
 /* ------------------------------------------------------------------ */
 

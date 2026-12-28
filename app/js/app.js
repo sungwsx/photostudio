@@ -341,7 +341,8 @@
       'compact-rail', 'panel-stack', 'panel-fg', 'panel-bg', 'panel-swap', 'color-target-hint', 'palette',
       'properties-body', 'props-badge', 'adjust-grid', 'layer-blend', 'layer-opacity', 'layer-opacity-val',
       'layer-list', 'layer-up', 'layer-down', 'layer-add', 'layer-duplicate', 'layer-delete', 'layers-count',
-      'history-list', 'history-count', 'statusbar', 'zoom-status', 'status-size', 'status-res', 'status-mode',
+      'history-list', 'history-count', 'evidence-box', 'evidence-summary', 'btn-evidence-report',
+      'statusbar', 'zoom-status', 'status-size', 'status-res', 'status-mode',
       'status-hint', 'native-color', 'dialog-new', 'new-form', 'new-name', 'new-width', 'new-height',
       'new-presets', 'new-create', 'dialog-text', 'text-form', 'text-title', 'text-content', 'text-font',
       'text-size', 'text-bold', 'text-italic', 'text-color', 'text-align', 'text-apply', 'dialog-adjust',
@@ -432,7 +433,8 @@
       shape: opts.shape || null,
       mask: opts.mask || null,
       adjustment: opts.adjustment || null,
-      groupId: opts.groupId || null
+      groupId: opts.groupId || null,
+      meta: opts.meta ? JSON.parse(JSON.stringify(opts.meta)) : null
     };
   }
 
@@ -451,7 +453,8 @@
       text: layer.text ? { ...layer.text } : null,
       shape: layer.shape ? { ...layer.shape, points: layer.shape.points ? layer.shape.points.map((p) => [p[0], p[1]]) : undefined } : null,
       mask: layer.mask ? PS.cloneCanvas(layer.mask) : null,
-      adjustment: layer.adjustment ? { ...layer.adjustment, params: { ...(layer.adjustment.params || {}) } } : null
+      adjustment: layer.adjustment ? { ...layer.adjustment, params: { ...(layer.adjustment.params || {}) } } : null,
+      meta: layer.meta ? JSON.parse(JSON.stringify(layer.meta)) : null
     };
   }
 
@@ -555,7 +558,12 @@
       dirty: false,
       filePath: null,
       nameCounters: {},
-      adjustPreview: null
+      adjustPreview: null,
+      candidates: [],
+      comments: [],
+      lastAssertions: [],
+      psdStructure: null,
+      psdFidelityReport: null
     };
   }
 
@@ -2385,6 +2393,8 @@
     doc.activeLayerId = layers.some((l) => l.id === json.activeLayerId) ? json.activeLayerId : layers[layers.length - 1].id;
     doc.filePath = filePath || null;
     doc.nameCounters = json.nameCounters || {};
+    doc.psdStructure = Array.isArray(json.psdStructure) ? json.psdStructure : null;
+    doc.psdFidelityReport = json.psdFidelityReport || null;
     resetHistory(doc, "打开项目");
     addDoc(doc);
     showToast(`已打开项目“${fileName || name}” · ${w} × ${h} px · ${layers.length} 个图层`);
@@ -2417,6 +2427,8 @@
       resolution: doc.resolution || 300,
       activeLayerId: doc.activeLayerId,
       nameCounters: doc.nameCounters || {},
+      psdStructure: doc.psdStructure || null,
+      psdFidelityReport: doc.psdFidelityReport || null,
       layers: doc.layers.map((l) => ({
         id: l.id,
         name: l.name,
@@ -3718,6 +3730,51 @@
       const item = e.target.closest('.history-item');
       if (item) gotoHistory(Number(item.dataset.index));
     });
+    dom.btnEvidenceReport.addEventListener('click', async () => {
+      const doc = activeDoc();
+      if (!doc) return;
+      dom.btnEvidenceReport.disabled = true;
+      dom.btnEvidenceReport.textContent = '正在生成…';
+      try {
+        const res = await mcpCreateEvidenceReport(doc, { history_step: doc.historyIndex });
+        if (!res || res.ok === false) {
+          dom.evidenceSummary.textContent = (res && res.error) || '生成失败。';
+          showToast((res && res.error) || '生成修改证据包失败。', 'warn');
+          return;
+        }
+        dom.evidenceBox.dataset.reportId = res.report_id;
+        dom.evidenceBox.dataset.rollbackIndex = String(res.report.rollback.history_index);
+        const d = res.report.diff;
+        const bbox = d.bbox ? ` · 范围 ${d.bbox.x},${d.bbox.y} ${d.bbox.w}×${d.bbox.h}` : '';
+        dom.evidenceSummary.innerHTML = `<span class="evidence-ok">证据包已生成</span> · 改动 ${d.changed_pixels} px（${(d.changed_fraction * 100).toFixed(2)}%）${bbox}` +
+          `<div class="evidence-actions"><button type="button" class="btn small" data-evidence-action="download">下载 HTML</button><button type="button" class="btn small ghost" data-evidence-action="rollback">回滚到修改前</button></div>`;
+        showToast('已生成修改证据包，可下载或回滚。');
+      } catch (err) {
+        showToast('生成修改证据包失败：' + (err && err.message || err), 'warn');
+      } finally {
+        dom.btnEvidenceReport.disabled = false;
+        dom.btnEvidenceReport.textContent = '重新生成修改证据包';
+      }
+    });
+    dom.evidenceBox.addEventListener('click', async (e) => {
+      const action = e.target.closest('[data-evidence-action]');
+      if (!action) return;
+      if (action.dataset.evidenceAction === 'download') {
+        const id = dom.evidenceBox.dataset.reportId;
+        const bundle = mcpExportEvidence(id);
+        if (!bundle || bundle.ok === false) { showToast((bundle && bundle.error) || '导出失败。', 'warn'); return; }
+        const blob = new Blob([bundle.html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = bundle.filename + '.html';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已下载证据包 HTML。');
+      } else if (action.dataset.evidenceAction === 'rollback') {
+        const index = Number(dom.evidenceBox.dataset.rollbackIndex);
+        if (Number.isFinite(index)) { gotoHistory(index); showToast('已回滚到证据包的修改前状态。'); }
+      }
+    });
 
     // Properties edit-text
     dom.propertiesBody.addEventListener('click', (e) => {
@@ -4044,6 +4101,17 @@
     inspect: "检查像素",
     assert: "验证断言",
     diff: "对比差异",
+    edit_report: "生成修改证据",
+    goto_history: "跳到历史状态",
+    import_generated_layer: "导入生成候选",
+    list_candidates: "列出候选方案",
+    select_candidate: "选择候选方案",
+    compare_candidates: "比较候选方案",
+    get_selection_context: "读取选择上下文",
+    focus_region: "定位并高亮区域",
+    add_comment: "添加审阅评论",
+    list_comments: "列出审阅评论",
+    resolve_comment: "回复并解决评论",
     update_text: "修改文字",
     resize_document: "缩放文档",
     add_adjustment_layer: "添加调整图层",
@@ -4207,6 +4275,42 @@
       against: { type: 'string', enum: ['previous', 'saved'], description: 'Compare against the previous history state or the saved state.' },
       threshold: { type: 'number', description: 'Per-channel difference above which a pixel counts as changed (0..255, default 0).' }
     }, []),
+    aiToolDef('edit_report', 'Create a verifiable Change Evidence Bundle for an edit. Compares before/after snapshots or history states and records SHA-256, pixel diff metrics, diff bbox, tool-call trace and assertions. Returns report_id and the full JSON report; use photo_export_report to save JSON/HTML/PNG files.', {
+      before_snapshot: { type: 'string', description: 'Optional snapshot_id for the before state.' },
+      after_snapshot: { type: 'string', description: 'Optional snapshot_id for the after state.' },
+      history_step: { type: 'number', description: 'Optional 0-based history index; compares step-1 to step.' },
+      title: { type: 'string', description: 'Optional report title.' },
+      threshold: { type: 'number', description: 'Per-channel diff threshold 0..255 (default 0).' },
+      assertions: { type: 'array', items: { type: 'object' }, description: 'Optional photo_assert checks to run against the after state.' }
+    }, []),
+    aiToolDef('goto_history', 'Move the active document to an existing history state without deleting later history (redo remains available). Use for deterministic rollback after an evidence report.', {
+      history_index: { type: 'number', description: '0-based history index from photo_get_document_state or the evidence report.' }
+    }, ['history_index']),
+    aiToolDef('import_generated_layer', 'Add an AI/generated result as a new raster layer/candidate without overwriting existing pixels. Records model, prompt, seed, duration and license metadata. image_path is supplied by the MCP layer; in-app calls can use attachment_id.', {
+      attachment_id: { type: 'string', description: 'Image attachment id (in-app only).' },
+      name: { type: 'string' }, model: { type: 'string' }, prompt: { type: 'string' },
+      seed: { type: 'number' }, license: { type: 'string' }, duration_ms: { type: 'number' },
+      x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+      fit: { type: 'string', enum: ['cover', 'contain', 'stretch'] }, radius: { type: 'number' }
+    }, []),
+    aiToolDef('list_candidates', 'List AI result candidates/layers for the active document, including selection state and provenance metadata.', {}, []),
+    aiToolDef('select_candidate', 'Select one AI candidate by candidate_id or layer_id. Other candidate layers are hidden; the chosen candidate becomes visible and active.', {
+      candidate_id: { type: 'string' }, layer_id: { type: 'string' }
+    }, []),
+    aiToolDef('compare_candidates', 'Compare all AI candidates against the document with candidates hidden. Returns each candidate layer, provenance metadata and pixel-diff bbox/metrics.', {}, []),
+    aiToolDef('get_selection_context', 'Return the user-facing bridge context: active layer, selection bbox, selected candidate, visible layers and recent comments. Use this to act on what the user selected on the canvas.', {}, []),
+    aiToolDef('focus_region', 'Show the user where an Agent result is located by highlighting a rectangular region and selecting it. Adds an undoable selection step; does not alter pixels.', {
+      x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+      message: { type: 'string', description: 'Optional short message shown to the user.' }
+    }, ['x', 'y', 'width', 'height']),
+    aiToolDef('add_comment', 'Add a review comment anchored to a layer and/or document region. Agents can reply through resolve_comment after making the requested edit.', {
+      layer_id: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' },
+      text: { type: 'string' }, author: { type: 'string', enum: ['user', 'agent'] }
+    }, ['text']),
+    aiToolDef('list_comments', 'List review comments for the active document, including resolved state and agent replies.', {}, []),
+    aiToolDef('resolve_comment', 'Reply to and resolve a review comment after the corresponding edit is complete.', {
+      comment_id: { type: 'string' }, reply: { type: 'string' }
+    }, ['comment_id']),
     aiToolDef('update_text', 'Update an existing text layer in place: text, font_size, font_family, color, bold, italic, align, x, y. x/y are the top-left of the text block (same convention as add_text). Re-renders the text layer and adds an undo step "AI: 修改文字".', {
       layer_id: { type: 'string', description: 'Text layer id from the document state. Omit for the active layer.' },
       name: { type: 'string', description: 'Text layer name (alternative to layer_id).' },
@@ -4655,10 +4759,62 @@
     let canvas;
     if (opts && opts.copyDoc) canvas = composeDoc(doc, doc.width, doc.height, { noPreview: true });
     else canvas = PS.createCanvas(doc.width, doc.height);
-    const layer = createLayer({ name: name || nextName(doc, '替换图片'), type: 'raster', canvas });
+    const layer = createLayer({
+      name: name || nextName(doc, '替换图片'),
+      type: 'raster',
+      canvas,
+      meta: opts && opts.meta ? opts.meta : null
+    });
     doc.layers.push(layer);
     doc.activeLayerId = layer.id;
     return layer;
+  }
+
+  function aiCandidateInfo(doc, candidate) {
+    const layer = doc.layers.find((l) => l.id === candidate.layer_id);
+    return {
+      candidate_id: candidate.id,
+      layer_id: candidate.layer_id,
+      name: candidate.name,
+      selected: Boolean(layer && layer.visible),
+      created_at: candidate.created_at,
+      source: candidate.source || 'ai',
+      model: candidate.model || null,
+      prompt: candidate.prompt || null,
+      seed: candidate.seed == null ? null : candidate.seed,
+      license: candidate.license || null,
+      duration_ms: candidate.duration_ms == null ? null : candidate.duration_ms,
+      width: doc.width,
+      height: doc.height
+    };
+  }
+
+  function aiRegisterCandidate(doc, layer, args, extra) {
+    args = args || {};
+    doc.candidates = Array.isArray(doc.candidates) ? doc.candidates : [];
+    const candidate = {
+      id: 'cand_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+      layer_id: layer.id,
+      name: String(args.name || layer.name || '候选方案').slice(0, 120),
+      created_at: new Date().toISOString(),
+      source: String(args.source || 'ai'),
+      model: args.model == null ? null : String(args.model).slice(0, 160),
+      prompt: args.prompt == null ? null : String(args.prompt).slice(0, 2000),
+      seed: args.seed == null ? null : args.seed,
+      license: args.license == null ? null : String(args.license).slice(0, 300),
+      duration_ms: args.duration_ms == null ? null : Number(args.duration_ms),
+      before_history_index: extra && extra.before_history_index != null ? extra.before_history_index : Math.max(0, doc.historyIndex - 1)
+    };
+    doc.candidates.push(candidate);
+    layer.meta = Object.assign({}, layer.meta || {}, {
+      candidate_id: candidate.id,
+      source: candidate.source,
+      model: candidate.model,
+      prompt: candidate.prompt,
+      seed: candidate.seed,
+      license: candidate.license
+    });
+    return candidate;
   }
 
   function aiReadImageAttachment(args) {
@@ -4675,6 +4831,103 @@
   const MCP_SNAPSHOT_LIMIT = 24;
   const mcpSnapshots = new Map();
   let mcpSnapshotSeq = 0;
+  const mcpEvidenceReports = new Map();
+  let mcpEvidenceSeq = 0;
+  const mcpToolTrace = [];
+  const MCP_TOOL_TRACE_LIMIT = 400;
+
+  function mcpHashableValue(value, depth) {
+    depth = depth || 0;
+    if (depth > 5) return '[depth-limit]';
+    if (value == null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      return typeof value === 'string' && value.length > 800 ? value.slice(0, 800) + '…' : value;
+    }
+    if (Array.isArray(value)) return value.slice(0, 60).map((v) => mcpHashableValue(v, depth + 1));
+    if (typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value).slice(0, 80)) {
+        if (/dataurl|data_url|_image/i.test(key)) { out[key] = '[binary-omitted]'; continue; }
+        out[key] = mcpHashableValue(value[key], depth + 1);
+      }
+      return out;
+    }
+    return String(value);
+  }
+
+  function mcpTraceStart(doc, name, args) {
+    return {
+      id: 'trace_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+      doc_id: doc.id,
+      tool: name,
+      args: mcpHashableValue(args || {}),
+      started_at: new Date().toISOString(),
+      started_ms: Date.now(),
+      history_before: doc.historyIndex
+    };
+  }
+
+  function mcpTraceFinish(entry, result) {
+    const doc = state.docs.find((d) => d.id === entry.doc_id);
+    const finished = Date.now();
+    const ok = !(result && result.ok === false);
+    const out = {
+      id: entry.id,
+      doc_id: entry.doc_id,
+      tool: entry.tool,
+      args: entry.args,
+      started_at: entry.started_at,
+      finished_at: new Date(finished).toISOString(),
+      duration_ms: Math.max(0, finished - entry.started_ms),
+      ok,
+      error: ok ? null : String((result && result.error) || 'failed').slice(0, 500),
+      history_before: entry.history_before,
+      history_after: doc ? doc.historyIndex : entry.history_before
+    };
+    mcpToolTrace.push(out);
+    if (mcpToolTrace.length > MCP_TOOL_TRACE_LIMIT) mcpToolTrace.shift();
+    return out;
+  }
+
+  function mcpBase64Bytes(dataUrl) {
+    const m = String(dataUrl || '').match(/^data:[^;,]+(?:;[^,]*)?;base64,(.*)$/s);
+    if (!m) return new Uint8Array();
+    const raw = atob(m[1]);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function mcpSha256DataUrl(dataUrl) {
+    const bytes = mcpBase64Bytes(dataUrl);
+    if (!bytes.length || !window.crypto || !window.crypto.subtle) return null;
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function mcpDiffHeatmapDataUrl(oldData, newData, width, height, threshold) {
+    const canvas = PS.createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(width, height);
+    const out = image.data;
+    for (let i = 0; i < width * height; i++) {
+      const p = i * 4;
+      const delta = Math.max(
+        Math.abs(oldData[p] - newData[p]),
+        Math.abs(oldData[p + 1] - newData[p + 1]),
+        Math.abs(oldData[p + 2] - newData[p + 2]),
+        Math.abs(oldData[p + 3] - newData[p + 3])
+      );
+      if (delta > threshold) {
+        const strength = Math.min(1, 0.28 + delta / 255 * 0.72);
+        out[p] = 255;
+        out[p + 1] = Math.round(48 * (1 - strength));
+        out[p + 2] = 30;
+        out[p + 3] = Math.round(255 * strength);
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
 
   function mcpSnapshotDoc(doc, label) {
     const id = 'snap_' + (++mcpSnapshotSeq);
@@ -4845,6 +5098,182 @@
     return Object.assign({ ok: true, width: doc.width, height: doc.height, against, snapshot_id: snapId, threshold }, d);
   }
 
+  function mcpReportEscape(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function mcpBuildEvidenceHtml(report, images) {
+    const rows = (items, cols) => items.length
+      ? '<table><thead><tr>' + cols.map((c) => '<th>' + mcpReportEscape(c.label) + '</th>').join('') + '</tr></thead><tbody>' +
+        items.map((item) => '<tr>' + cols.map((c) => '<td>' + mcpReportEscape(c.value(item)) + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table>'
+      : '<p class="muted">无记录</p>';
+    const assertions = report.assertions || [];
+    const calls = report.tool_calls || [];
+    return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>PhotoStudio 修改证据包</title><style>' +
+      ':root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#17191c;--muted:#667085;--line:#d9dde3;--accent:#2563eb;--bad:#d92d20;--good:#12805c}' +
+      '@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1b1e24;--ink:#f4f6f8;--muted:#9aa4b2;--line:#343944;--accent:#7aa7ff;--bad:#ff7b72;--good:#4ade80}}' +
+      'body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:0 auto;padding:32px 20px 60px}' +
+      'h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:28px 0 12px}.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}' +
+      '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.metric{padding:12px;border:1px solid var(--line);border-radius:10px}.metric strong{display:block;font-size:18px;margin-top:3px}' +
+      '.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.shot img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#8881}' +
+      'table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}th{color:var(--muted);font-weight:600}' +
+      '.ok{color:var(--good)}.bad{color:var(--bad)}code{word-break:break-all}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:0 6px 6px 0}' +
+      '</style></head><body><main>' +
+      '<h1>' + mcpReportEscape(report.title || 'PhotoStudio 修改证据包') + '</h1>' +
+      '<p class="muted">' + mcpReportEscape(report.created_at) + ' · ' + mcpReportEscape(report.id) + ' · schema ' + mcpReportEscape(report.schema_version) + '</p>' +
+      '<div class="card"><div class="grid">' +
+      '<div class="metric">尺寸<strong>' + report.document.width + ' × ' + report.document.height + '</strong></div>' +
+      '<div class="metric">改动像素<strong>' + report.diff.changed_pixels + '（' + (report.diff.changed_fraction * 100).toFixed(3) + '%）</strong></div>' +
+      '<div class="metric">最大通道差<strong>' + report.diff.max_delta + '</strong></div>' +
+      '<div class="metric">平均通道差<strong>' + report.diff.mean_delta + '</strong></div>' +
+      '</div><p>修改范围：' + (report.diff.bbox ? ('x=' + report.diff.bbox.x + ', y=' + report.diff.bbox.y + ', ' + report.diff.bbox.w + '×' + report.diff.bbox.h) : '无像素变化') + '</p>' +
+      '<p>Before SHA-256：<code>' + mcpReportEscape(report.before.sha256) + '</code><br>After SHA-256：<code>' + mcpReportEscape(report.after.sha256) + '</code></p></div>' +
+      '<h2>修改前后与热区</h2><div class="shots">' +
+      '<div class="shot"><strong>修改前</strong><img src="' + images.before + '" alt="修改前"></div>' +
+      '<div class="shot"><strong>修改后</strong><img src="' + images.after + '" alt="修改后"></div>' +
+      '<div class="shot"><strong>Diff 热区</strong><img src="' + images.diff + '" alt="Diff 热区"></div>' +
+      '</div>' +
+      '<h2>断言清单</h2><div class="card">' + (assertions.length ? assertions.map((a) => '<div class="' + (a.ok ? 'ok' : 'bad') + '">' + (a.ok ? '通过' : '失败') + ' · ' + mcpReportEscape(a.type) + '</div>').join('') : '<p class="muted">本次报告未附加断言；可用 photo_assert 后重新生成。</p>') + '</div>' +
+      '<h2>工具调用轨迹</h2><div class="card">' + rows(calls, [
+        { label: '工具', value: (c) => c.tool },
+        { label: '结果', value: (c) => c.ok ? '成功' : ('失败：' + (c.error || '')) },
+        { label: '耗时', value: (c) => c.duration_ms + ' ms' },
+        { label: '历史', value: (c) => c.history_before + ' → ' + c.history_after }
+      ]) + '</div>' +
+      '<h2>回滚</h2><div class="card"><p>' + mcpReportEscape(report.rollback.instructions || '') + '</p><p>可回滚历史索引：' + report.rollback.history_index + (report.rollback.snapshot_id ? (' · 快照：' + mcpReportEscape(report.rollback.snapshot_id)) : '') + '</p></div>' +
+      '</main></body></html>';
+  }
+
+  async function mcpCreateEvidenceReport(doc, args) {
+    args = args || {};
+    let beforeDoc = null, afterDoc = null;
+    let beforeHistory = null, afterHistory = null;
+    let beforeSnapshotId = null, afterSnapshotId = null;
+    if (args.before_snapshot) {
+      const snap = mcpSnapshots.get(String(args.before_snapshot));
+      if (!snap) return { ok: false, error: '找不到 before_snapshot：' + args.before_snapshot };
+      if (snap.docId !== doc.id) return { ok: false, error: 'before_snapshot 属于另一个文档。' };
+      if (snap.width !== doc.width || snap.height !== doc.height) return { ok: false, error: 'before_snapshot 与当前文档尺寸不同。' };
+      beforeDoc = mcpDocFromSnapshot(snap);
+      beforeHistory = snap.historyIndex;
+      beforeSnapshotId = snap.id;
+    }
+    if (args.after_snapshot) {
+      const snap = mcpSnapshots.get(String(args.after_snapshot));
+      if (!snap) return { ok: false, error: '找不到 after_snapshot：' + args.after_snapshot };
+      if (snap.docId !== doc.id) return { ok: false, error: 'after_snapshot 属于另一个文档。' };
+      if (snap.width !== doc.width || snap.height !== doc.height) return { ok: false, error: 'after_snapshot 与当前文档尺寸不同。' };
+      afterDoc = mcpDocFromSnapshot(snap);
+      afterHistory = snap.historyIndex;
+      afterSnapshotId = snap.id;
+    }
+    if (!beforeDoc) {
+      const step = args.history_step == null ? null : Math.max(0, Math.min(doc.history.length - 1, Math.round(Number(args.history_step))));
+      if (step != null && step > 0) {
+        beforeDoc = doc.history[step - 1].snapshot;
+        beforeHistory = step - 1;
+        if (!afterDoc) {
+          afterDoc = doc.history[step].snapshot;
+          afterHistory = step;
+        }
+      } else if (doc.historyIndex > 0) {
+        beforeDoc = doc.history[doc.historyIndex - 1].snapshot;
+        beforeHistory = doc.historyIndex - 1;
+        afterHistory = doc.historyIndex;
+      } else if (doc.savedEntry) {
+        beforeDoc = doc.savedEntry;
+        beforeHistory = 0;
+        afterHistory = doc.historyIndex;
+      } else {
+        return { ok: false, error: '没有可比较的历史状态。请先编辑文档，或传 before_snapshot。' };
+      }
+    }
+    if (!afterDoc) {
+      afterDoc = captureSnapshot(doc);
+      afterHistory = doc.historyIndex;
+    }
+    if (beforeDoc.width !== afterDoc.width || beforeDoc.height !== afterDoc.height) return { ok: false, error: '修改前后尺寸不同，当前证据包 v1 需要相同尺寸。' };
+    const threshold = Math.max(0, Math.min(255, Number(args.threshold == null ? 0 : args.threshold)));
+    const beforeCanvas = composeDoc(beforeDoc, beforeDoc.width, beforeDoc.height, { noPreview: true });
+    const afterCanvas = composeDoc(afterDoc, afterDoc.width, afterDoc.height, { noPreview: true });
+    const beforePng = beforeCanvas.toDataURL('image/png');
+    const afterPng = afterCanvas.toDataURL('image/png');
+    const beforeData = PS.readPixels(beforeCanvas).data;
+    const afterData = PS.readPixels(afterCanvas).data;
+    const diff = aiDiffImageData(beforeData, afterData, beforeDoc.width, beforeDoc.height, threshold);
+    const diffPng = mcpDiffHeatmapDataUrl(beforeData, afterData, beforeDoc.width, beforeDoc.height, threshold);
+    let assertions = [];
+    if (Array.isArray(args.assertions) && args.assertions.length) {
+      const temp = Object.assign({}, doc, afterDoc, {
+        id: doc.id,
+        name: doc.name,
+        filePath: doc.filePath,
+        history: afterHistory != null ? doc.history.slice(0, afterHistory + 1) : doc.history,
+        historyIndex: afterHistory != null ? Math.min(afterHistory, doc.history.length - 1) : doc.historyIndex
+      });
+      const ar = await aiAssertDoc(temp, { checks: args.assertions, rollback_on_fail: false });
+      assertions = Array.isArray(ar.checks) ? ar.checks : [];
+    } else if (Array.isArray(doc.lastAssertions) && doc.lastAssertions.length) {
+      assertions = doc.lastAssertions;
+    }
+    const traceStart = beforeHistory == null ? 0 : beforeHistory;
+    const traceEnd = afterHistory == null ? doc.historyIndex : afterHistory;
+    let calls = mcpToolTrace.filter((t) => t.doc_id === doc.id && t.history_after >= traceStart && t.history_before <= traceEnd);
+    if (!calls.length) calls = mcpToolTrace.filter((t) => t.doc_id === doc.id).slice(-40);
+    const id = 'evidence_' + (++mcpEvidenceSeq).toString(36) + '_' + Date.now().toString(36);
+    const report = {
+      schema_version: '1.0',
+      id,
+      created_at: new Date().toISOString(),
+      title: String(args.title || ('修改证据 · ' + (doc.name || '未命名'))).slice(0, 160),
+      document: {
+        name: doc.name || '未命名', file_path: doc.filePath || null,
+        width: beforeDoc.width, height: beforeDoc.height, color_space: 'sRGB'
+      },
+      before: {
+        sha256: await mcpSha256DataUrl(beforePng), snapshot_id: beforeSnapshotId,
+        history_index: beforeHistory, layer_count: beforeDoc.layers.length
+      },
+      after: {
+        sha256: await mcpSha256DataUrl(afterPng), snapshot_id: afterSnapshotId,
+        history_index: afterHistory, layer_count: afterDoc.layers.length
+      },
+      diff: Object.assign({ threshold }, diff),
+      tool_calls: calls.map((c) => Object.assign({}, c)),
+      assertions,
+      rollback: {
+        history_index: beforeHistory == null ? Math.max(0, doc.historyIndex - 1) : beforeHistory,
+        snapshot_id: beforeSnapshotId || null,
+        instructions: '使用 photo_restore_snapshot（有快照）或 photo_goto_history / photo_undo 回到 before 状态。'
+      },
+      environment: {
+        app_version: (window.photoStudio && window.photoStudio.version) || null,
+        platform: (window.photoStudio && window.photoStudio.platform) || 'unknown',
+        network_used: false
+      }
+    };
+    mcpEvidenceReports.set(id, { report, images: { before: beforePng, after: afterPng, diff: diffPng } });
+    while (mcpEvidenceReports.size > 12) mcpEvidenceReports.delete(mcpEvidenceReports.keys().next().value);
+    return { ok: true, report_id: id, report, export_hint: '调用 photo_export_report 可导出 JSON + HTML + 三张 PNG。' };
+  }
+
+  function mcpExportEvidence(reportId) {
+    const entry = mcpEvidenceReports.get(String(reportId || ''));
+    if (!entry) return { ok: false, error: '找不到 report_id：' + reportId };
+    return {
+      ok: true,
+      report_id: reportId,
+      filename: 'photostudio-evidence-' + reportId,
+      json: JSON.stringify(entry.report, null, 2),
+      html: mcpBuildEvidenceHtml(entry.report, entry.images),
+      images: entry.images
+    };
+  }
+
   async function aiOcrDataUrl(dataUrl, opts) {
     if (!window.photoStudio || typeof window.photoStudio.ocr !== 'function') throw new Error('当前运行环境没有 OCR 桥接。');
     const res = await window.photoStudio.ocr(Object.assign({ dataUrl }, opts || {}));
@@ -4931,6 +5360,7 @@
       const steps = Math.max(1, Math.min(doc.historyIndex, Number(args.rollback_steps) || 1));
       if (steps > 0) { gotoHistory(doc.historyIndex - steps); rolledBack = true; }
     }
+    doc.lastAssertions = results.map((r) => ({ type: r.type, ok: r.ok, detail: r.detail }));
     return { ok: failed === 0, passed, failed, total: results.length, checks: results, rolled_back: rolledBack, history_index: doc.historyIndex };
   }
 
@@ -5371,6 +5801,13 @@
     inspect(doc, args) { return aiInspectDoc(doc, args); },
     assert(doc, args) { return aiAssertDoc(doc, args); },
     diff(doc, args) { return aiDiffDoc(doc, args); },
+    edit_report(doc, args) { return mcpCreateEvidenceReport(doc, args); },
+    goto_history(doc, args) {
+      const index = Math.round(Number(args.history_index));
+      if (!Number.isFinite(index) || index < 0 || index >= doc.history.length) return { ok: false, error: 'history_index 超出范围。' };
+      gotoHistory(index);
+      return { ok: true, history_index: doc.historyIndex, history: doc.history.slice(0, doc.historyIndex + 1).map((h) => h.label) };
+    },
 
     update_text(doc, args) {
       const target = aiResolveLayer(doc, args, false);
@@ -5622,6 +6059,7 @@
 
     async replace_background(doc, args) {
       args = args || {};
+      const beforeHistory = doc.historyIndex;
       const selRes = aiSubjectSelection(doc, args);
       if (selRes.ok === false) return selRes;
       const inv = aiInvertMaskCanvas(selRes.selection.mask, doc.width, doc.height);
@@ -5646,12 +6084,16 @@
         bgHex = c.hex;
         const ctx = bg.getContext('2d'); ctx.fillStyle = bgHex; ctx.fillRect(0, 0, doc.width, doc.height);
       }
-      const layer = createLayer({ name: String(args.name || '新背景').slice(0, 60), type: 'raster', canvas: bg });
+      const layer = createLayer({
+        name: String(args.name || '新背景').slice(0, 60), type: 'raster', canvas: bg,
+        meta: { source: 'ai', model: args.model || null, prompt: args.prompt || null, seed: args.seed == null ? null : args.seed, license: args.license || null }
+      });
       doc.layers.unshift(layer);
       doc.activeLayerId = layer.id;
+      const candidate = aiRegisterCandidate(doc, layer, args, { before_history_index: beforeHistory });
       pushHistory('AI: 替换背景');
       aiAfterToolChange(); renderOptions();
-      return { ok: true, layer_id: layer.id, background: bgHex, image_background: Boolean(args._imageDataUrl), layers_masked: masked, history: 'AI: 替换背景' };
+      return { ok: true, layer_id: layer.id, candidate_id: candidate.id, background: bgHex, image_background: Boolean(args._imageDataUrl), layers_masked: masked, history: 'AI: 替换背景' };
     },
 
     async detect_text(doc, args) { return await aiDetectText(doc, args); },
@@ -6192,6 +6634,149 @@
       };
     },
 
+    async import_generated_layer(doc, args) {
+      let dataUrl = args._imageDataUrl || '';
+      if (!dataUrl && args.attachment_id) {
+        const att = aiFindAttachment(args.attachment_id);
+        if (att && att.kind === 'image') dataUrl = att.dataUrl || '';
+      }
+      if (!dataUrl) return { ok: false, error: '缺少生成图片：MCP 请传 image_path，内置助手请上传图片附件。' };
+      let img;
+      try { img = await loadImage(dataUrl); } catch (err) { return { ok: false, error: '生成图片无法解码：' + (err && err.message || err) }; }
+      const beforeHistory = doc.historyIndex;
+      const layer = aiAddImageLayer(doc, args.name || nextName(doc, 'AI 候选'), {
+        meta: { source: 'ai', model: args.model || null, prompt: args.prompt || null, seed: args.seed == null ? null : args.seed, license: args.license || null }
+      });
+      const x = Math.round(clamp(Number(args.x == null ? 0 : args.x), 0, doc.width));
+      const y = Math.round(clamp(Number(args.y == null ? 0 : args.y), 0, doc.height));
+      const width = Math.round(clamp(Number(args.width == null ? doc.width - x : args.width), 1, doc.width - x));
+      const height = Math.round(clamp(Number(args.height == null ? doc.height - y : args.height), 1, doc.height - y));
+      const fit = ['cover', 'contain', 'stretch'].includes(String(args.fit || '').toLowerCase()) ? String(args.fit).toLowerCase() : 'cover';
+      aiDrawImageInRect(layer.canvas.getContext('2d'), img, x, y, width, height, fit, Math.max(0, Number(args.radius) || 0), 'transparent');
+      const candidate = aiRegisterCandidate(doc, layer, args, { before_history_index: beforeHistory });
+      pushHistory('AI: 导入生成候选');
+      aiAfterToolChange(); renderOptions(); renderLayers();
+      return {
+        ok: true, candidate_id: candidate.id, layer_id: layer.id, name: layer.name,
+        candidate: aiCandidateInfo(doc, candidate), source: 'new_layer', original_pixels_untouched: true,
+        history: 'AI: 导入生成候选'
+      };
+    },
+
+    list_candidates(doc) {
+      return { ok: true, count: (doc.candidates || []).length, candidates: (doc.candidates || []).map((c) => aiCandidateInfo(doc, c)) };
+    },
+
+    select_candidate(doc, args) {
+      const candidates = doc.candidates || [];
+      const target = candidates.find((c) => (args.candidate_id && c.id === String(args.candidate_id)) || (args.layer_id && c.layer_id === String(args.layer_id)));
+      if (!target) return { ok: false, error: '找不到候选方案。先用 photo_list_candidates 查看 candidate_id。' };
+      for (const c of candidates) {
+        const layer = doc.layers.find((l) => l.id === c.layer_id);
+        if (layer) layer.visible = c.id === target.id;
+      }
+      const chosen = doc.layers.find((l) => l.id === target.layer_id);
+      if (!chosen) return { ok: false, error: '候选图层已不存在。' };
+      doc.activeLayerId = chosen.id;
+      pushHistory('AI: 选择候选');
+      aiAfterToolChange(); renderOptions(); renderLayers();
+      return { ok: true, selected: aiCandidateInfo(doc, target), candidates: candidates.map((c) => aiCandidateInfo(doc, c)) };
+    },
+
+    compare_candidates(doc) {
+      const candidates = doc.candidates || [];
+      if (!candidates.length) return { ok: false, error: '当前文档没有候选方案。' };
+      const candidateLayers = new Set(candidates.map((c) => c.layer_id));
+      const visibility = new Map(doc.layers.map((l) => [l.id, l.visible]));
+      for (const l of doc.layers) if (candidateLayers.has(l.id)) l.visible = false;
+      const baseCanvas = composeDoc(doc, doc.width, doc.height, { noPreview: true });
+      const baseData = PS.readPixels(baseCanvas).data;
+      const out = [];
+      for (const c of candidates) {
+        const layer = doc.layers.find((l) => l.id === c.layer_id);
+        if (!layer) continue;
+        layer.visible = true;
+        const canvas = composeDoc(doc, doc.width, doc.height, { noPreview: true });
+        const data = PS.readPixels(canvas).data;
+        layer.visible = false;
+        out.push(Object.assign(aiCandidateInfo(doc, c), {
+          diff: aiDiffImageData(baseData, data, doc.width, doc.height, 0)
+        }));
+      }
+      for (const l of doc.layers) if (visibility.has(l.id)) l.visible = visibility.get(l.id);
+      return { ok: true, count: out.length, base: { width: doc.width, height: doc.height }, candidates: out };
+    },
+
+    get_selection_context(doc) {
+      const layer = activeLayer(doc);
+      const sel = doc.selection && doc.selection.bounds ? doc.selection.bounds : null;
+      const selectedCandidate = (doc.candidates || []).find((c) => {
+        const l = doc.layers.find((x) => x.id === c.layer_id);
+        return l && l.visible;
+      }) || null;
+      return {
+        ok: true,
+        document: { id: doc.id, name: doc.name, width: doc.width, height: doc.height, history_index: doc.historyIndex },
+        selection: sel ? { x: sel.x, y: sel.y, w: sel.w, h: sel.h, kind: doc.selection.kind || 'rect' } : null,
+        active_layer: layer ? aiLayerInfo(layer, doc, doc.layers.indexOf(layer)) : null,
+        selected_candidate: selectedCandidate ? aiCandidateInfo(doc, selectedCandidate) : null,
+        visible_layers: doc.layers.filter((l) => l.visible).map((l) => ({ id: l.id, name: l.name, type: l.type })),
+        comments: (doc.comments || []).filter((c) => !c.resolved).map((c) => ({ ...c })),
+        suggested_actions: sel ? ['inspect', 'apply_adjustment', 'replace_text', 'add_mask', 'focus_region'] : ['set_selection', 'select_subject', 'get_document_state']
+      };
+    },
+
+    focus_region(doc, args) {
+      const x = Math.round(clamp(Number(args.x), 0, doc.width));
+      const y = Math.round(clamp(Number(args.y), 0, doc.height));
+      const w = Math.round(clamp(Number(args.width), 1, doc.width - x));
+      const h = Math.round(clamp(Number(args.height), 1, doc.height - y));
+      if (![x, y, w, h].every(Number.isFinite)) return { ok: false, error: 'focus_region 需要有效的 x/y/width/height。' };
+      const mask = PS.createSelectionMask(doc.width, doc.height, { kind: 'rect', x, y, w, h }, 0);
+      let sel = PS.selectionFromMask(mask);
+      if (sel) sel.kind = 'rect';
+      doc.selection = sel;
+      pushHistory('AI: 聚焦区域');
+      renderCanvas(); renderProperties(); updateStatus();
+      const msg = String(args.message || ('已定位到 ' + x + ',' + y + ' · ' + w + '×' + h)).slice(0, 160);
+      showToast(msg);
+      return { ok: true, region: { x, y, w, h }, message: msg, history: 'AI: 聚焦区域' };
+    },
+
+    add_comment(doc, args) {
+      const text = String(args.text || '').trim();
+      if (!text) return { ok: false, error: '评论内容不能为空。' };
+      const layer = args.layer_id ? doc.layers.find((l) => l.id === String(args.layer_id)) : null;
+      const comment = {
+        id: 'comment_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+        layer_id: layer ? layer.id : null,
+        x: Number.isFinite(Number(args.x)) ? Math.round(Number(args.x)) : null,
+        y: Number.isFinite(Number(args.y)) ? Math.round(Number(args.y)) : null,
+        text: text.slice(0, 2000),
+        author: args.author === 'agent' ? 'agent' : 'user',
+        created_at: new Date().toISOString(),
+        resolved: false,
+        replies: []
+      };
+      doc.comments = Array.isArray(doc.comments) ? doc.comments : [];
+      doc.comments.push(comment);
+      return { ok: true, comment: { ...comment }, count: doc.comments.length };
+    },
+
+    list_comments(doc) {
+      return { ok: true, count: (doc.comments || []).length, comments: (doc.comments || []).map((c) => ({ ...c, replies: (c.replies || []).map((r) => ({ ...r })) })) };
+    },
+
+    resolve_comment(doc, args) {
+      const comment = (doc.comments || []).find((c) => c.id === String(args.comment_id || ''));
+      if (!comment) return { ok: false, error: '找不到 comment_id：' + (args.comment_id || '') };
+      const reply = String(args.reply || '').trim();
+      if (reply) comment.replies = (comment.replies || []).concat([{ author: 'agent', text: reply.slice(0, 2000), created_at: new Date().toISOString() }]);
+      comment.resolved = true;
+      comment.resolved_at = new Date().toISOString();
+      return { ok: true, comment: { ...comment } };
+    },
+
     list_filters() {
       const ui = window.PhotoStudioFiltersUI;
       if (!ui || typeof ui.listTool !== 'function') return { ok: false, error: '滤镜模块未加载。' };
@@ -6218,11 +6803,26 @@
       if (!handler) return { ok: false, error: `未知工具 "${name}"。可用工具：${Object.keys(AI_TOOL_HANDLERS).join(', ')}。` };
       const doc = activeDoc();
       if (!doc) return { ok: false, error: "没有打开的文档。请先打开或新建文档。" };
+      const trace = mcpTraceStart(doc, name, args);
       const finish = (result) => { updateAiContext(); return aiIsPlainObject(result) ? result : { ok: true, result }; };
-      const out = handler(doc, args);
-      if (out && typeof out.then === 'function') {
-        return Promise.resolve(out).then(finish, (err) => ({ ok: false, error: "工具执行失败：" + (err && err.message ? err.message : String(err)) }));
+      let out;
+      try { out = handler(doc, args); }
+      catch (err) {
+        const failed = { ok: false, error: "工具执行失败：" + (err && err.message ? err.message : String(err)) };
+        mcpTraceFinish(trace, failed);
+        return failed;
       }
+      if (out && typeof out.then === 'function') {
+        return Promise.resolve(out).then((result) => {
+          mcpTraceFinish(trace, result);
+          return finish(result);
+        }, (err) => {
+          const failed = { ok: false, error: "工具执行失败：" + (err && err.message ? err.message : String(err)) };
+          mcpTraceFinish(trace, failed);
+          return failed;
+        });
+      }
+      mcpTraceFinish(trace, out);
       return finish(out);
     } catch (err) {
       return { ok: false, error: "工具执行失败：" + (err && err.message ? err.message : String(err)) };
@@ -8801,6 +9401,8 @@
 
   function mcpResetWorkspace() {
     mcpSnapshots.clear();
+    mcpEvidenceReports.clear();
+    mcpToolTrace.length = 0;
     state.docs = [];
     state.activeDocId = null;
     state.nextDocNum = 1;
@@ -8846,14 +9448,46 @@
       { name: 'photo_new_document', title: '新建文档', description: 'Create a new blank PhotoStudio document and make it active. width/height default 1600×1000 (1..8000); background "transparent" (default) or "white". Returns the document state including document_id.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, background: { type: 'string', enum: ['transparent', 'white'] } } } },
       { name: 'photo_close_document', title: '关闭文档', description: 'Close a document (document_id omitted = active document). Returns the number of documents left.', inputSchema: { type: 'object', properties: { document_id: { type: 'string' } } } },
       { name: 'photo_save_project', title: '保存 .pstudio 项目', description: 'Save the active document as a .pstudio project file at an absolute path (extension added if missing). Includes layers, text, masks, groups and history. Returns path and bytes.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
-      { name: 'photo_import_psd', title: '导入 PSD', description: 'Import a local Photoshop PSD file as a new layered PhotoStudio document. Uses ag-psd in the main process; each PSD layer becomes a raster layer (name, visibility, opacity, blend mode preserved; groups flattened in draw order). Returns document state and warnings.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
-      { name: 'photo_export_psd', title: '导出 PSD', description: 'Export the active document as a layered PSD file at an absolute path (ag-psd). Each raster/text/shape layer becomes a PSD layer with its pixel content; adjustment layers are skipped and reported in warnings.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
+      { name: 'photo_import_psd', title: '导入 PSD', description: 'Import a local Photoshop PSD file as a new layered PhotoStudio document. By default preserves the original structure (groups, text style, masks, adjustment layers, effects and blend modes) for fidelity export; pass preserve_structure:false for the legacy flattened import.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, preserve_structure: { type: 'boolean' } }, required: ['path'] } },
+      { name: 'photo_export_psd', title: '导出 PSD', description: 'Export the active document as a layered PSD file at an absolute path. An unedited PSD import preserves its original groups, text, masks, adjustment layers and effects; edited documents are flattened safely from current pixels. Pass preserve_structure:false to force flattening.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, preserve_structure: { type: 'boolean' } }, required: ['path'] } },
       { name: 'photo_apply_recipe', title: '应用配方', description: 'Apply a recipe to the active document. recipe is an object or a .psrecipe/.json path, or pass template_id. steps = [{tool:"photo_add_text", args:{...}}, ...] (photo_ prefix optional). Supports {{var}} substitution from vars. Stops on first error unless stop_on_error=false. Returns per-step results.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' } } } },
+      { name: 'photo_export_report', title: '导出修改证据包', description: 'Export a report created by photo_edit_report to a directory as report.json, self-contained report.html, before.png, after.png and diff.png. directory is an absolute directory path; name is optional.', inputSchema: { type: 'object', properties: { report_id: { type: 'string' }, directory: { type: 'string' }, name: { type: 'string' } }, required: ['report_id', 'directory'] } },
+      { name: 'photo_permission_status', title: '查看权限状态', description: 'Show the MCP permission mode (draft/approval/controlled/paused), allowed roots and active one-time approvals.', inputSchema: empty },
+      { name: 'photo_set_permission_mode', title: '设置权限模式', description: 'Set the MCP permission mode. draft (default) never overwrites the source file; approval requires one-time tokens; controlled restricts writes to roots; paused disables edits and writes.', inputSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['draft', 'approval', 'controlled', 'paused'] }, root: { type: 'string' }, roots: { type: 'array', items: { type: 'string' } } }, required: ['mode'] } },
+      { name: 'photo_approve_action', title: '批准一次操作', description: 'Create a one-time approval token for a specific MCP action and optional target path. Pass approval_token to that tool call.', inputSchema: { type: 'object', properties: { action: { type: 'string' }, path: { type: 'string' }, ttl_ms: { type: 'number' } }, required: ['action'] } },
+      { name: 'photo_search_tools', title: '搜索工具', description: 'Search the PhotoStudio MCP tool catalog by task, keyword, or UI action. Returns compact schemas plus readOnly/destructive/undoable/preconditions metadata.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'number' } }, required: ['query'] } },
+      { name: 'photo_get_guide', title: '获取任务指南', description: 'Return a task-specific tool sequence and safety loop for editing, evidence, batch, selection, recipes, privacy, compliance or RAW/PSD interop.', inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'] } },
       { name: 'photo_list_templates', title: '列出场景模板', description: 'List the built-in scene templates in app/recipes: template_id, name, description, step count and outputs. Use template_id with photo_apply_recipe or photo_batch_apply.', inputSchema: empty },
-      { name: 'photo_batch_apply', title: '批处理配方', description: 'Apply a recipe to many images and export results. Provide recipe (object/path) or template_id, plus inputs (absolute paths) or input_dir; output_dir required. Recipe outputs = [{suffix, width, height, fit}] makes one export per size; otherwise one export per input. name_template defaults "{{stem}}{{suffix}}"; format png or jpeg. Returns per-output results.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, inputs: { type: 'array', items: { type: 'string' } }, input_dir: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['png', 'jpeg'] }, name_template: { type: 'string' }, outputs: { type: 'array', items: { type: 'object' } }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' } }, required: ['output_dir'] } },
-      { name: 'photo_pick_best', title: 'AI 选最佳照片', description: 'Rank 2–30 local photos of the same scene or burst and say which one is best to keep. Fully local/offline analysis: sharpness (Laplacian variance), exposure, contrast, colourfulness, composition, noise, plus near-duplicate burst grouping (dHash). paths = absolute local image paths (PNG/JPG/WebP/GIF/BMP). Read-only: opens or changes no document. Returns best, ranking with per-photo scores, Chinese reasons/warnings, and similar groups.', inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: '2–30 absolute paths of local photos to compare.' }, similar_threshold: { type: 'number', description: 'Optional dHash Hamming distance 0..16 for near-duplicate grouping (default 6).' } }, required: ['paths'] } }
+      { name: 'photo_batch_apply', title: '批处理配方', description: 'Apply a recipe to many images as an observable task. Provide recipe (object/path) or template_id, plus inputs or input_dir; output_dir required. Returns per-output results and task_id; async:true returns immediately. Produces a portable before/after batch report by default.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, inputs: { type: 'array', items: { type: 'string' } }, input_dir: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['png', 'jpeg'] }, name_template: { type: 'string' }, outputs: { type: 'array', items: { type: 'object' } }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' }, async: { type: 'boolean' }, wait: { type: 'boolean' }, report: { type: 'boolean' } }, required: ['output_dir'] } },
+      { name: 'photo_task_list', title: '任务列表', description: 'List recent observable batch tasks with progress, status, output directory and artifacts.', inputSchema: empty },
+      { name: 'photo_task_status', title: '任务状态', description: 'Get a batch task state machine snapshot and per-item results.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
+      { name: 'photo_task_cancel', title: '取消任务', description: 'Cancel a batch task; queued items are skipped and the running item stops at the next safe point.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
+      { name: 'photo_task_pause', title: '暂停任务', description: 'Pause a batch task before the next queued item.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
+      { name: 'photo_task_resume', title: '继续任务', description: 'Resume a paused batch task.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
+      { name: 'photo_task_retry', title: '重试失败项', description: 'Reset failed/skipped batch items and run them again; supports wait:false for background retry.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, wait: { type: 'boolean' } }, required: ['task_id'] } },
+      { name: 'photo_batch_report', title: '导出批量报告', description: 'Return a batch task report or write a portable batch-report.html + batch-report.json + before/after assets folder to directory.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, directory: { type: 'string' } }, required: ['task_id'] } },
+      { name: 'photo_import_generated_layer', title: '导入 AI 生成图层', description: 'Import a generated image file as a new candidate layer without overwriting original pixels. Stores model, prompt, seed, duration and license metadata.', inputSchema: { type: 'object', properties: { image_path: { type: 'string' }, name: { type: 'string' }, model: { type: 'string' }, prompt: { type: 'string' }, seed: { type: 'number' }, license: { type: 'string' }, duration_ms: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' }, fit: { type: 'string', enum: ['cover', 'contain', 'stretch'] }, radius: { type: 'number' } }, required: ['image_path'] } },
+      { name: 'photo_list_candidates', title: '列出 AI 候选', description: 'List AI result candidates/layers for the active document with provenance and selection state.', inputSchema: empty },
+      { name: 'photo_select_candidate', title: '选择 AI 候选', description: 'Select one AI candidate by candidate_id or layer_id; hides other candidates and makes the chosen layer active.', inputSchema: { type: 'object', properties: { candidate_id: { type: 'string' }, layer_id: { type: 'string' } } } },
+      { name: 'photo_compare_candidates', title: '比较 AI 候选', description: 'Compare all AI candidates against the document with candidates hidden, returning diff metrics and bbox for each.', inputSchema: empty },
+      { name: 'photo_probe_raw_tools', title: '探测 RAW 工具', description: 'Probe local RawTherapee, dcraw, LibRaw raw-identify and RAWmakase executables. Returns versions, capabilities and installation guidance; never installs software.', inputSchema: empty },
+      { name: 'photo_import_raw', title: 'RAW 显影导入', description: 'Develop a camera RAW file through an installed local CLI and open the developed image in PhotoStudio. The original RAW is read-only; output defaults to a new *-developed file and is verified by format signature and SHA-256.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, tool: { type: 'string', enum: ['rawtherapee', 'dcraw', 'rawmakase'] }, tool_path: { type: 'string' }, output: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['tiff', 'png', 'jpeg'] }, profile: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, overwrite: { type: 'boolean' }, open: { type: 'boolean' } }, required: ['path'] } },
+      { name: 'photo_read_metadata', title: '读取 XMP/IPTC', description: 'Read rating, label, keywords, title, caption, location and other XMP/IPTC metadata from a sidecar or embedded JPEG/PNG XMP packet. Returns sanitized metadata, source and SHA-256.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, sidecar_path: { type: 'string' }, embedded_only: { type: 'boolean' } }, required: ['path'] } },
+      { name: 'photo_write_metadata', title: '写入 XMP/IPTC', description: 'Write XMP/IPTC metadata to a new sidecar or embed it in a JPEG copy. Preserves unknown existing fields; draft mode never overwrites the source or an existing target.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, metadata: { type: 'object' }, sidecar_path: { type: 'string' }, embed: { type: 'boolean' }, output: { type: 'string' }, overwrite: { type: 'boolean' } }, required: ['path', 'metadata'] } },
+      { name: 'photo_strip_metadata', title: '剥离隐私元数据', description: 'Write a privacy-cleaned JPEG/PNG copy with EXIF, GPS, XMP/IPTC, embedded thumbnails, comments and text chunks removed while preserving color profiles and image pixels. The original and its sidecar stay untouched.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, output: { type: 'string' }, overwrite: { type: 'boolean' } }, required: ['path'] } },
+      { name: 'photo_privacy_preview', title: '隐私预览', description: 'Preview which metadata fields would be removed before publishing. Accepts a metadata object or a local image path and returns a sanitized preview plus a risk summary.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, metadata: { type: 'object' } } } },
+      { name: 'photo_export_metadata_manifest', title: '导出选片清单', description: 'Write a Lightroom JSON or Capture One CSV manifest for selected photos, including ratings, color labels, keywords and captions.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, items: { type: 'array', items: { type: 'object' } }, paths: { type: 'array', items: { type: 'string' } }, format: { type: 'string', enum: ['json', 'lightroom-json', 'csv', 'capture-one'] }, overwrite: { type: 'boolean' } }, required: ['path'] } },
+      { name: 'photo_probe_generation', title: '探测生成后端', description: 'Probe a local or explicitly configured ComfyUI, Ollama, LM Studio or OpenAI-compatible image backend. Reports data path and license hints without echoing API keys.', inputSchema: { type: 'object', properties: { provider: { type: 'string', enum: ['comfyui', 'ollama', 'lmstudio', 'openai-compatible'] }, base_url: { type: 'string' }, api_key: { type: 'string' }, headers: { type: 'object' }, allow_network: { type: 'boolean' }, timeout_ms: { type: 'number' } }, required: ['provider'] } },
+      { name: 'photo_generate_layer', title: '调用生成模型', description: 'Call a configured ComfyUI, Ollama, LM Studio or OpenAI-compatible backend and import the result as a new candidate layer with provenance. Requires allow_network:true for remote endpoints; never overwrites original pixels.', inputSchema: { type: 'object', properties: { provider: { type: 'string', enum: ['comfyui', 'ollama', 'lmstudio', 'openai-compatible'] }, base_url: { type: 'string' }, api_key: { type: 'string' }, headers: { type: 'object' }, allow_network: { type: 'boolean' }, model: { type: 'string' }, prompt: { type: 'string' }, workflow: { type: 'object' }, image: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, steps: { type: 'number' }, seed: { type: 'number' }, output_path: { type: 'string' }, name: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, fit: { type: 'string', enum: ['cover', 'contain', 'stretch'] }, radius: { type: 'number' }, timeout_ms: { type: 'number' }, poll_interval_ms: { type: 'number' }, poll_timeout_ms: { type: 'number' } }, required: ['provider', 'prompt'] } },
+      { name: 'photo_validate_recipe', title: '校验配方', description: 'Validate and migrate a .psrecipe v1/v2 object or path. Returns normalized recipe, schema version, errors, warnings and declared variable references without executing it.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, strict: { type: 'boolean' }, runtime_variables: { type: 'array', items: { type: 'string' } } } } },
+      { name: 'photo_export_skill_pack', title: '导出技能包', description: 'Export a validated recipe as a portable skill pack with manifest, recipe, README, checklist, license, optional tutorial, examples and templates.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, output_dir: { type: 'string' }, id: { type: 'string' }, name: { type: 'string' }, version: { type: 'string' }, license: { type: 'string' }, description: { type: 'string' }, tutorial: { type: 'string' }, checklist: { type: 'array', items: { type: 'string' } }, examples: { type: 'array', items: { type: 'object' } }, templates: { type: 'array', items: { type: 'object' } }, overwrite: { type: 'boolean' } }, required: ['output_dir'] } },
+      { name: 'photo_validate_skill_pack', title: '校验技能包', description: 'Read and validate a local skill-pack directory or manifest object, including its recipe and every declared file.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, manifest: { type: 'object' }, files: { type: 'object' } } } },
+      { name: 'photo_pick_best', title: 'AI 选片 2.0', description: 'Rank 2–30 local photos with Selection v2: quality, face/eyes/expression, motion blur vs texture, exposure stops, noise, burst/exposure-bracket/HDR sequence protection, personal style learning, subject presets, blind review and XMP sidecar handoff. paths = absolute local paths. Read-only unless write_sidecar=true.', inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' } }, similar_threshold: { type: 'number' }, preset: { type: 'string', enum: ['portrait', 'event', 'landscape', 'wildlife', 'product'] }, faces: { type: 'object' }, metadata: { type: 'object' }, feedback: { type: 'array', items: { type: 'object' } }, style_weights: { type: 'object' }, blind: { type: 'boolean' }, blind_seed: { type: 'string' }, write_sidecar: { type: 'boolean' }, legacy: { type: 'boolean' } }, required: ['paths'] } }
     ];
-    const skip = new Set(['get_document_state', 'replace_region_with_image', 'replace_red_boxes_with_image']);
+    const skip = new Set([
+      'get_document_state', 'replace_region_with_image', 'replace_red_boxes_with_image',
+      'import_generated_layer', 'list_candidates', 'select_candidate', 'compare_candidates'
+    ]);
     const fromAi = AI_TOOLS.filter((t) => !skip.has(t.function.name)).map((t) => ({
       name: 'photo_' + t.function.name,
       title: 'PhotoStudio · ' + (AI_TOOL_LABELS[t.function.name] || t.function.name),
@@ -8929,10 +9563,18 @@
       doc.layers = layers;
       doc.activeLayerId = layers[layers.length - 1].id;
       doc.filePath = p.filePath || null;
+      doc.psdStructure = Array.isArray(p.structure) ? p.structure : null;
+      doc.psdFidelityReport = p.fidelityReport || null;
       resetHistory(doc, '打开 PSD');
       addDoc(doc);
       showToast('已导入 PSD“' + name + '” · ' + w + ' × ' + h + ' px · ' + layers.length + ' 个图层');
-      return Object.assign({ ok: true, document_id: doc.id, imported_psd: true }, aiDocState(doc));
+      return Object.assign({
+        ok: true,
+        document_id: doc.id,
+        imported_psd: true,
+        structure_preserved: Boolean(doc.psdStructure),
+        fidelity_report: doc.psdFidelityReport
+      }, aiDocState(doc));
     } catch (err) { return { ok: false, error: '无法导入 PSD：' + (err && err.message ? err.message : String(err)) }; }
   }
 
@@ -8951,7 +9593,21 @@
     if (!layers.length) return { ok: false, error: '没有可导出的图层。' };
     const warnings = [];
     if (skipped) warnings.push('已跳过 ' + skipped + ' 个调整图层（PSD 导出不包含调整图层）');
-    return { ok: true, width: doc.width, height: doc.height, resolution: doc.resolution || 300, layers, warnings };
+    const preserveStructure = Boolean(doc.psdStructure && !doc.dirty);
+    if (doc.psdStructure && doc.dirty) {
+      warnings.push('文档已在 PhotoStudio 中编辑，保真结构无法同步；本次将按当前可见像素展平导出。');
+    }
+    return {
+      ok: true,
+      width: doc.width,
+      height: doc.height,
+      resolution: doc.resolution || 300,
+      layers,
+      warnings,
+      preserveStructure,
+      structure: preserveStructure ? doc.psdStructure : null,
+      fidelityReport: doc.psdFidelityReport
+    };
   }
 
   window.PhotoStudioMcp = {
@@ -8969,7 +9625,8 @@
     openPsdDocument: mcpOpenPsdDocument,
     exportPsdPayload: mcpExportPsdPayload,
     bestPhotoAnalyze: bestPhotoAnalyzeItem,
-    bestPhotoRank: bestPhotoRankEntries
+    bestPhotoRank: bestPhotoRankEntries,
+    exportEvidence: mcpExportEvidence
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

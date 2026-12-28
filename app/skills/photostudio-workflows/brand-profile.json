@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "photostudio-starter",
+  "name": "PhotoStudio Starter Brand",
+  "palette": ["#FFFFFF", "#111111", "#D62828", "#F4F4F4"],
+  "fonts": {
+    "heading": ["PingFang SC", "Hiragino Sans GB"],
+    "body": ["PingFang SC", "Hiragino Sans GB"],
+    "all": []
+  },
+  "logo": {
+    "safeZonePercent": 5,
+    "minWidthPercent": 5,
+    "allowedPositions": ["top-left", "top-right", "bottom-left", "bottom-right"]
+  },
+  "forbidden": {
+    "words": ["全网最低", "绝对第一", "永久有效"],
+    "colors": ["#00FF00", "#FF00FF"]
+  },
+  "rules": {
+    "minContrast": 4.5,
+    "maxColors": 4,
+    "minFontSize": 16,
+    "maxFonts": 2,
+    "marginPercent": 3,
+    "paletteTolerance": 0.18
+  }
+}

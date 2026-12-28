@@ -1,0 +1,258 @@
+{
+  "at": "2026-12-28T14:53:13.226Z",
+  "passed": 50,
+  "failed": 0,
+  "total": 50,
+  "checks": [
+    {
+      "name": "photo_validate_recipe 接受 v2 配方",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_validate_recipe 返回步数",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_validate_recipe 迁移 v1 到 v2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_validate_recipe 返回迁移提示",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_apply_recipe 支持 WorkflowPack 通用断言",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "通用断言读取 steps.0.ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "通用断言通过计数",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "通用断言失败会令配方失败",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "通用断言失败触发 rollback",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rollback 确实调用 photo_restore_snapshot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overwrite:false 会拒绝覆盖已有输出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "被拒绝的导出没有调用渲染器",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_write_metadata 写入新 sidecar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_read_metadata 读回 sidecar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_read_metadata 读回 rating",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_read_metadata 返回图片 SHA-256",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_privacy_preview 成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_privacy_preview 识别位置敏感字段",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_privacy_preview 移除位置字段",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_strip_metadata 写入新图片",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_strip_metadata 剥离 EXIF",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_strip_metadata 剥离注释",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_strip_metadata 保留原图",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "默认拒绝覆盖已有隐私副本",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "draft 模式仍拒绝 overwrite:true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approval 模式一次性 token 可覆盖输出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "一次性审批 token 不能重复使用",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_export_metadata_manifest 写出 Lightroom JSON",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest 保留选片 rating",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_export_skill_pack 导出技能包",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "技能包包含 recipe 与 manifest",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_validate_skill_pack 读回并验证目录",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "技能包默认拒绝覆盖已有目录文件",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_import_raw 调用本地 RAW CLI",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_import_raw 生成 PNG",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_import_raw 自动打开输出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_import_raw 保持原 RAW 不变",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_probe_generation 探测本机 LM Studio",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_probe_generation 返回模型",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_generate_layer 生成并导入候选图层",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "生成结果作为候选而非覆盖原图",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "生成结果落盘且带哈希",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "远程生成端点默认被拒绝",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "拒绝原因提示数据离开本机",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "测试 PSD 准备完成",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_import_psd 保真读取成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_import_psd 默认传递 structure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_export_psd 保真导出成功",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_export_psd 返回 preserved 模式",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保真导出可再次读回",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

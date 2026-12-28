@@ -6,10 +6,11 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-2f7cf6)](#platforms)
-[![MCP: 55 tools](https://img.shields.io/badge/MCP-55%20tools-8b5cf6)](MCP.md)
+[![MCP: 91 tools](https://img.shields.io/badge/MCP-91%20tools-8b5cf6)](MCP.md)
 [![CI](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/ci.yml)
+[![Windows CI](https://github.com/sungwsx/photostudio/actions/workflows/windows.yml/badge.svg)](https://github.com/sungwsx/photostudio/actions/workflows/windows.yml)
 
-PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **55 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
+PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Photoshop 风格图像编辑器：有真实的图层、选区、画笔、文字、形状、调整和历史记录；同时把同一套画布能力暴露成 **91 个 MCP 工具**，让豆包、Claude Desktop、Cursor、Codex 等 Agent 在对话里直接打开、编辑、验证、导出本地图片。
 
 > 不是 Photoshop 的替代品，也不是图像生成器——它是一个**本地优先、可被 Agent 操作的图像工作台**。  
 > 中文主用户界面；本仓库同时提供 [English README](README.en.md) 和完整中文[使用手册](USER_MANUAL.html)。
@@ -19,7 +20,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 ## 为什么值得看
 
 - **真的能编辑，不是只回一张图。** 图层、选区、画笔 / 橡皮 / 油漆桶、文字、矩形 / 椭圆、6 种调整、40 步历史、PNG / JPG 导出、`.pstudio` 项目格式。
-- **Agent 原生。** `--mcp` 启动 stdio MCP server，**55 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
+- **Agent 原生。** `--mcp` 启动 stdio MCP server，**91 个 `photo_*` 工具**；另有 `--mcp-http` 本机 loopback Streamable HTTP。工具调用真实改动画布；隐藏窗口、无内嵌模型、无网络。
 - **可验证的编辑。** 文档状态给出每层 bbox 与完整文字样式；`photo_snapshot` → 修改 → `photo_inspect` / `photo_assert` / `photo_diff`，断言失败可自动回滚。不是「改完说好了」，是「验过才算好」。
 - **本地智能。** 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；本地主体选择、移除 / 替换背景；PSD 导入导出。全部在本机完成。
 - **非破坏编辑。** 调整图层、图层蒙版、图层组；改完随时隐藏、调不透明度或再编辑。
@@ -51,7 +52,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **自动更新**：启动约 8 秒后静默检查 GitHub Releases（`sungwsx/photostudio`），也可「帮助 → 检查更新…」手动检查；下载进度、`SHA256SUMS.txt` 校验，macOS 退出后替换 `.app` 并重启、Windows 退出后解压替换并重启；支持「跳过此版本」。
 - **AI 选最佳照片**：一次选 2–30 张同场景照片，本机六项评分排序 + 中文理由 / 警告 + 连拍相似分组；可选本机 Magpie「AI 精排」（离线自动降级）；MCP `photo_pick_best`。
 - **滤镜库**：25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），实时预览、0–100 强度、当前 / 所有图层，或保存为非破坏滤镜调整图层；MCP `photo_list_filters` / `photo_apply_filter`。
-- 工具总数：MCP **55 个**（`photo_*`）、内置 AI 助手 **39 个**；`docs/VERIFICATION-1.1.md` 与 [CHANGELOG.md](CHANGELOG.md) 记录完整清单与测试结果。
+- 工具总数：MCP **91 个**（`photo_*`，含证据包/权限/任务/工具发现/配方 2.0/选片 2.0/RAW·元数据·生成桥接）、内置 AI 助手 **39 个**；`docs/VERIFICATION-1.1.md` 与 [CHANGELOG.md](CHANGELOG.md) 记录完整清单与测试结果。
 
 ## 1.1.0 新增：可验证的 Agent 编辑
 
@@ -115,7 +116,7 @@ cd app && npm run mcp
 }
 ```
 
-豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、55 个工具、返回格式见 [MCP.md](MCP.md)。  
+豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、91 个工具、返回格式见 [MCP.md](MCP.md)。  
 也可以用本机 HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅 loopback）。App 右上角 **接入 MCP** 有各客户端向导。
 
 ### 3）配方 / 批处理
@@ -148,7 +149,7 @@ cd app && npm run mcp
 | 本地智能 | 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；主体选择、移除背景、替换背景 |
 | PSD | 导入 / 导出分层 PSD（RGB 8-bit 普通图层；组展平，文字转栅格） |
 | 配方 / 批处理 | `.psrecipe`、6 个场景模板、`photo_apply_recipe` / `photo_batch_apply`、`--batch` CLI |
-| MCP | 55 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
+| MCP | 91 个 `photo_*` 工具；stdio + 本机 loopback Streamable HTTP（`--mcp-http`）；App 内接入向导 |
 | 自动更新 | 检查 GitHub Releases 最新版本（semver 比较）、按平台 / 架构选包、系统代理下载、自动重试、`SHA256SUMS.txt` 校验、校验后询问是否重启安装；可“跳过此版本” |
 
 ## 安装 / 运行
@@ -161,7 +162,7 @@ cd app && npm run mcp
 - Windows 10/11 x64：`PhotoStudio-1.3.1-win-x64.zip`
 - 旧版仍在 [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0)、[v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)、[v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
-> Windows 包是从 macOS 交叉构建的，**尚未在 Windows 实机验证**；首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
+> Windows 包仍是从 macOS 交叉构建的，但已新增 **Windows CI（`windows.yml`，`windows-latest`）与本机冒烟脚本 `scripts/windows-smoke.ps1`**；首次真机运行结果待补（见 [docs/VERIFICATION-WINDOWS.md](docs/VERIFICATION-WINDOWS.md)）。首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
 
 打包版内置更新器：启动约 8 秒后自动检查一次（可在“帮助 → 检查更新…”手动检查），发现可安装的新版本后会通过系统代理在后台下载；`SHA256SUMS.txt` 校验通过后才弹窗询问是否“重启并安装”，确认前不会退出或替换应用。“稍后重启”会保留已下载安装包，“跳过此版本”会被记住。更新器只在主进程访问 GitHub，渲染层不发起任何网络请求；`npm start` 开发模式下只下载校验并提示，不会替换应用。
 
@@ -281,7 +282,7 @@ app/                  Electron 应用
 tests/                Playwright / Electron E2E + fixtures + results
 review/               README / 手册截图
 USER_MANUAL.*         中文使用手册（MD / HTML / PDF）
-MCP.md                MCP 协议、55 工具、验证
+MCP.md                MCP 协议、91 工具、验证
 RECIPES.md            配方 / 批处理 / 场景模板
 DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
@@ -298,7 +299,7 @@ scripts/              仓库检查脚本
 - 主体选择是边界颜色 flood fill（不是神经抠图）：干净背景的商品图最好，复杂照片需手动选区 / 橡皮。
 - 调整图层作用于其下所有图层；暂不支持调整图层专属蒙版 / 剪贴；图层组为单层分组，不支持嵌套。
 - AI 助手只调用编辑工具，不生成新画面；每轮最多 20 次工具调用。
-- Windows 包为交叉构建、未在 Windows 实机测试；macOS 包为 Intel x64（Apple Silicon 需 Rosetta 2）。
+- Windows 包为交叉构建；已加 Windows CI（`windows.yml`）+ 本机冒烟脚本，真机结果待补（[docs/VERIFICATION-WINDOWS.md](docs/VERIFICATION-WINDOWS.md)）；macOS 包为 Intel x64（Apple Silicon 需 Rosetta 2）。
 - MCP HTTP 为 loopback-only、POST-only（不提供 SSE GET 流）；同一时间一个工作区。
 - 自动更新：开发模式（`npm start`）只下载校验并提示，不替换应用；发布缺少 `SHA256SUMS.txt` 时拒绝自动安装；DMG 需手动拖入“应用程序”；Windows 更新助手与 Windows 包一样尚未在 Windows 实机验证。v1.3.0 及更早版本自带旧更新器，在受本机 DNS / 代理影响的机器上无法自更新，需要手动安装一次 v1.3.1；系统代理完全不可用或 GitHub 被封时，v1.3.1 仍会失败，但会给出中文提示与重试 / 发布页入口。
 - 关闭标签页 / 退出不会弹保存确认，也没有自动保存。
@@ -320,7 +321,7 @@ scripts/              仓库检查脚本
 ## 文档
 
 - [使用手册 · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf)
-- [MCP.md](MCP.md) — 协议、55 个工具、验证
+- [MCP.md](MCP.md) — 协议、91 个工具、验证
 - [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 自动更新修复验证证据
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 功能验证证据

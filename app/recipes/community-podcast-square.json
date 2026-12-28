@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "name": "社区 · 播客方形封面",
+  "description": "输出 3000×3000 播客封面，包含可替换标题、期数和强调色。",
+  "author": "PhotoStudio Community",
+  "license": "MIT",
+  "tags": ["podcast", "cover", "square"],
+  "vars": {
+    "title": "镜头之后",
+    "episode": "EP. 01",
+    "accent": "#f97316"
+  },
+  "steps": [
+    {
+      "tool": "photo_add_shape",
+      "args": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "width": "{{doc_width}}",
+        "height": "{{doc_height}}",
+        "fill": "#111827",
+        "name": "封面底板"
+      }
+    },
+    {
+      "tool": "photo_add_shape",
+      "args": {
+        "kind": "rect",
+        "x": 180,
+        "y": 2100,
+        "width": 760,
+        "height": 24,
+        "fill": "{{accent}}",
+        "name": "强调线"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{episode}}",
+        "align": "left",
+        "x": 180,
+        "y": 420,
+        "font_size": 96,
+        "bold": true,
+        "color": "{{accent}}",
+        "name": "期数"
+      }
+    },
+    {
+      "tool": "photo_add_text",
+      "args": {
+        "text": "{{title}}",
+        "align": "left",
+        "x": 180,
+        "y": 1320,
+        "font_size": 220,
+        "bold": true,
+        "color": "#ffffff",
+        "name": "节目名"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "suffix": "_3000x3000",
+      "width": 3000,
+      "height": 3000,
+      "fit": "stretch"
+    }
+  ]
+}
