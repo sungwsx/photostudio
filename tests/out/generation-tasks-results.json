@@ -1,0 +1,148 @@
+{
+  "at": "2026-12-28T15:09:00.794Z",
+  "passed": 28,
+  "failed": 0,
+  "total": 28,
+  "checks": [
+    {
+      "name": "edit plan keeps doc size and includes user prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "inpaint plan embeds bbox and region-only instruction",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "inpaint without bbox is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove_object plan uses removal instruction + bbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove_object without prompt uses default prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "outpaint expands target size (25% per side)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "upscale doubles target size with default prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown task is rejected with task list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "inpaint with empty prompt warns + default prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "normalizeBbox clamps out-of-range values",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "normalizeBbox accepts width/height aliases",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "normalizeBbox rejects invalid boxes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "multiModelTargets accepts 2 targets",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single target is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "models shorthand expands to targets",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "missing model for ollama is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown provider is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "more than 6 targets is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diffCandidate computes changed pixels + bbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "identical candidate has zero diff",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "different-size candidate reports size_changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runMultiModel: 2 good targets succeed, 2 bad targets fail gracefully",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "good targets return artifacts + safety + summary",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "model-b returns a different image (green vs red)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "broken target reports HTTP error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline target reports connection error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runMultiModel ok=false when every target fails",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "taskGuidance lists all 5 tasks + loop",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

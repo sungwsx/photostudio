@@ -35,6 +35,7 @@ jobs:
         run: |
           set -e
           for t in test-platform test-compliance test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
+          for t in test-platform test-generation-tasks test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
             echo "== $t"
             node "tests/$t.mjs"
           done
@@ -91,6 +92,8 @@ jobs:
         run: node tests/e2e_mcp.mjs
       - name: Compliance MCP E2E (e-commerce main image check + one-click fix)
         run: node tests/e2e_mcp_compliance.mjs
+      - name: Generation tasks MCP E2E (multi-model candidates + inpaint/remove/outpaint/upscale)
+        run: node tests/e2e_mcp_generation_tasks.mjs
       - name: MCP feature E2E (verification, P0/P1/P2 tools, recipes, batch)
         run: node tests/e2e_mcp_v11.mjs
       - name: MCP loopback HTTP E2E

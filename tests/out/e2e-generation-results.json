@@ -1,0 +1,108 @@
+{
+  "at": "2026-12-28T15:09:00.338Z",
+  "passed": 20,
+  "failed": 0,
+  "total": 20,
+  "checks": [
+    {
+      "name": "initialize succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools/list includes generation task tools",
+      "ok": true,
+      "detail": "photo_import_generated_layer,photo_generate_layer,photo_edit_generate,photo_generate_candidates"
+    },
+    {
+      "name": "tools/list keeps generation bridge tools",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "probe detects local mock models",
+      "ok": true,
+      "detail": "{\"ok\":true,\"provider\":\"openai-compatible\",\"label\":\"OpenAI-compatible endpoint\",\"endpoint\":\"http://127.0.0.1:55277/v1/models\",\"status\":200,\"available\":true,\"models\":[\"model-a\",\"model-b\"],\"modelCount\":2"
+    },
+    {
+      "name": "open fixture document",
+      "ok": true,
+      "detail": "{\"ok\":true,\"document_id\":\"doc_4\",\"file_path\":\"<repo>/tests/out/e2e-generation/doc.png\",\"history\":[\"打开图片\"],\"history_index\":0,\"name\":\"doc\",\"width\":400,\"height\":300,\"zoom\":2.52,\"active_layer_id\":\"layer_5\",\"layers\":[{\"id\":\"layer_5\",\"name\":\"背景\",\"type\":\"image\","
+    },
+    {
+      "name": "multi-model generation succeeds for both models",
+      "ok": true,
+      "detail": "{\"ok\":true,\"prompt\":\"把背景换成纯色\",\"total\":2,\"succeeded\":2,\"failed\":0,\"results\":[{\"name\":\"Model A\",\"provider\":\"openai-compatible\",\"model\":\"model-a\",\"ok\":true,\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"output_path\":\"<tmp>/photostudio-gen-4931-e1b7"
+    },
+    {
+      "name": "both candidates get ids + output files",
+      "ok": true,
+      "detail": "[{\"ok\":true,\"c\":\"cand_my7ex9qp_176kf\",\"l\":\"layer_6\"},{\"ok\":true,\"c\":\"cand_my7ex9sb_l6nny\",\"l\":\"layer_7\"}]"
+    },
+    {
+      "name": "comparison table has per-candidate diff metrics",
+      "ok": true,
+      "detail": "[{\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"provider\":\"openai-compatible\",\"model\":\"model-a\",\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"size_changed\":false},{\"candidate_id\":\"cand_my7ex9sb_l6nny\",\"layer_id\":\"layer_7\",\"provider\":\"openai-compatible\",\"model\":\"model-b\",\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"size_changed\":false}]"
+    },
+    {
+      "name": "candidates differ from each other (red vs green)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_list_candidates lists the 2 new candidates",
+      "ok": true,
+      "detail": "{\"count\":2}"
+    },
+    {
+      "name": "photo_select_candidate selects one candidate",
+      "ok": true,
+      "detail": "{\"ok\":true,\"selected\":{\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"name\":\"model-a 候选\",\"selected\":true,\"created_at\":\"2026-12-28T15:08:59.665Z\",\"source\":\"ai\",\"model\":\"model-a\",\"prompt\":\"把"
+    },
+    {
+      "name": "photo_compare_candidates compares candidates",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":2,\"base\":{\"width\":400,\"height\":300},\"candidates\":[{\"candidate_id\":\"cand_my7ex9qp_176kf\",\"layer_id\":\"layer_6\",\"name\":\"model-a 候选\",\"selected\":false,\"created_at\":\"2026-12-28T15:08:59.6"
+    },
+    {
+      "name": "photo_edit_generate remove_object succeeds",
+      "ok": true,
+      "detail": "{\"ok\":true,\"task\":\"remove_object\",\"label\":\"移除物体（remove_object）\",\"plan\":{\"ok\":true,\"task\":\"remove_object\",\"label\":\"移除物体（remove_object）\",\"prompt\":\"移除指定区域内的物体，并用与周围自然一致的背景/纹理填充。 目标区域 bbox：x=20, y=20, w=120, h=80（画布 400×300）。 去掉水印\",\"user_prompt\":\"去掉水印\",\"width\":400,\"height\":300,\"bbox\":{\"x\":20,\"y\":20,\"w\":"
+    },
+    {
+      "name": "edit plan embeds task prefix + bbox in the prompt",
+      "ok": true,
+      "detail": "移除指定区域内的物体，并用与周围自然一致的背景/纹理填充。 目标区域 bbox：x=20, y=20, w=120, h=80（画布 400×300）。 去掉水印"
+    },
+    {
+      "name": "edit returns diff metrics vs the document",
+      "ok": true,
+      "detail": "{\"width\":400,\"height\":300,\"size_changed\":false,\"changed_pixels\":120000,\"changed_fraction\":1,\"bbox\":{\"x\":0,\"y\":0,\"w\":400,\"h\":300},\"max_delta\":200,\"mean_delta\":200}"
+    },
+    {
+      "name": "original document size is unchanged after generated edits",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "inpaint without bbox is rejected with a clear error",
+      "ok": true,
+      "detail": "inpaint 需要 bbox（{x,y,w,h}，文档像素），例如 { \"x\": 100, \"y\": 80, \"w\": 240, \"h\": 120 }。"
+    },
+    {
+      "name": "one failing model does not lose the other candidate",
+      "ok": true,
+      "detail": "[{\"ok\":false,\"err\":\"{\\\"error\\\":\\\"mock failure\\\"}\"},{\"ok\":true}]"
+    },
+    {
+      "name": "remote endpoints are blocked without allow_network",
+      "ok": true,
+      "detail": "{\"ok\":false,\"error\":\"该端点位于网络地址（203.0.113.10），请求会离开本机。请确认后显式传入 allow_network:true。\",\"safety\":{\"local\":false,\"dataPath\":\"网络端点（203.0.113.10:1234）\",\"privacyNotice\":\"请求会离开本机并发送到该网络端点；请确认服务条款与数据合规。\",\"licenseHint\":\"端点与模型由用户配置；请自行核对服务条款、数据路径和模型许可证\"}}"
+    },
+    {
+      "name": "upscale plan targets 2x dimensions",
+      "ok": true,
+      "detail": "{\"ok\":true,\"task\":\"upscale\",\"label\":\"超分放大（upscale）\",\"plan\":{\"ok\":true,\"task\":\"upscale\",\"label\":\"超分放大（upscale）\",\"prompt\":\"对图片做超分辨率放大与细节增强，保持内容、颜色与构图完全一致，不要新增物体。 目标输出尺寸 800×600。 超分辨率放大并增强细节\",\"user_prompt\":\"\",\"width\":800,\"height\":600,\"bbox\":nu"
+    }
+  ]
+}

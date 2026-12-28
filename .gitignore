@@ -30,6 +30,7 @@ coverage/
 # 1.1.0 generated test artefacts (result JSONs stay tracked as evidence)
 tests/out/e2e-v11/
 tests/out/e2e-compliance/
+tests/out/e2e-generation/
 tests/out/batch-cli/
 tests/out/psd-*.psd
 tests/out/ocr-test-*.png
