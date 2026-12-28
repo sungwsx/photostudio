@@ -1,0 +1,128 @@
+{
+  "at": "2026-12-28T15:13:54.344Z",
+  "passed": 24,
+  "failed": 0,
+  "total": 24,
+  "checks": [
+    {
+      "name": "initialize succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tools/list includes annotation + privacy tools",
+      "ok": true,
+      "detail": "photo_privacy_preview,photo_detect_annotations,photo_apply_annotations,photo_privacy_audit,photo_privacy_redact"
+    },
+    {
+      "name": "tools/list keeps existing tools",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open annotated fixture",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "detects the red and green boxes",
+      "ok": true,
+      "detail": "[{\"color\":\"red\",\"color_name\":\"红\",\"kind\":\"box\",\"bbox\":{\"x\":20,\"y\":20,\"w\":100,\"h\":60},\"inner\":{\"x\":24,\"y\":24,\"w\":92,\"h\":52},\"pixels\":1216,\"perimeter_hit\":1,\"number\":null,\"id\":\"a1\"},{\"color\":\"green\",\"color_name\":\"绿\",\"kind\":\"box\",\"bbox\":{\"x\":200,\"y\":20,\"w\":80,\"h\":50},\"inner\":{\"x\":203,\"y\":23,\"w\":74,\"h\":44},\"pixels\":744,\"perimeter_hit\":1,\"number\":null,\"id\":\"a2\"}]"
+    },
+    {
+      "name": "inner rects computed (border inset)",
+      "ok": true,
+      "detail": "[{\"x\":24,\"y\":24,\"w\":92,\"h\":52},{\"x\":203,\"y\":23,\"w\":74,\"h\":44}]"
+    },
+    {
+      "name": "guidance returned (colors/actions/selectors)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replace action succeeds for green box",
+      "ok": true,
+      "detail": "{\"ok\":true,\"detected\":2,\"applied\":1,\"failed\":0,\"skipped\":[],\"results\":[{\"annotation_id\":\"a2\",\"color\":\"green\",\"action\":\"replace\",\"target\":{\"x\":203,\"y\":23,\"w\":74,\"h\":44},\"tool\":\"photo_replace_region_with_image\",\"ok\":true,\"result\":{\"layer_id\":\"layer_6\",\"history\":\"AI: 替换区域图片\"}}],\"annotations\":[{\"color\":"
+    },
+    {
+      "name": "green box interior now shows the replacement color",
+      "ok": true,
+      "detail": "150,60,200,255"
+    },
+    {
+      "name": "red box is untouched by the replace action",
+      "ok": true,
+      "detail": "220,40,40,255"
+    },
+    {
+      "name": "redact action succeeds for red box",
+      "ok": true,
+      "detail": "{\"ok\":true,\"detected\":3,\"applied\":1,\"failed\":0,\"skipped\":[],\"results\":[{\"annotation_id\":\"a1\",\"color\":\"red\",\"action\":\"redact\",\"target\":{\"x\":24,\"y\":24,\"w\":92,\"h\":52},\"tool\":\"photo_redact_sensitive\",\"ok\":true,\"result\":{\"layer_id\":\"layer_7\",\"redacted\":1,\"history\":\"AI: 隐私打码\"}}],\"annotations\":[{\"color\":\"r"
+    },
+    {
+      "name": "red box interior was pixelated (pixel value changed)",
+      "ok": true,
+      "detail": "before=20,20,20,255 after=130,130,130,255"
+    },
+    {
+      "name": "red box outer border and green replacement remain",
+      "ok": true,
+      "detail": "220,40,40,255 | 150,60,200,255 | 250,250,250,255"
+    },
+    {
+      "name": "write metadata sidecar",
+      "ok": true,
+      "detail": "{\"ok\":true,\"imagePath\":\"<repo>/tests/out/e2e-annotations/annotated.png\",\"path\":\"<repo>/tests/o"
+    },
+    {
+      "name": "privacy audit detects metadata risks",
+      "ok": true,
+      "detail": "[\"embedded_metadata\",\"gps_location\",\"author\",\"metadata_description\",\"metadata_keywords\"]"
+    },
+    {
+      "name": "privacy audit gives a score below 100 and suggestions",
+      "ok": true,
+      "detail": "{\"score\":48,\"suggestions\":[\"用 photo_strip_metadata 剥离 XMP/元数据（输出到新文件，原图不动）。\",\"未提供 OCR 文本：先运行 photo_detect_text 再体检，可覆盖图片内文字风险。\"]}"
+    },
+    {
+      "name": "privacy audit writes an HTML report",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit response does not inline the whole HTML",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacy redact succeeds and improves the score",
+      "ok": true,
+      "detail": "{\"ok\":true,\"before\":48,\"after\":100}"
+    },
+    {
+      "name": "metadata-stripped file exists and no metadata remains",
+      "ok": true,
+      "detail": "{\"stripped\":{\"path\":\"<repo>/tests/out/e2e-annotations/fixture-privacy.png\",\"bytes\":3467,\"stripped\":[],\"sha256\":\"f33fa0d46e51056911bdefe3ce38429a55174859142041f7264879fc1d9f434f\"},\"src\":\"n"
+    },
+    {
+      "name": "after-audit has no metadata risks left",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "redact returns actions + output path + html report",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source fixture is untouched (original metadata sidecar still exists)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit of stripped file is safe (metadata none)",
+      "ok": true,
+      "detail": "{\"score\":100,\"risks\":[]}"
+    }
+  ]
+}

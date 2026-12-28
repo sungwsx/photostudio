@@ -35,6 +35,8 @@ jobs:
           node tests/test-platform.mjs
           node tests/test-compliance.mjs
           node tests/test-generation-tasks.mjs
+          node tests/test-annotation-v2.mjs
+          node tests/test-privacy-audit.mjs
           node tests/test-p1.mjs
           node tests/test-interop.mjs
           node tests/test-mcp-p2.mjs
@@ -68,6 +70,8 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_compliance.mjs
       - name: Generation tasks MCP E2E (20 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_generation_tasks.mjs
+      - name: Annotations + privacy MCP E2E (24 checks)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_annotations_privacy.mjs
       - name: MCP v1.1 feature E2E (54 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_mcp_v11.mjs
       - name: MCP loopback HTTP E2E (8 checks)
