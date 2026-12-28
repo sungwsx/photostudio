@@ -19,6 +19,7 @@ if (process.env.ELECTRON_RUN_AS_NODE === '1' && !process.env.PHOTOSTUDIO_RELAUNC
 const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen, shell, net } = require('electron');
 const { registerAiHarness } = require('./ai-harness');
 const { createUpdater, createElectronRequestFetch, shouldAutoDownloadUpdate } = require('./updater');
+const RuntimeState = require('./runtime-state');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -411,6 +412,151 @@ function registerIpc() {
       return { canceled: false, dir, saved, errors };
     } catch (err) {
       return { canceled: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('privacy:preview', async (_event, payload) => {
+    try {
+      const metadata = require('./metadata');
+      const Platform = require('./js/platform');
+      const rawPath = payload && typeof payload.path === 'string' ? payload.path.trim() : '';
+      if (!rawPath) return { ok: false, error: '缺少图片路径。' };
+      const source = path.resolve(rawPath);
+      const info = await metadata.readMetadata(source);
+      const before = info.metadata || {};
+      const after = Platform.privacyPreview(before);
+      const beforeKeys = Object.keys(before);
+      const afterKeys = Object.keys(after);
+      const removedKeys = beforeKeys.filter((key) => !afterKeys.includes(key));
+      const privacyFlags = info.privacy_flags || {};
+      const meaningfulRemovedKeys = removedKeys.filter((key) => Platform.metadataHasValue(before[key]));
+      const risk = Platform.metadataRiskSummary(before, Object.assign({}, privacyFlags, {
+        xmp_present: Boolean(privacyFlags.xmp_present || info.rawXmp),
+        iptc_present: Boolean(privacyFlags.iptc_present || /Iptc4xmp|iptc:/i.test(String(info.rawXmp || '')))
+      }));
+      return {
+        ok: true,
+        path: info.imagePath,
+        source: info.source,
+        sidecar_path: info.sidecarPath,
+        privacy_flags: privacyFlags,
+        before_keys: beforeKeys,
+        after_keys: afterKeys,
+        removed_keys: meaningfulRemovedKeys,
+        before,
+        after,
+        risk_summary: {
+          sensitive_fields: meaningfulRemovedKeys.length,
+          ...risk
+        },
+        note: '预览只读取元数据，不会改动原图；导出隐私副本时会移除 EXIF、GPS、XMP/IPTC、缩略图、注释和文本块，并保留 ICC 色彩配置。'
+      };
+    } catch (err) {
+      return { ok: false, error: '隐私预览失败：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('privacy:strip', async (_event, payload) => {
+    try {
+      const metadata = require('./metadata');
+      const rawPath = payload && typeof payload.path === 'string' ? payload.path.trim() : '';
+      if (!rawPath) return { ok: false, error: '缺少图片路径。' };
+      const source = path.resolve(rawPath);
+      const parsed = path.parse(source);
+      const defaultPath = path.join(parsed.dir, parsed.name + '-privacy' + parsed.ext);
+      const picked = await dialog.showSaveDialog(mainWindow, {
+        title: '保存隐私安全副本',
+        defaultPath,
+        filters: [parsed.ext.toLowerCase() === '.png'
+          ? { name: 'PNG 图片', extensions: ['png'] }
+          : { name: 'JPEG 图片', extensions: ['jpg', 'jpeg'] }]
+      });
+      if (picked.canceled || !picked.filePath) return { canceled: true };
+      return await metadata.stripMetadata(source, { output: picked.filePath, overwrite: false });
+    } catch (err) {
+      return { ok: false, error: '隐私副本导出失败：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  const runtimeState = RuntimeState.createRuntimeState(app);
+  const expandPermissionRoot = (value) => {
+    let root = String(value == null ? '' : value).trim();
+    if (!root || root.length > 4096) throw new Error('授权目录路径无效。');
+    if (root === '~') root = os.homedir();
+    else if (root.startsWith('~/') || root.startsWith('~\\')) root = path.join(os.homedir(), root.slice(2));
+    if (!path.isAbsolute(root)) throw new Error('授权目录必须是绝对路径或以 ~ 开头：' + root);
+    return path.resolve(root);
+  };
+
+  ipcMain.handle('tasks:list', async (_event, payload) => {
+    try {
+      const limit = payload && payload.limit != null ? Number(payload.limit) : 50;
+      return { ok: true, tasks: runtimeState.listTasks(limit) };
+    } catch (err) {
+      return { ok: false, error: '无法读取任务列表：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('tasks:status', async (_event, payload) => {
+    try {
+      const taskId = payload && typeof payload.task_id === 'string' ? payload.task_id.trim() : '';
+      if (!taskId) return { ok: false, error: '缺少 task_id。' };
+      const task = runtimeState.getTask(taskId);
+      if (!task) return { ok: false, error: '找不到 task_id：' + taskId };
+      return { ok: true, task };
+    } catch (err) {
+      return { ok: false, error: '无法读取任务状态：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('tasks:control', async (_event, payload) => {
+    try {
+      const taskId = payload && typeof payload.task_id === 'string' ? payload.task_id.trim() : '';
+      const action = payload && typeof payload.action === 'string' ? payload.action.trim().toLowerCase() : '';
+      if (!taskId) return { ok: false, error: '缺少 task_id。' };
+      const task = runtimeState.getTask(taskId);
+      if (!task) return { ok: false, error: '找不到 task_id：' + taskId };
+      if (!task.owner_id) return { ok: false, error: '任务缺少 owner_id，无法发送控制命令；请重新创建任务。' };
+      const command = runtimeState.writeControl(taskId, action, { wait: false, async: true }, { owner_id: task.owner_id });
+      return {
+        ok: true,
+        queued: true,
+        command: {
+          command_id: command.command_id,
+          task_id: command.task_id,
+          action: command.action,
+          created_at: command.created_at
+        }
+      };
+    } catch (err) {
+      return { ok: false, error: '无法发送任务控制命令：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('permissions:get', async () => {
+    try {
+      return Object.assign({ ok: true }, runtimeState.getPermission(), { policy: Object.assign({}, RuntimeState.PERMISSION_POLICY) });
+    } catch (err) {
+      return { ok: false, error: '无法读取 MCP 权限状态：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('permissions:set', async (_event, payload) => {
+    try {
+      const current = runtimeState.getPermission();
+      const mode = payload && typeof payload.mode === 'string' ? payload.mode.trim().toLowerCase() : '';
+      if (!RuntimeState.VALID_PERMISSION_MODES.has(mode)) {
+        return { ok: false, error: 'mode 只能是 draft / approval / controlled / paused。' };
+      }
+      let roots = current.roots;
+      if (payload && Object.prototype.hasOwnProperty.call(payload, 'roots')) {
+        if (!Array.isArray(payload.roots) || payload.roots.length > 50) return { ok: false, error: 'roots 必须是最多 50 项的目录数组。' };
+        roots = Array.from(new Set(payload.roots.map((root) => String(root == null ? '' : root).trim()).filter(Boolean).map(expandPermissionRoot)));
+      }
+      const saved = runtimeState.setPermission({ mode, roots, updated_at: new Date().toISOString() });
+      return Object.assign({ ok: true }, saved, { policy: Object.assign({}, RuntimeState.PERMISSION_POLICY) });
+    } catch (err) {
+      return { ok: false, error: '无法保存 MCP 权限状态：' + (err && err.message ? err.message : String(err)) };
     }
   });
 

@@ -19,31 +19,32 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 ## Highlights
 
 - **Real editing, not a one-shot image API.** Layers, selections, brush / eraser / bucket, text, rectangle / ellipse, six adjustments, 40-step history, PNG / JPG export and `.pstudio` projects.
-- **Agent-native.** `--mcp` starts a stdio MCP server with 92 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
+- **Agent-native.** `--mcp` starts a stdio MCP server with 102 `photo_*` tools; `--mcp-http` adds a loopback Streamable HTTP endpoint. Tool calls edit the real canvas; hidden window, no embedded model, no network.
 - **Verified editing.** Document state now carries per-layer bbox and full text styles; `photo_snapshot` → edit → `photo_inspect` / `photo_assert` / `photo_diff`, with optional rollback on a failed assertion.
 - **Local intelligence.** Offline OCR (chi_sim + eng) detection / in-place text replacement / privacy redaction; local subject selection, background removal and replacement; PSD import/export. Everything stays on the machine.
-- **Smart text replacement (layout-locked).** For one line of text on a poster, banner or screenshot: estimates font, size, weight, colour, letter spacing, slant angle and background (solid or vertical gradient), redraws with the same typography and puts every new character on the original character centres and baseline; then verifies with a pixel diff + OCR read-back and rolls back automatically on failure. `photo_analyze_text_style` / `photo_replace_text` (`auto_style` / `keep_layout`); **Text → Smart Text Replace…** in Full mode, **改字** in Minimal mode; batchable with the `smart-replace-text` recipe.
 - **Non-destructive editing.** Adjustment layers, layer masks and layer groups.
 - **25 offline filters.** Filter → Filter Gallery…: thumbnail grid with live preview, 0–100 intensity, current-layer / all-layers scope, or save as a non-destructive filter adjustment layer; `photo_list_filters` / `photo_apply_filter`.
-- **AI best-photo picker.** Pick 2–30 photos of the same scene; local scoring of sharpness / exposure / contrast / color / composition / noise with Chinese reasons and burst de-duplication; optional “AI rank” via the local Magpie vision model (falls back to local scores offline); keep the best, open it as a document or save copies.
-- **Recipes & batch.** 18 scene templates (including community templates and smart text replacement), `.psrecipe` JSON recipes, `photo_batch_apply` and a `--batch` CLI.
+- **AI best-photo picker 2.0.** Pick 2–30 photos of the same scene with event / portrait / landscape / wildlife / product presets; local scoring of sharpness, directional motion blur, exposure, noise, composition, face / eyes / expression and burst sequence protection; remember keep / reject choices, run a blind calibration pass, or use optional “AI rank” via the local Magpie vision model (falls back to local scores offline); keep the best, open it as a document or save copies.
+- **Recipes & batch.** 18 scene templates (6 built-in + 11 community), `.psrecipe` v2 recipes, safe validation / approval / snapshot / rollback / receipt, `photo_batch_apply` and a `--batch` CLI.
+- **Verifiable and controllable.** Change evidence bundles can export HTML / JSON / before / after / diff images and roll back; permission modes cover draft / approval / controlled roots / paused; the task center shows progress and can pause, resume, cancel or retry batch tasks.
+- **Review and privacy workbench.** The top-bar Review entry combines candidate comparison, layer comments and AI handoff, EXIF / GPS / XMP / IPTC privacy inspection, batch tasks and shared permissions; privacy copies preserve pixels and ICC while removing metadata.
 - **Chinese-first.** The UI, manual and most docs are in Chinese; this English README is for the international GitHub audience.
 - **Built-in AI assistant.** OpenAI Agents SDK harness + a local Magpie gateway: streaming, tool calls, approval for destructive edits, per-turn undo and context compaction.
 - **Two workspace styles.** Switch between Minimal and Full from the top bar; Minimal keeps the canvas and natural-language AI assistant while hiding Photoshop-style chrome, and Full restores the complete editor.
 - **Built-in photography tutorials.** Nine original Chinese lessons cover exposure, focus, composition, light, colour, portrait, landscape, post-processing and export, searchable and readable in-app without leaving or opening external pages.
+- **Learn → assess → fix.** Each tutorial can analyse the current canvas locally, show sharpness / exposure / composition / noise findings, and generate an editable practice recipe to send to AI for review.
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
 
-## New (Unreleased): smart text replacement with locked layout
+## Unreleased: P0/P1/P2 platform and differentiation
 
-Replace an old line of text on a poster / banner / screenshot in place while keeping the original typography:
+This working tree builds on v1.3.1 with the P0/P1/P2 foundation. No new installer has been published yet:
 
-- **Style analysis (`photo_analyze_text_style`, read-only):** estimates font size, weight, colour, letter spacing, slant angle, background (solid or vertical gradient) and ranked candidate system fonts (glyph-correlation NCC, with a recommended font) from an OCR line's pixels; sets `needs_manual_font` when the best score is below `min_font_score`. Pass `index` / `match` (after `photo_detect_text`) or `bbox` + `text`.
-- **Smart replace (`photo_replace_text` with `auto_style: true` / `keep_layout: true`):** redraws with the estimated font / size / weight / colour / letter spacing / slant / background; `keep_layout` places each new character at the original character centre and baseline so the layout stays the same. Explicit `font_family`, `font_size`, `color`, `letter_spacing`, `angle`… still override the estimate.
-- **Automatic verification and rollback:** the pixel diff must stay inside the target text region ± tolerance and OCR must read the new text back (`ocr: false` skips the OCR re-check and keeps the diff check); on failure the edit is rolled back and the result is `ok:false, rolled_back:true`.
-- **UI entries:** Full mode **Text → Smart Text Replace…** (also in the More menu); Minimal mode quick action **改字**; the OCR dialog also has a “smart replace (match style + layout, auto-verify)” toggle.
-- **Batch recipe:** `app/recipes/smart-replace-text.json` (`photo_apply_recipe` / `photo_batch_apply` / `--batch`); `vars.match` selects the old text, `vars.text` is the new text.
-- **Regression case:** the real banner photo “6000万 → 7700万 users” (`tests/e2e_mcp_smart_text.mjs`, **31 / 31**): real OCR line → style analysis (PingFang SC 600 / 32px / spacing 6.45 / slant -0.75° / gradient background) → per-character layout replace → diff check (0 changed pixels outside the target region) → `photo_assert text_contains` re-check → recipe / batch; synthetic fixtures cover other fonts, colours, gradient background, slant and gradient text.
+- **P0 trusted platform:** change evidence bundles, four permission modes, tool discovery / task guides, observable batch tasks and task center, JPEG / PNG container-level privacy inspection, privacy-copy export, and safe recipe execution with rollback receipts.
+- **P1 intelligent collaboration:** selection 2.0 (presets, personal style learning, blind calibration), candidate comparison, layer comments and selection-to-AI handoff, recipe 2.0 / skill packs, community templates, and tutorial learn → assess → fix.
+- **P2 interop bridges:** local RAW CLI development, XMP / IPTC and Lightroom / Capture One handoff, ComfyUI / Ollama / LM Studio / OpenAI-compatible generation bridge, and structure-preserving PSD round-trips.
+- Current surface: **102 MCP tools**, **51 in-app AI tools** and **18 scene templates**.
+- See [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) for entry points, implementation details and boundaries.
 
 ## 1.3.1 highlights: auto-update download fix
 
@@ -63,7 +64,7 @@ Replace an old line of text on a poster / banner / screenshot in place while kee
 - **Auto-update.** Silent check ~8 s after launch against GitHub Releases (`sungwsx/photostudio`) or Help → Check for Updates…; download progress, `SHA256SUMS.txt` verification, swap-and-relaunch after exit on packaged macOS (`.app`) and Windows (zip), plus “skip this version”.
 - **AI best-photo picker.** Pick 2–30 photos of the same scene; local six-metric scoring with Chinese reasons / warnings and burst grouping; optional local Magpie “AI rank” (falls back offline); MCP `photo_pick_best`.
 - **Filter gallery.** 25 offline filters (classic / film / color / artistic / fx), live preview, 0–100 intensity, current / all layers, or a non-destructive filter adjustment layer; MCP `photo_list_filters` / `photo_apply_filter`.
-- Tool totals: **102 MCP tools** and **51 in-app AI tools**. See [CHANGELOG.md](CHANGELOG.md) for the full list and test evidence.
+- At the 1.2.0 release there were **55 MCP tools** and **39 in-app AI tools**; the current main tree has **102 MCP tools** and **51 in-app AI tools** (adding evidence, permissions, tasks, tool discovery, recipe 2.0, selection 2.0 and RAW / metadata / generation bridges). See [MCP.md](MCP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## 1.1.0 highlights
 
@@ -120,7 +121,7 @@ HTTP mode: `PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/m
   --in ~/Pictures/in --out ~/Pictures/out
 ```
 
-A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outputs` and `{{stem}}` variables. See [RECIPES.md](RECIPES.md) for the six built-in templates.
+A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outputs` and `{{stem}}` variables. There are 18 scene templates (6 built-in + 11 community); see [RECIPES.md](RECIPES.md) and [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md).
 
 ## Features
 
@@ -134,15 +135,15 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
-| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget, per-model thinking depth; 51 tools available |
+| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget, per-model thinking depth; 50 tools available |
 | Verified editing | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`; optional rollback; document state with bbox / text_style |
 | Non-destructive | adjustment layers; masks from selection; layer groups |
-| AI best photo | score 2–30 same-scene photos (sharpness / exposure / contrast / color / composition / noise), burst-similarity groups, AI ranking (local Magpie, offline fallback), keep-checkboxes / save copies / open as document; `photo_pick_best` |
+| AI best photo | score 2–30 same-scene photos (sharpness / motion blur / exposure / noise / composition / face / sequence protection), subject presets, local style learning, blind calibration, burst-similarity groups, AI ranking (local Magpie, offline fallback), keep-checkboxes / save copies / open as document; `photo_pick_best` |
+| Review and privacy | candidate comparison; layer comments and selection-to-AI handoff; JPEG / PNG EXIF / GPS / XMP / IPTC risk preview and privacy copy; task progress and controls; shared permission modes and controlled roots |
 | Local intelligence | offline OCR detect / replace / redact; subject selection, background removal / replacement |
-| Smart text replace | `photo_analyze_text_style` estimates font size / weight / colour / letter spacing / slant / background / candidate fonts; `photo_replace_text` `auto_style` / `keep_layout` redraws with the same typography + diff / OCR verification + automatic rollback; Text → Smart Text Replace…, Minimal **改字** |
-| PSD | import / export layered PSD (RGB 8-bit regular layers; groups flattened, text rasterised) |
-| Recipes / batch | `.psrecipe`, 18 scene templates (incl. community templates and smart text replace), `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
-| MCP | 92 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
+| PSD | import / export layered PSD; preserve structure for unedited imports, safe flatten after edits |
+| Recipes / batch | `.psrecipe` v2, 18 scene templates (6 built-in + 11 community), validation / approval / rollback / receipt, `photo_apply_recipe` / `photo_batch_apply`, `--batch` CLI |
+| MCP | 102 `photo_*` tools; stdio + loopback Streamable HTTP (`--mcp-http`); in-app onboarding dialog |
 | Auto-update | checks GitHub Releases (semver), picks the platform/arch asset, downloads through the system proxy with retries, verifies `SHA256SUMS.txt`, then asks to restart and install on macOS / Windows; remembers “skip this version” |
 
 ## Install / run
@@ -186,7 +187,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 
 | Test | Result | What it covers |
 | --- | --- | --- |
-| In-app selftest (1440 / 1040) | **406 / 406** · **411 / 411** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader, smart text replace (categories / switching / search / offline sources / Esc) |
+| In-app selftest (1440 / 1040) | **397 / 397** · **402 / 402** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
 | Packaged selftest (1.3.1) | **397 / 397** | packaged macOS app (1440×900) |
 | Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
@@ -200,18 +201,22 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **UI v1.1 E2E** | **14 / 14** | MCP dialog, templates, adjustment checkbox, mask/group buttons, OCR dialog |
 | **Batch CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`, six output sizes verified |
 | **OCR unit** | **42 / 42** | real tesseract.js Chinese / English fixtures; corrupt / timeout recovery |
-| **PSD unit** | **111 / 111** | ag-psd round-trip: layers, blend modes, alpha, groups, bad input |
+| **PSD unit** | **134 / 134** | ag-psd round-trip: layers, blend modes, alpha, fidelity structure, groups and masks, bad input |
 | **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
 | **Filter unit** | **49 / 49** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases |
 | **Filter UI E2E** | **48 / 48** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
-| **Best-photo UI E2E** | **31 / 31** | real Electron: multi-select upload, score cards, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
+| **Best-photo UI E2E** | **36 / 36** | real Electron: multi-select upload, score cards, presets, style learning, blind calibration, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
 | **Updater unit** | **99 / 99** | plain Node + mock HTTP: semver, asset pick, checksum, proxy-aware fetch, Electron net.request adapter (redirects, streaming, response-body timeout/cancel), merged concurrent checks/downloads and check/download races, up to three retries with backoff, HTTPS redirect rejection, auto-download, idempotent install, spawn timeout, install-preparation failure recovery, discard of in-flight download on skip, skip version, staged install / helper scripts |
 | **Updater UI E2E** | **29 / 29** | real Electron + mock Releases: background auto-download / restart prompt / later + reopen / manual download restore / dev-mode hint / checksum failure refuses install / DMG-only / offline hint / skip / zero renderer network calls |
 | **Tutorial data test** | **13 / 13** | plain Node: categories / depth, exercises and checklists, authoritative https allow-list, offline safety |
 | **Minimal workspace / tutorial UI E2E** | **21 / 21** | real Electron: style switch and persistence, AI panel, starter prompts, tutorial reader with full-text search, injection escaping and focus trap, 1040×615 fit, zero network requests |
 | **Interface styles UI E2E** | **25 / 25** | real Electron + offline Magpie: full default, minimal actions, guide collapse and 1040×615 chat area, AI expand-state restore, offline local quick-adjust, reload persistence, zero network requests |
-| **Smart text replace E2E** | **31 / 31** | real Electron + MCP: style analysis (font / weight / size / colour / letter spacing / slant / gradient background), `auto_style` + `keep_layout`, diff check + OCR read-back + automatic rollback, batch recipe, 6000万 → 7700万 banner regression |
+| **Platform unit** | **84 / 84** | evidence bundles, permissions, tool catalog, observable batch tasks, privacy preview, path conflicts and byte guard |
+| **P1 intelligence unit** | **43 / 43** | selection 2.0, blind review, personal style, selection bridge, recipe 2.0, skill packs, learning loop |
+| **Interop unit** | **89 / 89** | JPEG / PNG EXIF, GPS, XMP and IPTC container scans, stripping, sidecars, hardlink protection and metadata round-trips |
+| **MCP P2 unit** | **95 / 95** | permissions, tasks, recipes, path resolution, RAW / generation bridges, metadata and candidates |
+| **Shared task / permission unit** | **35 / 35** | atomic persistence, task snapshots and controls, permission sync and fail-closed corrupt state |
 
 ```bash
 # from repo root
@@ -226,15 +231,19 @@ node tests/test-ocr.mjs            # 42
 node tests/test-filters.mjs        # 49 (plain Node, filter engine)
 node tests/e2e_filters.mjs         # 48 (Playwright Electron, filter gallery)
 node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
-node tests/e2e_best_photo.mjs      # 31 (Playwright Electron, best-photo UI)
+node tests/e2e_best_photo.mjs      # 36 (Playwright Electron, best-photo UI)
+node tests/test-platform.mjs       # 84 (P0 platform)
+node tests/test-runtime-state.mjs  # 35 (shared task / permission state)
+node tests/test-p1.mjs             # 43 (P1 intelligence)
+node tests/test-interop.mjs        # 89 (P2 metadata and privacy)
+node tests/test-mcp-p2.mjs         # 95 (MCP P2 integration)
 node tests/test-updater.mjs        # 99 (plain Node, mock HTTP)
 node tests/e2e_ui_updater.mjs      # 29 (Playwright Electron + mock Releases)
 node tests/test-tutorials.mjs      # 13 (plain Node, tutorial data / safety)
 node tests/test-ai-reasoning.mjs   # 19 (plain Node, thinking depth / reasoning_effort)
 node tests/e2e_ui_workspace_tutorials.mjs  # 21 (Playwright Electron, workspace + tutorials)
 node tests/e2e_ui_modes.mjs        # 25 (Playwright Electron, minimal / full interface styles)
-node tests/e2e_mcp_smart_text.mjs  # 31 (Playwright Electron + MCP, smart text replace / locked layout)
-node tests/test-psd.mjs            # 111
+node tests/test-psd.mjs            # 134
 node tests/e2e_ai_offline.mjs      # 4
 node tests/e2e_ai.mjs              # 31, needs Magpie
 node tests/e2e_ai_upload.mjs       # 16, needs Magpie
@@ -259,8 +268,16 @@ app/                  Electron app
   js/engine.js        canvas / layers / selection / adjustments / history
   filters.js          25 pure-JS offline filters (UMD, require-able in Node for unit tests)
   best-photo.js       best-photo scoring engine (plain JS, offline, unit-testable)
-  js/app.js           UI events + 51 AI tools + MCP bridge
-  js/text-style.js    smart text replace: typography analysis (font / size / weight / colour / spacing / slant / background / candidate fonts)
+  js/app.js           UI events + 50 AI tools + MCP bridge
+  js/platform.js      P0 evidence bundles, permissions, tool discovery and observable tasks
+  js/agent-bridge.js  bidirectional selection, candidate and comment bridge
+  js/feature-enhancements.js review and privacy workbench (candidates / comments / privacy / tasks / permissions)
+  runtime-state.js    shared task and permission state between the window and MCP
+  selection-v2.js     selection 2.0
+  learning-loop.js    learn → assess → fix loop
+  workflow-pack.js    recipe 2.0, skill packs and brand profiles
+  raw-bridge.js       local RAW CLI bridge
+  generation-bridge.js local / explicitly remote generation bridge
   js/feature-filters.js filter gallery dialog: thumbnails / live preview / intensity / apply / filter adjustment layer
   js/selftest.js      in-app selftest
   ai-harness.js       OpenAI Agents SDK harness
@@ -268,7 +285,7 @@ app/                  Electron app
   mcp-http.js         loopback Streamable HTTP transport
   ocr.js              local OCR (tesseract.js)
   psd.js              PSD import / export (ag-psd)
-  recipes/            18 scene templates (incl. community templates and smart-replace-text)
+  recipes/            18 scene templates (6 built-in + 11 community)
   assets/ocr/         chi_sim + eng traineddata (gzip)
   scripts/            macOS packaging / Electron env patch
   assets/             app icon, demo nebula
@@ -286,11 +303,15 @@ scripts/              repo check scripts
 
 ## Known limitations
 
-- Not a full Photoshop: no channels, paths, Camera Raw or generative fill; PSD supports RGB 8-bit regular layers only (groups flattened, text rasterised, masks/styles not round-tripped).
+- Not a full Photoshop: no channels, paths, Camera Raw or built-in generative fill. PSD fidelity is best for an unedited round-trip; after edits it safely flattens, and complex smart objects, styles and proprietary features may degrade.
 - Local OCR is Tesseract: good on clean UI text, weaker on handwriting, tiny text, rotation and busy backgrounds. In-place replacement works best on flat backgrounds.
 - Subject selection is border-colour flood fill (not neural matting): clean product shots work best; complex photos may need a manual selection or the eraser.
 - Adjustment layers affect everything below them; no per-adjustment mask or clipping yet. Layer groups are one level deep.
-- The AI assistant calls editing tools only; it cannot generate new imagery; max 20 tool calls per turn.
+- The AI assistant calls editing tools only and does not generate new imagery directly; it can import an external generation result as a candidate layer, with max 20 tool calls per turn.
+- Selection 2.0 face / eyes / expression scores depend on optional local detector facts supplied by the caller; pixel metrics remain available without a detector. Personal style and blind-review feedback stay local and only adjust ranking weights.
+- RAW, generation models, XMP manifests and PSD fidelity are primarily MCP bridges. RAW needs a locally installed RawTherapee / dcraw / RAWmakase; remote generation requires explicit `allow_network:true`. The in-app UI provides candidate review and interoperability guidance, not a bundled model or RAW converter.
+- Batch task controls are consumed by the live MCP / CLI process that created the task; after that process exits, history remains readable but retry is unavailable. The task center is not a persistent background scheduler.
+- Privacy inspection currently supports JPEG / PNG and checks metadata and text chunks; it is not a legal or content-compliance guarantee. Review faces, reflections and screen content manually before publishing.
 - The Windows build is cross-built and not verified on Windows yet. macOS build is Intel x64 (Rosetta 2 on Apple Silicon).
 - MCP HTTP is loopback-only and POST-only (no SSE GET stream); one workspace at a time.
 - Auto-update: v1.3.0 and earlier ship the old updater and cannot self-update on affected DNS/proxy setups; install v1.3.1 manually once or repair the system proxy/DNS first. v1.3.1 still fails with a clear Chinese message when the system proxy is completely unavailable or GitHub is blocked.
@@ -299,8 +320,8 @@ scripts/              repo check scripts
 
 ## Security & privacy
 
-- The renderer makes no network calls. Only two main-process paths touch the network: the AI assistant sends prompts, document summaries, a canvas JPEG (toggleable) and uploaded attachments to the local Magpie gateway (which may route to a model provider); the updater checks / downloads GitHub Releases (`api.github.com` / `github.com`) and verifies the archive with the release's `SHA256SUMS.txt`. Development runs (`npm start`) only prompt and never replace the app.
-- MCP mode does not call a model or the network; it reads/writes only local paths passed to its tools. Only point it at trusted files.
+- The renderer makes no network calls. The AI assistant sends prompts, document summaries, a canvas JPEG (toggleable) and uploaded attachments to the local Magpie gateway (which may route to a model provider); the updater checks / downloads GitHub Releases (`api.github.com` / `github.com`) and verifies the archive with the release's `SHA256SUMS.txt`. Development runs (`npm start`) only prompt and never replace the app.
+- MCP mode does not call an embedded model or the network by default. The explicit generation bridge (`photo_probe_generation` / `photo_generate_layer`) can reach a local backend or, with `allow_network:true`, a configured remote OpenAI-compatible endpoint; RAW tools only invoke locally installed CLIs. MCP writes follow the shared permission mode, and only point it at trusted files.
 - No account, telemetry or cloud sync.
 - Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 
@@ -314,10 +335,12 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 - [User manual · HTML](USER_MANUAL.html) · [Markdown](USER_MANUAL.md) · [PDF](USER_MANUAL.pdf) (Chinese)
 - [MCP.md](MCP.md) — protocol, 102 tools, verification
 - [docs/ECOMMERCE_COMPLIANCE.md](docs/ECOMMERCE_COMPLIANCE.md) — e-commerce main-image compliance checker + one-click fix
-- [docs/GENERATION_TASKS.md](docs/GENERATION_TASKS.md) — local generative edits (inpaint/outpaint/upscale/remove_object) + multi-model candidates
-- [docs/ANNOTATIONS_PRIVACY.md](docs/ANNOTATIONS_PRIVACY.md) — annotation-driven edits (multi-color boxes + numbers) + privacy audit & one-click redact
+- [docs/GENERATION_TASKS.md](docs/GENERATION_TASKS.md) — local generative edits + multi-model candidates
+- [docs/ANNOTATIONS_PRIVACY.md](docs/ANNOTATIONS_PRIVACY.md) — annotation-driven edits + privacy audit & one-click redact
 - [docs/CATALOG.md](docs/CATALOG.md) — lightweight catalog scan + recent files
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
+- [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 implementation overview and boundaries
+- [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — modules and community templates
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 updater-fix evidence
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 feature evidence
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 evidence

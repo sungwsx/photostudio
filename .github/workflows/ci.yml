@@ -38,6 +38,7 @@ jobs:
           node tests/test-annotation-v2.mjs
           node tests/test-privacy-audit.mjs
           node tests/test-catalog.mjs
+          node tests/test-runtime-state.mjs
           node tests/test-p1.mjs
           node tests/test-interop.mjs
           node tests/test-mcp-p2.mjs
@@ -83,8 +84,10 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_batch_cli.mjs
       - name: UI v1.1 E2E (14 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_v11.mjs
-      - name: Best-photo picker UI E2E (31 checks)
+      - name: Best-photo picker UI E2E (36 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_best_photo.mjs
+      - name: Review, privacy, tasks and permissions UI E2E (16 checks)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_enhancements.mjs
       - name: Filter gallery UI E2E (48 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_filters.mjs
       - name: Updater UI E2E (29 checks)

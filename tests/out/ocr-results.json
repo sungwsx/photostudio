@@ -1,18 +1,18 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-27T08:06:44.336Z",
+  "generatedAt": "2026-12-28T15:53:27.636Z",
   "node": "v23.11.1",
   "platform": "darwin x64",
   "timingsMs": {
-    "englishColdMs": 2141,
-    "englishJpegMs": 1990,
-    "chineseDataUrlMs": 398,
-    "chineseBufferMs": 677,
-    "minConfidenceMs": 547,
-    "corruptRecoveryMs": 1701,
+    "englishColdMs": 1668,
+    "englishJpegMs": 1181,
+    "chineseDataUrlMs": 216,
+    "chineseBufferMs": 207,
+    "minConfidenceMs": 216,
+    "corruptRecoveryMs": 628,
     "timeoutMs": 2,
-    "recoveryMs": 2245,
-    "afterTerminateMs": 3882
+    "recoveryMs": 601,
+    "afterTerminateMs": 658
   },
   "summary": {
     "passed": 42,
@@ -208,7 +208,7 @@
     {
       "name": "损坏 PNG 报错后 worker 可恢复",
       "pass": true,
-      "detail": "time=1701 ms"
+      "detail": "time=628 ms"
     },
     {
       "name": "timeoutMs=1 → ok:false, code=OCR_TIMEOUT",
@@ -218,7 +218,7 @@
     {
       "name": "超时后下一次识别恢复成功",
       "pass": true,
-      "detail": "time=2245 ms"
+      "detail": "time=601 ms"
     },
     {
       "name": "terminateOcr() 正常返回",
@@ -237,7 +237,7 @@
     "height": 604,
     "lines": 12,
     "confidence": 78,
-    "durationMs": 2141,
+    "durationMs": 1668,
     "text": "PHoTOSTUDIO / SAMPLE BOARD FlcTIONAL - NOTAREAL ORDER\nStarlight print collection So\nAsynthetic sample page for the red-box replacement demo 一 all names, prices and numbers are fictional\nPREVIEW VvARANT pRODucT PRICE sTock\nStarlight print Mini print Usp 18.00 3 prints\nFineart nebula print - matte paper Same arwork -pocket size perprint instoek\nSKU sT001 - iimied sample SKU sT002\nSAwpLE SUMMARY\nThis page exists only as a test fixture for Photostudio- Subtotal Usp 54.00\nHt contains no real customer order or payment information Shipping UsD 0.00\nUse the red boxes as targets for the red-box replacement workflow Total USD 54.00\nPhotostudio open-source testfxture - synthetic sample.nota realorder aaax604"
   },
   "englishJpeg": {
@@ -253,7 +253,7 @@
     "height": 420,
     "lines": 4,
     "confidence": 90,
-    "durationMs": 398,
+    "durationMs": 216,
     "cjkCount": 28,
     "digitCount": 8,
     "text": "星光修图工作室\n本地文字识别测试\n订单编号: 2026 年 12 月 23 日\n中文 OCR 测试通过"

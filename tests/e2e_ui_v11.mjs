@@ -46,9 +46,10 @@ try {
 
   // 2. Scene template dialog via the menu command; apply one template.
   await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('templates-dialog'));
-  await waitUntil(() => document.querySelector('#dialog-info').hidden === false && document.querySelectorAll('.tpl-row').length === 6);
+  await waitUntil(() => document.querySelector('#dialog-info').hidden === false && document.querySelectorAll('.tpl-row').length >= 17);
   const tplCount = await page.evaluate(() => document.querySelectorAll('.tpl-row').length);
-  check('templates dialog lists the six built-in scene templates', tplCount === 6, tplCount);
+  const tplIds = await page.evaluate(() => Array.from(document.querySelectorAll('.tpl-row [data-template-id]')).map((button) => button.dataset.templateId));
+  check('templates dialog lists built-in and community templates', tplCount >= 17 && ['ecommerce-multi-size', 'community-ecommerce-white-bg', 'community-privacy-redact-all'].every((id) => tplIds.includes(id)), tplCount + ' ' + tplIds.slice(0, 8).join(','));
   await page.click('#dialog-info [data-close]');
   await page.evaluate(() => {
     const D = window.PhotoStudioDebug;
@@ -57,7 +58,7 @@ try {
   });
   await page.waitForTimeout(200);
   await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('templates-dialog'));
-  await waitUntil(() => document.querySelector('#dialog-info').hidden === false && document.querySelectorAll('.tpl-row').length === 6);
+  await waitUntil(() => document.querySelector('#dialog-info').hidden === false && document.querySelectorAll('.tpl-row').length >= 17);
   await page.waitForTimeout(300);
   await page.click('[data-action="tpl-apply"][data-template-id="screenshot-title-bar"]');
   await waitUntil(() => window.PhotoStudioDebug.state.docs.some((d) => d.layers.some((l) => l.text && l.text.text === '操作步骤')));

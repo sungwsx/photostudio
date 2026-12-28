@@ -641,9 +641,22 @@
         <div class="bp-toolbar">
           <input type="file" id="best-photo-input" data-testid="best-photo-input" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
           <button type="button" class="btn primary" id="best-photo-pick" data-testid="best-photo-pick">选择照片…</button>
+          <label class="bp-preset-wrap" for="best-photo-preset">
+            <span>题材</span>
+            <select id="best-photo-preset" class="select" data-testid="best-photo-preset">
+              <option value="event">活动（默认）</option>
+              <option value="portrait">人像</option>
+              <option value="landscape">风光</option>
+              <option value="wildlife">鸟/生态</option>
+              <option value="product">商品图</option>
+            </select>
+          </label>
           <button type="button" class="btn" id="best-photo-ai" data-testid="best-photo-ai" disabled title="调用本机 Magpie 视觉模型对本地前 12 张候选精排；离线时自动保留本地评分">AI 精排（Magpie）</button>
+          <button type="button" class="btn" id="best-photo-learn" data-testid="best-photo-learn" disabled title="把当前保留/不保留选择记成本机风格样本，后续排序只调整权重，不改变安全保护">记住我的取舍</button>
+          <button type="button" class="btn" id="best-photo-blind" data-testid="best-photo-blind" disabled title="隐藏模型评分，逐张凭直觉保留/淘汰，并比较与模型的判断分歧">盲评校准</button>
           <span id="best-photo-status" class="bp-status" data-testid="best-photo-status" role="status" aria-live="polite"></span>
         </div>
+        <section id="best-photo-blind-panel" class="bp-blind" data-testid="best-photo-blind-panel" hidden></section>
         <div id="best-photo-empty" class="bp-empty" data-testid="best-photo-empty">还没有照片。点击「选择照片…」一次选多张，或把照片拖进来。</div>
         <div id="best-photo-grid" class="bp-grid" data-testid="best-photo-grid" hidden></div>
       </div>
@@ -800,12 +813,18 @@
   <script src="js/engine.js"></script>
   <script src="filters.js"></script>
   <script src="best-photo.js"></script>
+  <script src="selection-v2.js"></script>
   <script src="tutorials.js"></script>
+  <script src="js/platform.js"></script>
+  <script src="workflow-pack.js"></script>
+  <script src="learning-loop.js"></script>
+  <script src="js/agent-bridge.js"></script>
   <script src="js/text-style.js"></script>
   <script src="js/app.js"></script>
   <script src="js/feature-filters.js"></script>
   <script src="js/feature-workspace.js"></script>
   <script src="js/feature-tutorials.js"></script>
+  <script src="js/feature-enhancements.js"></script>
   <script src="js/selftest.js"></script>
 </body>
 </html>

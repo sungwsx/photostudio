@@ -49,17 +49,20 @@ cd app && npm start -- --batch recipes/watermark.json --in ~/Pictures/in --out ~
 
 输入只扫描目录顶层的 PNG/JPG/JPEG/WebP/GIF/BMP，按文件名排序。每个输出会重新打开原图，所以多个 `outputs` 之间互不影响。
 
-## 内置场景模板（`app/recipes/`，共 18 个）
+## 18 个场景模板（6 个内置 + 11 个社区 + 智能改字）
 
 | template_id | 名称 | 做什么 |
 | --- | --- | --- |
-| `smart-replace-text` | 智能改字 · 同版式批量 | 本地 OCR 找旧文字（`vars.match`，默认 `6000`）→ 样式分析（字体 / 字号 / 颜色 / 字距 / 倾斜 / 背景）→ 逐字锁版式替换为新文字（`vars.text`）→ diff + OCR 自动校验，失败自动回滚 |
 | `ecommerce-multi-size` | 电商主图 · 三平台尺寸 | 一张图批量输出 1080×1080、800×800、1200×628（cover） |
 | `wechat-cover` | 公众号封面 · 900×383 | 2.35:1 头图 + 顶部标题（`vars.title`） |
 | `watermark` | 批量水印 | 右上角半透明文字水印（`vars.text`） |
 | `id-photo-bg` | 证件照换底 | 本地主体抠图 → 纯色底（`vars.bg`）→ 一寸 295×413 / 二寸 413×579 |
 | `privacy-redact` | 截图隐私打码 | 本地 OCR 找手机号 / 身份证 / 邮箱 / 长数字并像素化 |
 | `screenshot-title-bar` | 截图标题栏 | 顶部深色标题栏 + 标题文字（`vars.title`） |
+
+另有 11 个社区模板（截图改数字、电商白底 / 主图、证件照、隐私打码、社交卡片、扫描件清理、水印、播客封面、海报标题条等），完整列表与变量见 [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md)。
+
+在应用里打开 **文件 → 场景模板与批处理…**，可以看说明并把“编辑步骤”应用到当前文档；多尺寸输出用批处理。应用内执行会先校验配方，按需审批、保存修改前快照，失败时回滚并生成运行回执；不会直接循环执行未校验步骤。
 
 其余 11 个社区模板（`community-*`：电商白底图、证件照、隐私脱敏、播客方图、海报标题条等）见 [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md)。
 

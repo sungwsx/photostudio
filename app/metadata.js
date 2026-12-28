@@ -13,6 +13,7 @@ const crypto = require('node:crypto');
 
 const XMP_HEADER = Buffer.from('http://ns.adobe.com/xap/1.0/\0', 'latin1');
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MAX_PNG_TEXT_BYTES = 1024 * 1024;
 
 const EMPTY_METADATA = Object.freeze({
   title: '',
@@ -311,9 +312,207 @@ function extractEmbeddedXmp(buffer) {
   return extractJpegXmp(buffer) || extractPngXmp(buffer);
 }
 
+function emptyPrivacyFlags(format) {
+  return {
+    format: format || 'unknown',
+    metadata_present: false,
+    exif_present: false,
+    gps_present: false,
+    xmp_present: false,
+    iptc_present: false,
+    comment_present: false,
+    png_text_present: false
+  };
+}
+
+function tiffHasGps(tiff) {
+  if (!Buffer.isBuffer(tiff) || tiff.length < 8) return false;
+  const little = tiff[0] === 0x49 && tiff[1] === 0x49;
+  const big = tiff[0] === 0x4d && tiff[1] === 0x4d;
+  if (!little && !big) return false;
+  const readU16 = (offset) => little ? tiff.readUInt16LE(offset) : tiff.readUInt16BE(offset);
+  const readU32 = (offset) => little ? tiff.readUInt32LE(offset) : tiff.readUInt32BE(offset);
+  if (readU16(2) !== 42) return false;
+  const rootOffset = readU32(4);
+  const seen = new Set();
+  function visit(ifdOffset, depth) {
+    if (depth > 4 || seen.has(ifdOffset) || ifdOffset < 8 || ifdOffset + 2 > tiff.length) return false;
+    seen.add(ifdOffset);
+    const declared = readU16(ifdOffset);
+    const available = Math.floor((tiff.length - ifdOffset - 2) / 12);
+    const count = Math.min(declared, available);
+    for (let index = 0; index < count; index++) {
+      const entry = ifdOffset + 2 + index * 12;
+      const tag = readU16(entry);
+      if (tag === 0x8825) return true;
+      const type = readU16(entry + 2);
+      const valueCount = readU32(entry + 4);
+      if (tag === 0x8769 && valueCount > 0 && (type === 4 || type === 13)) {
+        if (visit(readU32(entry + 8), depth + 1)) return true;
+      }
+    }
+    return false;
+  }
+  return visit(rootOffset, 0);
+}
+
+function xmpHasIptc(xml) {
+  const text = String(xml || '');
+  return /<\/?(?:Iptc4xmpCore|Iptc4xmpExt|iptc):[A-Za-z]/i.test(text)
+    || /\s(?:Iptc4xmpCore|Iptc4xmpExt|iptc):[A-Za-z0-9_.-]+\s*=/i.test(text);
+}
+
+function hasIptcResource(payload) {
+  if (!Buffer.isBuffer(payload)) return false;
+  let cursor = payload.indexOf('8BIM');
+  while (cursor >= 0 && cursor + 12 <= payload.length) {
+    const resourceId = payload.readUInt16BE(cursor + 4);
+    if (resourceId === 0x0404) return true;
+    const nameLength = payload[cursor + 6];
+    let sizeOffset = cursor + 7 + nameLength;
+    if ((1 + nameLength) % 2) sizeOffset += 1;
+    if (sizeOffset + 4 > payload.length) return false;
+    const size = payload.readUInt32BE(sizeOffset);
+    const next = sizeOffset + 4 + size + (size % 2);
+    if (next <= cursor) return false;
+    cursor = payload.indexOf('8BIM', next);
+  }
+  return false;
+}
+
+function scanJpegPrivacy(buffer) {
+  const flags = emptyPrivacyFlags('jpeg');
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return flags;
+  let offset = 2;
+  while (offset + 1 < buffer.length) {
+    if (buffer[offset] !== 0xff) break;
+    while (offset < buffer.length && buffer[offset] === 0xff) offset++;
+    if (offset >= buffer.length) break;
+    const marker = buffer[offset++];
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > buffer.length) break;
+    const length = buffer.readUInt16BE(offset);
+    if (length < 2 || offset + length > buffer.length) break;
+    const payload = buffer.subarray(offset + 2, offset + length);
+    if (marker === 0xe1) {
+      if (payload.subarray(0, 6).toString('latin1') === 'Exif\0\0') {
+        flags.exif_present = true;
+        if (tiffHasGps(payload.subarray(6))) flags.gps_present = true;
+      } else if (payload.subarray(0, XMP_HEADER.length).equals(XMP_HEADER)) {
+        flags.xmp_present = true;
+        if (xmpHasIptc(payload.subarray(XMP_HEADER.length).toString('utf8'))) flags.iptc_present = true;
+      } else if (payload.subarray(0, 35).toString('latin1') === 'http://ns.adobe.com/xmp/extension/\0') {
+        flags.xmp_present = true;
+      }
+    } else if (marker === 0xed) {
+      if (hasIptcResource(payload)) flags.iptc_present = true;
+    } else if (marker === 0xfe) {
+      flags.comment_present = true;
+    }
+    offset += length;
+  }
+  flags.metadata_present = Boolean(flags.exif_present || flags.gps_present || flags.xmp_present
+    || flags.iptc_present || flags.comment_present);
+  return flags;
+}
+
+function readPngTextChunk(type, data) {
+  if (type === 'tEXt') {
+    const zero = data.indexOf(0);
+    if (zero < 0) return { keyword: '', text: null };
+    return {
+      keyword: data.toString('latin1', 0, zero),
+      text: data.subarray(zero + 1, zero + 1 + MAX_PNG_TEXT_BYTES).toString('utf8')
+    };
+  }
+  if (type === 'zTXt') {
+    const zero = data.indexOf(0);
+    if (zero < 0 || zero + 2 > data.length) return { keyword: '', text: null };
+    const keyword = data.toString('latin1', 0, zero);
+    try {
+      return { keyword, text: zlib.inflateSync(data.subarray(zero + 2), { maxOutputLength: MAX_PNG_TEXT_BYTES }).toString('utf8') };
+    } catch (_) {
+      return { keyword, text: null };
+    }
+  }
+  if (type === 'iTXt') {
+    const zero = data.indexOf(0);
+    if (zero < 0 || zero + 3 > data.length) return { keyword: '', text: null };
+    const keyword = data.toString('latin1', 0, zero);
+    const compressionFlag = data[zero + 1];
+    let cursor = zero + 3;
+    const languageEnd = data.indexOf(0, cursor);
+    if (languageEnd < 0) return { keyword, text: null };
+    cursor = languageEnd + 1;
+    const translatedEnd = data.indexOf(0, cursor);
+    if (translatedEnd < 0) return { keyword, text: null };
+    const payload = data.subarray(translatedEnd + 1);
+    try {
+      const text = compressionFlag === 1
+        ? zlib.inflateSync(payload, { maxOutputLength: MAX_PNG_TEXT_BYTES }).toString('utf8')
+        : payload.subarray(0, MAX_PNG_TEXT_BYTES).toString('utf8');
+      return { keyword, text };
+    } catch (_) {
+      return { keyword, text: null };
+    }
+  }
+  return { keyword: '', text: null };
+}
+
+function scanPngPrivacy(buffer) {
+  const flags = emptyPrivacyFlags('png');
+  if (!Buffer.isBuffer(buffer) || buffer.length < 8 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) return flags;
+  let offset = 8;
+  while (offset + 12 <= buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString('latin1', offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd + 4 > buffer.length) break;
+    const data = buffer.subarray(dataStart, dataEnd);
+    if (type === 'eXIf') {
+      flags.exif_present = true;
+      const tiff = data.subarray(0, 6).toString('latin1') === 'Exif\0\0' ? data.subarray(6) : data;
+      if (tiffHasGps(tiff)) flags.gps_present = true;
+    } else if (type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
+      flags.png_text_present = true;
+      const parsed = readPngTextChunk(type, data);
+      const keyword = String(parsed.keyword || '').toLowerCase();
+      if (keyword === 'comment') flags.comment_present = true;
+      if (keyword === 'raw profile type exif') flags.exif_present = true;
+      if (keyword === 'raw profile type iptc') flags.iptc_present = true;
+      if (keyword === 'xml:com.adobe.xmp') {
+        flags.xmp_present = true;
+        if (xmpHasIptc(parsed.text)) flags.iptc_present = true;
+      }
+    }
+    offset = dataEnd + 4;
+    if (type === 'IEND') break;
+  }
+  flags.metadata_present = Boolean(flags.exif_present || flags.gps_present || flags.xmp_present
+    || flags.iptc_present || flags.comment_present || flags.png_text_present);
+  return flags;
+}
+
+function scanPrivacyMetadata(input) {
+  const buffer = Buffer.isBuffer(input) ? input : Buffer.from(input || []);
+  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xd8) return scanJpegPrivacy(buffer);
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)) return scanPngPrivacy(buffer);
+  return emptyPrivacyFlags();
+}
+
 async function readMetadata(imagePath, options = {}) {
   const abs = path.resolve(String(imagePath || ''));
   const sidecar = options.sidecarPath ? path.resolve(String(options.sidecarPath)) : sidecarPathFor(abs);
+  let imageBuffer = null;
+  let imageReadError = null;
+  try {
+    imageBuffer = await fsp.readFile(abs);
+  } catch (err) {
+    imageReadError = err;
+  }
+  const privacyFlags = imageBuffer ? scanPrivacyMetadata(imageBuffer) : emptyPrivacyFlags();
   if (!options.embeddedOnly) {
     try {
       const xml = await fsp.readFile(sidecar, 'utf8');
@@ -323,15 +522,18 @@ async function readMetadata(imagePath, options = {}) {
         sidecarPath: sidecar,
         source: 'sidecar',
         metadata: parseXmp(xml),
-        rawXmp: xml
+        rawXmp: xml,
+        privacy_flags: privacyFlags
       };
     } catch (err) {
       if (err && err.code !== 'ENOENT') throw new Error('无法读取 XMP sidecar：' + sidecar + ' — ' + err.message);
     }
   }
+  if (imageReadError && imageReadError.code !== 'ENOENT') {
+    throw new Error('无法读取图片内嵌 XMP：' + abs + ' — ' + imageReadError.message);
+  }
   try {
-    const buffer = await fsp.readFile(abs);
-    const xml = extractEmbeddedXmp(buffer);
+    const xml = imageBuffer ? extractEmbeddedXmp(imageBuffer) : null;
     if (xml) {
       return {
         ok: true,
@@ -339,11 +541,12 @@ async function readMetadata(imagePath, options = {}) {
         sidecarPath: sidecar,
         source: 'embedded',
         metadata: parseXmp(xml),
-        rawXmp: xml
+        rawXmp: xml,
+        privacy_flags: privacyFlags
       };
     }
   } catch (err) {
-    if (err && err.code !== 'ENOENT') throw new Error('无法读取图片内嵌 XMP：' + abs + ' — ' + err.message);
+    if (err && err.code !== 'ENOENT') throw new Error('无法解析图片内嵌 XMP：' + abs + ' — ' + err.message);
   }
   return {
     ok: true,
@@ -351,7 +554,8 @@ async function readMetadata(imagePath, options = {}) {
     sidecarPath: sidecar,
     source: 'none',
     metadata: emptyMetadata(),
-    rawXmp: ''
+    rawXmp: '',
+    privacy_flags: privacyFlags
   };
 }
 
@@ -616,6 +820,7 @@ module.exports = {
   extractEmbeddedXmp,
   extractJpegXmp,
   extractPngXmp,
+  scanPrivacyMetadata,
   sidecarPathFor,
   readMetadata,
   writeSidecar,

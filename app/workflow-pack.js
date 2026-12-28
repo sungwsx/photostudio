@@ -9,6 +9,14 @@
   const SCHEMA_VERSION = 2;
   const TOOL_RE = /^[a-z][a-z0-9_]*$/;
   const ON_FAIL = new Set(['rollback', 'stop', 'continue']);
+  const CONTROL_PLANE_TOOLS = new Set([
+    'photo_set_permission_mode',
+    'photo_approve_action',
+    'photo_task_pause',
+    'photo_task_resume',
+    'photo_task_cancel',
+    'photo_task_retry'
+  ]);
 
   function isObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -16,6 +24,15 @@
 
   function clone(value) {
     return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
+
+  function canonicalToolName(tool) {
+    const value = String(tool == null ? '' : tool);
+    return value.startsWith('photo_') ? value : 'photo_' + value;
+  }
+
+  function isControlPlaneTool(tool) {
+    return CONTROL_PLANE_TOOLS.has(canonicalToolName(tool));
   }
 
   function clamp(value, min, max) {
@@ -63,7 +80,7 @@
       id: src.id != null ? String(src.id) : null,
       name: src.name != null ? String(src.name) : '未命名配方',
       description: src.description == null ? '' : String(src.description),
-      variables: isObject(src.variables) ? src.variables : {},
+      variables: isObject(src.variables) ? src.variables : (isObject(src.vars) ? src.vars : {}),
       inputs: isObject(src.inputs) ? src.inputs : {},
       permissions: normalizePermissions(src.permissions),
       approval: normalizeApproval(src.approval),
@@ -116,6 +133,7 @@
         stepIds.add(id);
       }
       if (typeof step.tool !== 'string' || !TOOL_RE.test(step.tool)) errors.push(prefix + '.tool 缺失或格式无效。');
+      else if (isControlPlaneTool(step.tool)) errors.push(prefix + '.tool 不能调用控制面工具：' + canonicalToolName(step.tool));
       if (step.args != null && !isObject(step.args)) errors.push(prefix + '.args 必须是对象。');
       if (step.on_fail != null && !ON_FAIL.has(step.on_fail)) errors.push(prefix + '.on_fail 只能是 rollback/stop/continue。');
       if (step.assertions != null && !Array.isArray(step.assertions)) errors.push(prefix + '.assertions 必须是数组。');
@@ -554,6 +572,7 @@
           if (result && result.outputs) run.outputs = run.outputs.concat(Array.isArray(result.outputs) ? result.outputs : [result.outputs]);
           else if (result && result.path) run.outputs.push(result);
           variables.step = Object.assign({}, variables.step, { [stepRun.id]: result });
+          if (result && result.layer_id != null) variables.last_layer_id = result.layer_id;
         }
         const assertions = Array.isArray(step.assertions) ? step.assertions : [];
         for (const assertion of assertions) {
@@ -935,12 +954,14 @@
   return {
     VERSION,
     SCHEMA_VERSION,
+    isControlPlaneTool,
     migrateRecipe,
     validateRecipe,
     interpolate,
     evaluateCondition,
     validateInput,
     evaluateAssertion,
+    requiresApproval,
     runWorkflow,
     normalizeBrandProfile,
     validateBrandProfile,

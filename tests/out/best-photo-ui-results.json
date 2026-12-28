@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-27T08:08:34.864Z",
-  "passed": 31,
+  "at": "2026-12-28T15:53:05.875Z",
+  "passed": 36,
   "failed": 0,
-  "total": 31,
+  "total": 36,
   "checks": [
     {
       "name": "top bar has a 选最佳 entry with an accessible name",
@@ -17,17 +17,17 @@
     {
       "name": "four photos are analysed and ranked with the sharp one first",
       "ok": true,
-      "detail": "[[\"sharp.png\",\"#1\",100],[\"corner.png\",\"#2\",85.8],[\"over.png\",\"#3\",63.6],[\"blur.png\",\"#4\",47]]"
+      "detail": "[[\"sharp.png\",\"#1\",86],[\"corner.png\",\"#2\",83.3],[\"blur.png\",\"#3\",74.6],[\"over.png\",\"#4\",69]]"
     },
     {
       "name": "cards are sorted by total score descending",
       "ok": true,
-      "detail": "[100,85.8,63.6,47]"
+      "detail": "[86,83.3,74.6,69]"
     },
     {
       "name": "every card shows six subscores and at least one reason",
       "ok": true,
-      "detail": "{\"name\":\"sharp.png\",\"rank\":\"#1\",\"best\":true,\"keep\":true,\"badge\":\"推荐保留\",\"total\":100,\"chips\":[\"清晰 100\",\"曝光 99\",\"构图 94\",\"色彩 100\",\"噪点 99\",\"对比 51\"],\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"],\"warnings\":\"与 #3「over.png」、#4「blur.png」 高度相似（连拍重复）\",\"checked\":true,\"thumbSrc\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAA"
+      "detail": "{\"name\":\"sharp.png\",\"rank\":\"#1\",\"best\":true,\"keep\":true,\"badge\":\"推荐保留\",\"total\":86,\"chips\":[\"清晰 100\",\"曝光 99\",\"构图 94\",\"色彩 100\",\"噪点 99\",\"对比 51\"],\"reasons\":[\"整体质量稳定\",\"没有明显运动模糊\",\"曝光接近目标\",\"噪点控制良好\"],\"warnings\":\"\",\"checked\":true,\"thumbSrc\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRy"
     },
     {
       "name": "thumbnails render as inline data URLs",
@@ -37,12 +37,12 @@
     {
       "name": "blurred photo is flagged as blurry",
       "ok": true,
-      "detail": "偏模糊；对比不足（发灰）；与 #1「sharp.png」、#3「over.png」 高度相似（连拍重复）"
+      "detail": "整体细节不足，画面偏模糊或可能失焦"
     },
     {
       "name": "over-exposed photo is flagged for highlights",
       "ok": true,
-      "detail": "偏亮；高光过曝 31.1%；与 #1「sharp.png」、#4「blur.png」 高度相似（连拍重复）"
+      "detail": "高光过曝，检查是否需要降低曝光或换包围曝光帧"
     },
     {
       "name": "only the recommended best photo is kept by default",
@@ -52,7 +52,7 @@
     {
       "name": "summary reports 1 kept / 3 discarded and names the recommendation",
       "ok": true,
-      "detail": "推荐保留 #1「sharp.png」（100 分）；已勾选保留 1 张，不保留 3 张 · 检测到 1 组连拍相似"
+      "detail": "推荐保留 #1「sharp.png」（86 分）；已勾选保留 1 张，不保留 3 张"
     },
     {
       "name": "AI ranking and export actions become enabled once photos are analysed",
@@ -62,7 +62,7 @@
     {
       "name": "ticking a checkbox updates the kept count and summary",
       "ok": true,
-      "detail": "{\"checked\":2,\"summary\":\"推荐保留 #1「sharp.png」（100 分）；已勾选保留 2 张，不保留 2 张 · 检测到 1 组连拍相似\",\"blurKeepClass\":true}"
+      "detail": "{\"checked\":2,\"summary\":\"推荐保留 #1「sharp.png」（86 分）；已勾选保留 2 张，不保留 2 张\",\"blurKeepClass\":true}"
     },
     {
       "name": "AI 精排 calls Magpie /chat/completions with the model and 4 JPEG thumbnails",
@@ -72,12 +72,12 @@
     {
       "name": "AI score re-orders the grid and promotes the AI pick to #1",
       "ok": true,
-      "detail": "{\"name\":\"over.png\",\"total\":83,\"ai\":\"AI 96 · 表情最自然，构图完整\",\"badge\":\"推荐保留\"}"
+      "detail": "{\"name\":\"over.png\",\"total\":82.5,\"ai\":\"AI 96 · 表情最自然，构图完整\",\"badge\":\"推荐保留\"}"
     },
     {
       "name": "status and summary show the combined local + AI ranking",
       "ok": true,
-      "detail": "{\"status\":\"已分析 4 张 · 本地评分 + AI 精排（fake-vision）\",\"summary\":\"推荐保留 #1「over.png」（83 分）；已勾选保留 2 张，不保留 2 张 · 检测到 1 组连拍相似\"}"
+      "detail": "{\"status\":\"已分析 4 张 · 本地评分 + AI 精排（fake-vision）\",\"summary\":\"推荐保留 #1「over.png」（82.5 分）；已勾选保留 2 张，不保留 2 张\"}"
     },
     {
       "name": "manual keep choices survive the AI re-rank",
@@ -115,6 +115,31 @@
       "detail": "已另存 3 张到 <tmp>"
     },
     {
+      "name": "personal keep/reject feedback is stored locally with stable keys and shown as style confidence",
+      "ok": true,
+      "detail": "{\"status\":\"已分析 4 张 · 本地评分 + AI 精排（fake-vision） · 风格样本 4（置信 20%）\",\"stored\":4,\"keys\":[\"event|sharp.png|240x180|0000283030200303|94,70,85,70,93,99,99\",\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\"]}"
+    },
+    {
+      "name": "blind review hides scores and presents one randomized candidate at a time",
+      "ok": true,
+      "detail": "{\"text\":\"盲评 1 / 4只看画面，先凭直觉决定退出盲评模型评分与文件名将在完成全部判断后揭晓，避免锚定。保留这张淘汰跳过\",\"scoreVisible\":false}"
+    },
+    {
+      "name": "blind review reports agreement and calibration disagreements",
+      "ok": true,
+      "detail": "盲评完成2 / 4 次判断一致（50%）用分歧样本调整题材预设或个人风格权重，不要直接降低安全阈值blur.png · 模型 review / 你 keepover.png · 模型 keep / 你 reject应用反馈并返回评分放弃本次盲评"
+    },
+    {
+      "name": "blind feedback returns to the ranked grid without overwriting the original image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipped blind candidates are not recorded as an explicit keep or reject",
+      "ok": true,
+      "detail": "{\"skipId\":\"bp_4\",\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"before\":{\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"photoId\":\"bp_4\",\"name\":\"corner.png\",\"preset\":\"event\",\"features\":{\"quality\":81.5,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":93.2,\"exposure\":96.7,\"noise\":99},\"decision\":\"reject\",\"at\":\"2026-12-28T15:53:03.052Z\"},\"after\":{\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"photoId\":\"bp_4\",\"name\":\"corner.png"
+    },
+    {
       "name": "non-image files are ignored and the grid is unchanged",
       "ok": true,
       "detail": "cards=4"
@@ -122,7 +147,7 @@
     {
       "name": "renderer analyze+rank helpers (used by photo_pick_best) rank the sharp photo first and keep paths",
       "ok": true,
-      "detail": "{\"ok\":true,\"bestId\":\"p1\",\"paths\":[\"/x/sharp.png\",\"/x/blur.png\"],\"reasons\":[\"清晰度高（细节 100 分，组内最清晰）\",\"曝光均衡（平均亮度 51%，过曝 0%）\",\"构图稳（主体靠近中心）\",\"色彩丰富\",\"画面干净（噪点低）\"]}"
+      "detail": "{\"ok\":true,\"bestId\":\"p1\",\"paths\":[\"/x/sharp.png\",\"/x/blur.png\"],\"reasons\":[\"整体质量稳定\",\"没有明显运动模糊\",\"曝光接近目标\",\"噪点控制良好\"]}"
     },
     {
       "name": "no page errors during the best-photo UI flow",

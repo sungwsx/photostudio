@@ -213,6 +213,7 @@
   const BEST_PHOTO_ANALYSIS_EDGE = 512;
   const BEST_PHOTO_AI_MAX = 12;
   const BEST_PHOTO_AI_EDGE = 448;
+  const BEST_PHOTO_FEEDBACK_KEY = 'photostudio.selection.feedback.v1';
   const COMPACT_QUERY = '(max-width: 1180px)';
   const DEDUPE_COMMANDS = new Set([
     'undo', 'redo', 'new-document', 'open-image', 'save-project', 'save-project-as', 'export-png', 'export-jpg',
@@ -285,6 +286,10 @@
       aiModel: null,
       aiScores: null,
       userTouched: false,
+      preset: 'event',
+      blindReview: null,
+      blindIndex: 0,
+      blindSummary: null,
       nextId: 1,
       result: null
     },
@@ -350,6 +355,7 @@
       'btn-open', 'btn-save', 'btn-export-png', 'btn-mcp', 'dialog-mcp', 'mcp-tab-body', 'mcp-command', 'mcp-config', 'mcp-config-label',
       'dialog-ocr', 'ocr-title', 'ocr-run', 'ocr-status', 'ocr-lines', 'ocr-smart', 'layer-mask', 'layer-group',
       'dialog-best-photo', 'best-photo-input', 'best-photo-pick', 'best-photo-ai', 'best-photo-status',
+      'best-photo-preset', 'best-photo-learn', 'best-photo-blind', 'best-photo-blind-panel',
       'best-photo-empty', 'best-photo-grid', 'best-photo-summary', 'best-photo-open', 'best-photo-save',
       'btn-ai-open', 'rtab-panels', 'ai-panel', 'ai-close', 'ai-status', 'ai-model', 'ai-refresh-models', 'ai-model-meta',
       'ai-offline', 'ai-offline-msg', 'ai-retry', 'ai-new-chat', 'ai-history', 'ai-history-count',
@@ -1979,10 +1985,11 @@
         <li>AI 辅助是本地规则工具的入口（更亮、对比度、黑白、模糊、锐化、反相、暖色），不会调用任何云服务。</li>
         <li>只有当你打开 AI 助手并发送消息时，主进程才会把提示词、当前画布的 JPEG 截图以及你上传的图片/文本经 127.0.0.1 的本地 Magpie 网关发给你选择的模型；模型只能通过 PhotoStudio 自己的工具编辑文档。</li>
         <li>打包版会由主进程检查并下载 GitHub Releases 更新；除 AI 助手和自动更新外，应用不会发送其他数据。</li>
-        <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理；55 个 MCP 工具（含本机 loopback HTTP）。</li>
+        <li>1.1.0 新增：离线 OCR 识别 / 原位改字 / 隐私打码；本地主体抠图（边界颜色 flood fill）；调整图层、蒙版、图层组；PSD 导入导出；配方与批处理。</li>
         <li>滤镜库：25 种离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），可调强度、实时预览、可撤销，并可存成非破坏的滤镜调整图层；AI 与 MCP 通过 list_filters / apply_filter 调用。</li>
-        <li>新增：AI 选最佳照片 — 一次选 2–30 张同场景照片，本机评分排序，可选 Magpie AI 精排，并作为 MCP 工具 <code>photo_pick_best</code>（共 55 个 MCP 工具）。</li>
+        <li>AI 选最佳照片：一次选 2–30 张同场景照片，本机评分排序，可选 Magpie AI 精排，并支持题材预设、个人风格学习与盲评校准；对应 MCP 工具 <code>photo_pick_best</code>。</li>
         <li>新增：极简 / 全功能界面切换、9 节内置离线摄影教程，以及按所选模型设置思考深度。</li>
+        <li>P0/P1/P2 平台能力：可导出的修改证据包、权限模式、隐私元数据体检与安全副本、可观测批量任务、候选/图层评论、学—评—修教程、安全配方与技能包，以及 RAW / PSD / XMP / 本地或兼容生成模型的桥接。当前共 91 个 MCP 工具、50 个内置 AI 工具。</li>
         <li>“演示”菜单项（神经网络滤镜、生成式填充、天空替换、选择并遮住）仍是如实的占位功能，不是模拟 AI。</li>
       </ul>
     </div>`;
@@ -2395,6 +2402,8 @@
     doc.nameCounters = json.nameCounters || {};
     doc.psdStructure = Array.isArray(json.psdStructure) ? json.psdStructure : null;
     doc.psdFidelityReport = json.psdFidelityReport || null;
+    doc.candidates = Array.isArray(json.candidates) ? JSON.parse(JSON.stringify(json.candidates)) : [];
+    doc.comments = Array.isArray(json.comments) ? JSON.parse(JSON.stringify(json.comments)) : [];
     resetHistory(doc, "打开项目");
     addDoc(doc);
     showToast(`已打开项目“${fileName || name}” · ${w} × ${h} px · ${layers.length} 个图层`);
@@ -2429,6 +2438,8 @@
       nameCounters: doc.nameCounters || {},
       psdStructure: doc.psdStructure || null,
       psdFidelityReport: doc.psdFidelityReport || null,
+      candidates: Array.isArray(doc.candidates) ? doc.candidates : [],
+      comments: Array.isArray(doc.comments) ? doc.comments : [],
       layers: doc.layers.map((l) => ({
         id: l.id,
         name: l.name,
@@ -3747,7 +3758,7 @@
         const d = res.report.diff;
         const bbox = d.bbox ? ` · 范围 ${d.bbox.x},${d.bbox.y} ${d.bbox.w}×${d.bbox.h}` : '';
         dom.evidenceSummary.innerHTML = `<span class="evidence-ok">证据包已生成</span> · 改动 ${d.changed_pixels} px（${(d.changed_fraction * 100).toFixed(2)}%）${bbox}` +
-          `<div class="evidence-actions"><button type="button" class="btn small" data-evidence-action="download">下载 HTML</button><button type="button" class="btn small ghost" data-evidence-action="rollback">回滚到修改前</button></div>`;
+          `<div class="evidence-actions"><button type="button" class="btn small" data-evidence-action="download">下载 HTML</button><button type="button" class="btn small" data-evidence-action="download-json">下载 JSON</button><button type="button" class="btn small" data-evidence-action="download-png">下载 PNG</button><button type="button" class="btn small ghost" data-evidence-action="rollback">回滚到修改前</button></div>`;
         showToast('已生成修改证据包，可下载或回滚。');
       } catch (err) {
         showToast('生成修改证据包失败：' + (err && err.message || err), 'warn');
@@ -3770,6 +3781,27 @@
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToast('已下载证据包 HTML。');
+      } else if (action.dataset.evidenceAction === 'download-json' || action.dataset.evidenceAction === 'download-png') {
+        const id = dom.evidenceBox.dataset.reportId;
+        const bundle = mcpExportEvidence(id);
+        if (!bundle || bundle.ok === false) { showToast((bundle && bundle.error) || '导出失败。', 'warn'); return; }
+        if (action.dataset.evidenceAction === 'download-json') {
+          const blob = new Blob([bundle.json], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = bundle.filename + '.json';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('已下载证据包 JSON。');
+        } else {
+          for (const [kind, dataUrl] of Object.entries(bundle.images || {})) {
+            if (!dataUrl) continue;
+            const a = document.createElement('a');
+            a.href = dataUrl; a.download = bundle.filename + '-' + kind + '.png';
+            document.body.appendChild(a); a.click(); a.remove();
+          }
+          showToast('已下载修改前、修改后与差异热区 PNG。');
+        }
       } else if (action.dataset.evidenceAction === 'rollback') {
         const index = Number(dom.evidenceBox.dataset.rollbackIndex);
         if (Number.isFinite(index)) { gotoHistory(index); showToast('已回滚到证据包的修改前状态。'); }
@@ -8837,10 +8869,71 @@
 
   /* ---- AI best-photo picker ---- */
 
+  function bestPhotoFeedbackLoad() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(BEST_PHOTO_FEEDBACK_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter((row) => row && row.features && ['keep', 'reject', 'star'].includes(row.decision)).slice(-80) : [];
+    } catch (_) { return []; }
+  }
+
+  function bestPhotoFeedbackSave(rows) {
+    try { localStorage.setItem(BEST_PHOTO_FEEDBACK_KEY, JSON.stringify((Array.isArray(rows) ? rows : []).slice(-80))); }
+    catch (_) { /* localStorage may be unavailable */ }
+  }
+
+  function bestPhotoFeatureVector(entry) {
+    const scores = entry && entry.scores ? entry.scores : {};
+    return {
+      quality: Number(scores.quality) || 0,
+      face: Number(scores.face) || 0,
+      eyes: Number(scores.eyes) || 0,
+      expression: Number(scores.expression) || 0,
+      motionBlur: Number(scores.motionBlur) || 0,
+      exposure: Number(scores.exposure) || 0,
+      noise: Number(scores.noise) || 0
+    };
+  }
+
+  function bestPhotoFeedbackKey(item, preset, features) {
+    const base = item && item.entry && item.entry.base ? item.entry.base : {};
+    const dims = String(item && item.width || 0) + 'x' + String(item && item.height || 0);
+    const values = Object.keys(features || {}).map((key) => Math.round(Number(features[key]) || 0)).join(',');
+    return [String(preset || 'event'), String(item && item.name || '').trim().toLowerCase(), dims, String(base.dhash || ''), values].join('|');
+  }
+
+  function bestPhotoRecordFeedback(decisions) {
+    const bp = state.bestPhoto;
+    const explicit = decisions && typeof decisions === 'object';
+    const byKey = new Map(bestPhotoFeedbackLoad().map((row) => [
+      row.key || ('legacy|' + String(row.preset || 'event') + '|' + String(row.photoId || '')),
+      row
+    ]));
+    for (const item of bp.items) {
+      if (!item || !item.entry) continue;
+      const decision = explicit ? decisions[item.id] : (item.keep ? 'keep' : 'reject');
+      if (!['keep', 'reject', 'star'].includes(decision)) continue;
+      const features = bestPhotoFeatureVector(item.entry);
+      const key = bestPhotoFeedbackKey(item, bp.preset, features);
+      byKey.set(key, {
+        key,
+        photoId: String(item.id),
+        name: String(item.name || ''),
+        preset: String(bp.preset || 'event'),
+        features,
+        decision,
+        at: new Date().toISOString()
+      });
+    }
+    const rows = Array.from(byKey.values()).slice(-80);
+    bestPhotoFeedbackSave(rows);
+    return rows;
+  }
+
   function bestPhotoReset() {
     state.bestPhoto = {
       items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false,
-      aiModel: null, aiScores: null, userTouched: false, nextId: 1, result: null
+      aiModel: null, aiScores: null, userTouched: false, preset: 'event', nextId: 1, result: null,
+      blindReview: null, blindIndex: 0, blindSummary: null
     };
     renderBestPhotoDialog();
     return { ok: true };
@@ -8883,6 +8976,7 @@
     if (!BestPhoto) { showToast('选最佳照片引擎未加载。', 'warn'); return; }
     openModal('dialog-best-photo');
     if (dom.bestPhotoInput) dom.bestPhotoInput.value = '';
+    if (dom.bestPhotoPreset) dom.bestPhotoPreset.value = state.bestPhoto.preset || 'event';
     renderBestPhotoDialog();
   }
 
@@ -8938,6 +9032,8 @@
       bp.aiScores = null;
       bp.aiModel = null;
       bp.userTouched = false;
+      bp.blindReview = null;
+      bp.blindSummary = null;
       bestPhotoRank();
     }
     bp.busy = false;
@@ -8985,6 +9081,8 @@
       bp.aiScores = null;
       bp.aiModel = null;
       bp.userTouched = false;
+      bp.blindReview = null;
+      bp.blindSummary = null;
       bestPhotoRank();
     }
     bp.busy = false;
@@ -8997,9 +9095,12 @@
     const analyzed = bp.items.filter((it) => it && it.analysis);
     if (!analyzed.length) { bp.result = null; return null; }
     const entries = analyzed.map((it) => ({ id: it.id, name: it.name, analysis: it.analysis }));
-    const opts = {};
+    const preset = bp.preset || 'event';
+    const opts = { preset, feedback: bestPhotoFeedbackLoad().filter((row) => !row.preset || row.preset === preset) };
     if (bp.aiScores && Object.keys(bp.aiScores).length) opts.aiScores = bp.aiScores;
-    const res = BestPhoto.rankAnalyses(entries, opts);
+    const res = window.PhotoStudioSelectionV2
+      ? window.PhotoStudioSelectionV2.rankPhotos(entries, opts)
+      : BestPhoto.rankAnalyses(entries, opts);
     bp.result = res;
     const byId = new Map(res.ranking.map((r) => [r.id, r]));
     for (const it of bp.items) {
@@ -9025,6 +9126,9 @@
     let s = '已分析 ' + okCount + ' 张 · 本地评分';
     if (bp.aiApplied) s += ' + AI 精排' + (bp.aiModel ? '（' + bp.aiModel + '）' : '');
     else if (bp.aiError) s += ' · AI 精排不可用（' + bp.aiError + '）';
+    if (bp.result && bp.result.style && bp.result.style.samples) {
+      s += ' · 风格样本 ' + bp.result.style.samples + '（置信 ' + Math.round((bp.result.style.confidence || 0) * 100) + '%）';
+    }
     return s;
   }
 
@@ -9067,11 +9171,84 @@
       '</div></article>';
   }
 
+  function bestPhotoStartBlind() {
+    const bp = state.bestPhoto;
+    const Selection = window.PhotoStudioSelectionV2;
+    const ranked = bp.items.filter((item) => item && item.entry);
+    if (!Selection || ranked.length < 2) { showToast('至少需要两张已分析照片才能盲评。', 'warn'); return; }
+    const review = Selection.createBlindReview(ranked.map((item) => ({
+      id: item.id,
+      name: item.name,
+      total: item.entry.total,
+      recommendation: item.entry.recommendation
+    })), { seed: Date.now().toString(36) });
+    bp.blindReview = review;
+    bp.blindIndex = 0;
+    bp.blindSummary = null;
+    renderBestPhotoDialog();
+  }
+
+  function bestPhotoBlindDecide(decision) {
+    const bp = state.bestPhoto;
+    const Selection = window.PhotoStudioSelectionV2;
+    if (!Selection || !bp.blindReview) return;
+    const round = (bp.blindReview.rounds || []).find((item) => !item.userDecision);
+    if (!round) return;
+    bp.blindReview = Selection.submitBlindReview(bp.blindReview, round.position, decision, '');
+    const nextIndex = bp.blindReview.rounds.findIndex((item) => !item.userDecision);
+    if (nextIndex < 0) {
+      bp.blindSummary = Selection.summarizeBlindReview(bp.blindReview);
+      const decisions = {};
+      for (const item of bp.blindReview.rounds) {
+        if (!['keep', 'reject'].includes(item.userDecision)) continue;
+        decisions[item.photoId] = item.userDecision;
+        const photo = bp.items.find((entry) => entry.id === item.photoId);
+        if (photo) photo.keep = item.userDecision === 'keep';
+      }
+      if (Object.keys(decisions).length) {
+        bp.userTouched = true;
+        bestPhotoRecordFeedback(decisions);
+        bestPhotoRank();
+      }
+    } else {
+      bp.blindIndex = nextIndex;
+    }
+    renderBestPhotoDialog();
+  }
+
+  function renderBestPhotoBlind() {
+    const bp = state.bestPhoto;
+    const panel = dom.bestPhotoBlindPanel;
+    if (!panel || !bp.blindReview) return;
+    if (bp.blindSummary) {
+      const summary = bp.blindSummary;
+      const rows = (summary.disagreements || []).map((item) => {
+        const photo = bp.items.find((entry) => entry.id === item.photoId);
+        return '<li><strong>' + esc((photo && photo.name) || item.photoId) + '</strong> · 模型 ' + esc(item.modelDecision) + ' / 你 ' + esc(item.userDecision) + (item.reason ? ' · ' + esc(item.reason) : '') + '</li>';
+      }).join('');
+      panel.innerHTML = '<div class="bp-blind-summary"><span>盲评完成</span><h3>' + summary.agreed + ' / ' + summary.total + ' 次判断一致（' + summary.agreementRate + '%）</h3>' +
+        '<p>' + esc(summary.calibrationHint || '') + '</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p class="field-note">没有需要校准的分歧样本。</p>') +
+        '<div class="bp-blind-actions"><button type="button" class="btn primary" data-blind-action="finish">应用反馈并返回评分</button><button type="button" class="btn ghost" data-blind-action="exit">放弃本次盲评</button></div></div>';
+      return;
+    }
+    const index = Math.max(0, Math.min(bp.blindReview.rounds.length - 1, bp.blindIndex));
+    const round = bp.blindReview.rounds[index];
+    const photo = bp.items.find((entry) => entry.id === round.photoId);
+    if (!photo) { panel.innerHTML = '<div class="bp-empty">找不到盲评照片。</div>'; return; }
+    panel.innerHTML = '<div class="bp-blind-head"><div><span>盲评 ' + (index + 1) + ' / ' + bp.blindReview.rounds.length + '</span><strong>只看画面，先凭直觉决定</strong></div><button type="button" class="btn small ghost" data-blind-action="exit">退出盲评</button></div>' +
+      '<div class="bp-blind-photo"><img src="' + photo.thumbUrl + '" alt="盲评候选 ' + (index + 1) + '" draggable="false"></div>' +
+      '<p class="field-note">模型评分与文件名将在完成全部判断后揭晓，避免锚定。</p>' +
+      '<div class="bp-blind-actions"><button type="button" class="btn primary" data-blind-action="keep">保留这张</button><button type="button" class="btn" data-blind-action="reject">淘汰</button><button type="button" class="btn ghost" data-blind-action="skip">跳过</button></div>';
+  }
+
   function updateBestPhotoControls() {
     const bp = state.bestPhoto;
     if (dom.bestPhotoStatus) dom.bestPhotoStatus.textContent = bestPhotoStatusText();
     if (dom.bestPhotoPick) dom.bestPhotoPick.disabled = bp.busy || bp.aiBusy;
-    if (dom.bestPhotoAi) dom.bestPhotoAi.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy;
+    if (dom.bestPhotoAi) dom.bestPhotoAi.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy || Boolean(bp.blindReview);
+    if (dom.bestPhotoLearn) dom.bestPhotoLearn.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy || Boolean(bp.blindReview);
+    if (dom.bestPhotoBlind) dom.bestPhotoBlind.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy || Boolean(bp.blindReview);
     const kept = bestPhotoKeptItems().length;
     if (dom.bestPhotoOpen) dom.bestPhotoOpen.disabled = kept === 0;
     if (dom.bestPhotoSave) dom.bestPhotoSave.disabled = kept === 0;
@@ -9082,9 +9259,15 @@
     const bp = state.bestPhoto;
     if (!dom.dialogBestPhoto) return;
     const items = bp.items;
-    if (dom.bestPhotoEmpty) dom.bestPhotoEmpty.hidden = items.length > 0;
-    if (dom.bestPhotoGrid) dom.bestPhotoGrid.hidden = items.length === 0;
+    const blind = Boolean(bp.blindReview);
+    if (dom.bestPhotoEmpty) dom.bestPhotoEmpty.hidden = items.length > 0 || blind;
+    if (dom.bestPhotoGrid) dom.bestPhotoGrid.hidden = items.length === 0 || blind;
+    if (dom.bestPhotoBlindPanel) dom.bestPhotoBlindPanel.hidden = !blind;
     updateBestPhotoControls();
+    if (blind) {
+      renderBestPhotoBlind();
+      return;
+    }
     if (!dom.bestPhotoGrid) return;
     if (!items.length) { dom.bestPhotoGrid.innerHTML = ''; return; }
     const ordered = items.slice().sort((a, b) => {
@@ -9203,10 +9386,12 @@
     try {
       const p = payload && typeof payload === 'object' ? payload : {};
       const entries = Array.isArray(p.entries) ? p.entries : [];
-      const opts = {};
+      const opts = { preset: p.preset || 'event' };
       if (p.similarThreshold != null) opts.similarThreshold = Number(p.similarThreshold);
       if (p.aiScores) opts.aiScores = p.aiScores;
-      return BestPhoto.rankAnalyses(entries, opts);
+      return window.PhotoStudioSelectionV2
+        ? window.PhotoStudioSelectionV2.rankPhotos(entries, opts)
+        : BestPhoto.rankAnalyses(entries, opts);
     } catch (err) {
       return { ok: false, error: '无法排名：' + (err && err.message ? err.message : String(err)) };
     }
@@ -9224,6 +9409,45 @@
       });
     }
     if (dom.bestPhotoAi) dom.bestPhotoAi.addEventListener('click', () => { runBestPhotoAi(); });
+    if (dom.bestPhotoLearn) {
+      dom.bestPhotoLearn.addEventListener('click', () => {
+        const rows = bestPhotoRecordFeedback();
+        bestPhotoRank();
+        renderBestPhotoDialog();
+        showToast('已记住本次取舍（' + rows.length + ' 条本机风格样本），后续排序会只调整权重。');
+      });
+    }
+    if (dom.bestPhotoBlind) dom.bestPhotoBlind.addEventListener('click', () => { bestPhotoStartBlind(); });
+    if (dom.bestPhotoBlindPanel) {
+      dom.bestPhotoBlindPanel.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-blind-action]');
+        if (!button) return;
+        const action = button.dataset.blindAction;
+        if (['keep', 'reject', 'skip'].includes(action)) { bestPhotoBlindDecide(action); return; }
+        if (action === 'finish') {
+          state.bestPhoto.blindReview = null;
+          state.bestPhoto.blindSummary = null;
+          bestPhotoRank();
+          renderBestPhotoDialog();
+          showToast('盲评反馈已用于本机个人风格权重。');
+        } else if (action === 'exit') {
+          state.bestPhoto.blindReview = null;
+          state.bestPhoto.blindSummary = null;
+          renderBestPhotoDialog();
+        }
+      });
+    }
+    if (dom.bestPhotoPreset) {
+      dom.bestPhotoPreset.addEventListener('change', () => {
+        state.bestPhoto.preset = dom.bestPhotoPreset.value || 'event';
+        state.bestPhoto.blindReview = null;
+        state.bestPhoto.blindSummary = null;
+        if (state.bestPhoto.items.length) {
+          bestPhotoRank();
+          renderBestPhotoDialog();
+        }
+      });
+    }
     if (dom.bestPhotoOpen) dom.bestPhotoOpen.addEventListener('click', () => { openBestPhotoKept(); });
     if (dom.bestPhotoSave) dom.bestPhotoSave.addEventListener('click', () => { saveBestPhotoKept(); });
     if (dom.bestPhotoGrid) {
@@ -9331,13 +9555,6 @@
     else showToast('已打码 ' + res.redacted + ' 处敏感文字（新图层，可撤销）');
   }
 
-  function uiSubstituteVars(value, vars) {
-    if (typeof value === 'string') return value.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, k) => (vars && vars[k] != null ? String(vars[k]) : m));
-    if (Array.isArray(value)) return value.map((v) => uiSubstituteVars(v, vars));
-    if (value && typeof value === 'object') { const out = {}; for (const k of Object.keys(value)) out[k] = uiSubstituteVars(value[k], vars); return out; }
-    return value;
-  }
-
   async function openTemplatesDialog() {
     let res = null;
     try { res = window.photoStudio && window.photoStudio.listTemplates ? await window.photoStudio.listTemplates() : null; } catch (_) { res = null; }
@@ -9354,18 +9571,107 @@
     if (!doc) { showToast('请先打开文档。', 'warn'); return; }
     const tpl = (state.templates || []).find((t) => t.template_id === templateId);
     if (!tpl) { showToast('找不到模板：' + templateId, 'warn'); return; }
-    const vars = Object.assign({}, tpl.vars || {}, { doc_width: doc.width, doc_height: doc.height });
-    let applied = 0;
-    for (const raw of (tpl.steps || [])) {
-      const st = uiSubstituteVars(raw, vars) || {};
-      const tool = String(st.tool || '').replace(/^photo_/, '');
-      const r = await aiRunTool(tool, st.args || {});
-      if (r && r.ok === false) { showToast('模板步骤失败：' + (r.error || tool), 'warn'); return; }
-      if (r && r.layer_id) vars.last_layer_id = r.layer_id;
-      applied++;
+    const WorkflowPack = window.PhotoStudioWorkflowPack;
+    if (!WorkflowPack || typeof WorkflowPack.runWorkflow !== 'function') {
+      showToast('安全配方引擎未加载，已取消执行。', 'warn');
+      return;
     }
+    const runtimeVars = {
+      doc_width: doc.width,
+      doc_height: doc.height,
+      last_layer_id: doc.activeLayerId || ''
+    };
+    const workflowInput = Object.assign({}, tpl, {
+      variables: Object.assign({}, tpl.variables || {}, tpl.vars || {}, runtimeVars)
+    });
+    const checked = WorkflowPack.validateRecipe(workflowInput);
+    if (!checked.ok) {
+      showToast('模板校验失败：' + checked.errors.join('；'), 'warn');
+      return;
+    }
+    const readOnlyTools = new Set([
+      'get_document_state', 'list_filters', 'find_red_boxes', 'list_snapshots', 'inspect', 'diff',
+      'list_candidates', 'compare_candidates', 'get_selection_context', 'list_comments'
+    ]);
+    const toolCatalog = [];
+    for (const def of AI_TOOLS) {
+      const name = def && def.function && def.function.name;
+      if (!name) continue;
+      const mutating = !readOnlyTools.has(name);
+      const meta = {
+        name: 'photo_' + name,
+        mutating,
+        undoable: mutating,
+        destructive: name === 'delete_layer' || name === 'crop_document',
+        network: false,
+        overwrite: false
+      };
+      toolCatalog.push(meta, Object.assign({}, meta, { name }));
+    }
+    const start = {
+      snapshot: captureSnapshot(doc),
+      history: doc.history.slice(),
+      historyIndex: doc.historyIndex,
+      savedEntry: doc.savedEntry,
+      dirty: doc.dirty
+    };
+    const snapshots = new Map();
+    let snapshotSequence = 0;
+    const restoreUiState = (entry) => {
+      restoreSnapshot(doc, entry.snapshot);
+      doc.history = entry.history.slice();
+      doc.historyIndex = entry.historyIndex;
+      doc.savedEntry = entry.savedEntry;
+      doc.dirty = entry.dirty;
+      renderCanvas();
+      renderLayers();
+      renderHistory();
+      renderProperties();
+      updateStatus();
+      updateAiContext();
+    };
+    const run = await WorkflowPack.runWorkflow(checked.recipe, {
+      input: {
+        extension: String(doc.filePath || doc.name || '').split('.').pop().toLowerCase(),
+        width: doc.width,
+        height: doc.height
+      },
+      vars: runtimeVars,
+      toolCatalog,
+      snapshot(label) {
+        const id = 'ui_workflow_snapshot_' + (++snapshotSequence);
+        snapshots.set(id, {
+          snapshot: captureSnapshot(doc),
+          history: doc.history.slice(),
+          historyIndex: doc.historyIndex,
+          savedEntry: doc.savedEntry,
+          dirty: doc.dirty,
+          label
+        });
+        return { id };
+      },
+      async rollback(snapshotId) {
+        const entry = snapshots.get(snapshotId);
+        if (!entry) return { ok: false, error: '找不到配方快照：' + snapshotId };
+        restoreUiState(entry);
+        return { ok: true, restored: snapshotId };
+      },
+      requestApproval({ step, index, recipe }) {
+        return window.confirm('配方「' + (recipe.name || templateId) + '」第 ' + (index + 1) + ' 步「' + (step.name || step.tool) + '」需要确认。是否继续？');
+      }
+    }, async (tool, args) => {
+      const internal = String(tool || '').replace(/^photo_/, '');
+      return await aiRunTool(internal, args || {});
+    });
+    if (run.status !== 'completed' && run.status !== 'completed_with_errors') {
+      restoreUiState(start);
+      const failed = run.steps.find((step) => step.error);
+      showToast('模板执行失败，已回滚：' + ((failed && failed.error && failed.error.message) || run.status), 'warn');
+      return;
+    }
+    const applied = run.steps.filter((step) => step.status === 'success').length;
     closeModal();
-    showToast('已应用模板「' + (tpl.name || templateId) + '」· ' + applied + ' 步' + (tpl.outputs ? ' · 多尺寸输出请用批处理' : ''));
+    showToast('已安全应用模板「' + (tpl.name || templateId) + '」· ' + applied + ' 步' + (run.receipt ? ' · 回执 ' + run.receipt.hash : ''));
   }
 
   async function mcpCall(name, args) {
@@ -9415,7 +9721,7 @@
     state.modal = null;
     state.adjustDialog = null;
     state.textDialog = null;
-    state.bestPhoto = { items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false, aiModel: null, aiScores: null, userTouched: false, nextId: 1, result: null };
+    state.bestPhoto = { items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false, aiModel: null, aiScores: null, userTouched: false, preset: 'event', blindReview: null, blindIndex: 0, blindSummary: null, nextId: 1, result: null };
     state.ai.pendingAttachments = [];
     state.ai.sessions = [];
     state.ai.sessionId = null;
@@ -9441,32 +9747,32 @@
       { name: 'photo_select_document', title: '切换文档', description: 'Make one of the open documents the active document (use a document_id from photo_list_documents).', inputSchema: { type: 'object', properties: { document_id: { type: 'string', description: 'Document id from photo_list_documents.' } }, required: ['document_id'] } },
       { name: 'photo_get_document_state', title: '读取当前文档状态', description: 'Return the active document state: document_id, file_path, name, width, height, zoom, active_layer_id, layers (id, name, type, visible, opacity, blendMode, text/shape), selection bounds. Call after edits to verify the result.', inputSchema: empty },
       { name: 'photo_get_preview', title: '查看当前效果', description: 'Return a JPEG preview of the active document as MCP image content (plus preview_path). Use it to see what the image looks like after edits.', inputSchema: empty },
-      { name: 'photo_export_image', title: '导出图片', description: 'Export the active document (visible layers merged) to a local file. path is an absolute target path. format defaults from the extension or png; format may be png or jpeg. Prefer a new output path instead of overwriting the source image. Returns path, format, bytes, width, height.', inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Absolute target path for the exported image.' }, format: { type: 'string', enum: ['png', 'jpeg'], description: 'Output format. Default from extension, otherwise png.' } }, required: ['path'] } },
+      { name: 'photo_export_image', title: '导出图片', description: 'Export the active document (visible layers merged) to a local file. path is an absolute target path. format defaults from the extension or png; format may be png or jpeg. Draft mode never overwrites existing files; approval/controlled mode requires overwrite:true and an approved target. Returns path, format, bytes, width, height.', inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Absolute target path for the exported image.' }, format: { type: 'string', enum: ['png', 'jpeg'], description: 'Output format. Default from extension, otherwise png.' }, overwrite: { type: 'boolean', description: 'Explicitly allow replacing an existing target in approval or controlled mode.' } }, required: ['path'] } },
       { name: 'photo_undo', title: '撤销一步', description: 'Undo one history step in the active document.', inputSchema: empty },
       { name: 'photo_redo', title: '重做一步', description: 'Redo one history step in the active document.', inputSchema: empty },
       { name: 'photo_replace_region_with_image', title: '矩形区域换图', description: 'Replace a rectangular region of the active document with an image file on disk. Creates a new layer above the top layer and draws the image inside x, y, width, height (document pixels). fit cover (default) fills and crops; contain fits inside; stretch distorts. image_path is the absolute path of the local replacement image. Covers existing pixels but deletes no layer. Adds one undo step.', inputSchema: { type: 'object', properties: { image_path: { type: 'string', description: 'Absolute path to the replacement image file.' }, x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' }, fit: { type: 'string', enum: ['cover', 'contain', 'stretch'] }, radius: { type: 'number' }, name: { type: 'string' } }, required: ['image_path', 'x', 'y', 'width', 'height'] } },
       { name: 'photo_replace_red_boxes_with_image', title: '红框换图', description: 'Replace the pictures inside red rectangular annotation boxes in the active screenshot with a local image file. Detects red boxes automatically, finds the content rectangle inside each box, draws the image (fit cover by default) and removes the red box outline by filling it with the sampled background. image_path is the absolute path of the replacement image. Optional indexes (1-based box numbers), remove_boxes (default true), radius, name. Adds one undo step.', inputSchema: { type: 'object', properties: { image_path: { type: 'string', description: 'Absolute path to the replacement image file.' }, fit: { type: 'string', enum: ['cover', 'contain', 'stretch'] }, indexes: { type: 'array', items: { type: 'number' } }, remove_boxes: { type: 'boolean' }, radius: { type: 'number' }, name: { type: 'string' } }, required: ['image_path'] } },
       { name: 'photo_new_document', title: '新建文档', description: 'Create a new blank PhotoStudio document and make it active. width/height default 1600×1000 (1..8000); background "transparent" (default) or "white". Returns the document state including document_id.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, width: { type: 'number' }, height: { type: 'number' }, background: { type: 'string', enum: ['transparent', 'white'] } } } },
       { name: 'photo_close_document', title: '关闭文档', description: 'Close a document (document_id omitted = active document). Returns the number of documents left.', inputSchema: { type: 'object', properties: { document_id: { type: 'string' } } } },
-      { name: 'photo_save_project', title: '保存 .pstudio 项目', description: 'Save the active document as a .pstudio project file at an absolute path (extension added if missing). Includes layers, text, masks, groups and history. Returns path and bytes.', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
+      { name: 'photo_save_project', title: '保存 .pstudio 项目', description: 'Save the active document as a .pstudio project file at an absolute path (extension added if missing). Includes layers, text, masks, groups and history. Existing targets require overwrite:true outside draft mode.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, overwrite: { type: 'boolean' } }, required: ['path'] } },
       { name: 'photo_import_psd', title: '导入 PSD', description: 'Import a local Photoshop PSD file as a new layered PhotoStudio document. By default preserves the original structure (groups, text style, masks, adjustment layers, effects and blend modes) for fidelity export; pass preserve_structure:false for the legacy flattened import.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, preserve_structure: { type: 'boolean' } }, required: ['path'] } },
-      { name: 'photo_export_psd', title: '导出 PSD', description: 'Export the active document as a layered PSD file at an absolute path. An unedited PSD import preserves its original groups, text, masks, adjustment layers and effects; edited documents are flattened safely from current pixels. Pass preserve_structure:false to force flattening.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, preserve_structure: { type: 'boolean' } }, required: ['path'] } },
-      { name: 'photo_apply_recipe', title: '应用配方', description: 'Apply a recipe to the active document. recipe is an object or a .psrecipe/.json path, or pass template_id. steps = [{tool:"photo_add_text", args:{...}}, ...] (photo_ prefix optional). Supports {{var}} substitution from vars. Stops on first error unless stop_on_error=false. Returns per-step results.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' } } } },
-      { name: 'photo_export_report', title: '导出修改证据包', description: 'Export a report created by photo_edit_report to a directory as report.json, self-contained report.html, before.png, after.png and diff.png. directory is an absolute directory path; name is optional.', inputSchema: { type: 'object', properties: { report_id: { type: 'string' }, directory: { type: 'string' }, name: { type: 'string' } }, required: ['report_id', 'directory'] } },
+      { name: 'photo_export_psd', title: '导出 PSD', description: 'Export the active document as a layered PSD file at an absolute path. An unedited PSD import preserves its original groups, text, masks, adjustment layers and effects; edited documents are flattened safely from current pixels. Pass preserve_structure:false to force flattening. Existing targets require overwrite:true outside draft mode.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, preserve_structure: { type: 'boolean' }, overwrite: { type: 'boolean' } }, required: ['path'] } },
+      { name: 'photo_apply_recipe', title: '应用配方', description: 'Apply a recipe to the active document. recipe is an object or a .psrecipe/.json path, or pass template_id. steps = [{tool:"photo_add_text", args:{...}}, ...] (photo_ prefix optional). Supports {{var}} substitution from vars. Recipes with approval nodes return pending_approval until re-run with approved:true. Stops on first error unless stop_on_error=false.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' }, approved: { type: 'boolean', description: 'Set true after reviewing a recipe that declares an approval node.' } } } },
+      { name: 'photo_export_report', title: '导出修改证据包', description: 'Export a report created by photo_edit_report to a directory as report.json, self-contained report.html, before.png, after.png and diff.png. directory is an absolute directory path; name is optional. Draft mode never overwrites existing bundle files; approval/controlled mode requires overwrite:true.', inputSchema: { type: 'object', properties: { report_id: { type: 'string' }, directory: { type: 'string' }, name: { type: 'string' }, overwrite: { type: 'boolean' } }, required: ['report_id', 'directory'] } },
       { name: 'photo_permission_status', title: '查看权限状态', description: 'Show the MCP permission mode (draft/approval/controlled/paused), allowed roots and active one-time approvals.', inputSchema: empty },
       { name: 'photo_set_permission_mode', title: '设置权限模式', description: 'Set the MCP permission mode. draft (default) never overwrites the source file; approval requires one-time tokens; controlled restricts writes to roots; paused disables edits and writes.', inputSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['draft', 'approval', 'controlled', 'paused'] }, root: { type: 'string' }, roots: { type: 'array', items: { type: 'string' } } }, required: ['mode'] } },
       { name: 'photo_approve_action', title: '批准一次操作', description: 'Create a one-time approval token for a specific MCP action and optional target path. Pass approval_token to that tool call.', inputSchema: { type: 'object', properties: { action: { type: 'string' }, path: { type: 'string' }, ttl_ms: { type: 'number' } }, required: ['action'] } },
       { name: 'photo_search_tools', title: '搜索工具', description: 'Search the PhotoStudio MCP tool catalog by task, keyword, or UI action. Returns compact schemas plus readOnly/destructive/undoable/preconditions metadata.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'number' } }, required: ['query'] } },
       { name: 'photo_get_guide', title: '获取任务指南', description: 'Return a task-specific tool sequence and safety loop for editing, evidence, batch, selection, recipes, privacy, compliance or RAW/PSD interop.', inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'] } },
       { name: 'photo_list_templates', title: '列出场景模板', description: 'List the built-in scene templates in app/recipes: template_id, name, description, step count and outputs. Use template_id with photo_apply_recipe or photo_batch_apply.', inputSchema: empty },
-      { name: 'photo_batch_apply', title: '批处理配方', description: 'Apply a recipe to many images as an observable task. Provide recipe (object/path) or template_id, plus inputs or input_dir; output_dir required. Returns per-output results and task_id; async:true returns immediately. Produces a portable before/after batch report by default.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, inputs: { type: 'array', items: { type: 'string' } }, input_dir: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['png', 'jpeg'] }, name_template: { type: 'string' }, outputs: { type: 'array', items: { type: 'object' } }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' }, async: { type: 'boolean' }, wait: { type: 'boolean' }, report: { type: 'boolean' } }, required: ['output_dir'] } },
+      { name: 'photo_batch_apply', title: '批处理配方', description: 'Apply a recipe to many images as an observable task. Provide recipe (object/path) or template_id, plus inputs or input_dir; output_dir required. Recipes with approval nodes return pending_approval until re-run with approved:true. Steps are restricted to output_dir unless the recipe explicitly sets permissions.writeOutsideOutput:true and the outer approval permits it. Returns per-output results and task_id; async:true returns immediately.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, inputs: { type: 'array', items: { type: 'string' } }, input_dir: { type: 'string' }, output_dir: { type: 'string' }, format: { type: 'string', enum: ['png', 'jpeg'] }, name_template: { type: 'string' }, outputs: { type: 'array', items: { type: 'object' } }, vars: { type: 'object' }, stop_on_error: { type: 'boolean' }, async: { type: 'boolean' }, wait: { type: 'boolean' }, report: { type: 'boolean' }, approved: { type: 'boolean', description: 'Set true after reviewing a recipe that declares an approval node.' } }, required: ['output_dir'] } },
       { name: 'photo_task_list', title: '任务列表', description: 'List recent observable batch tasks with progress, status, output directory and artifacts.', inputSchema: empty },
       { name: 'photo_task_status', title: '任务状态', description: 'Get a batch task state machine snapshot and per-item results.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
       { name: 'photo_task_cancel', title: '取消任务', description: 'Cancel a batch task; queued items are skipped and the running item stops at the next safe point.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
       { name: 'photo_task_pause', title: '暂停任务', description: 'Pause a batch task before the next queued item.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
       { name: 'photo_task_resume', title: '继续任务', description: 'Resume a paused batch task.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
       { name: 'photo_task_retry', title: '重试失败项', description: 'Reset failed/skipped batch items and run them again; supports wait:false for background retry.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, wait: { type: 'boolean' } }, required: ['task_id'] } },
-      { name: 'photo_batch_report', title: '导出批量报告', description: 'Return a batch task report or write a portable batch-report.html + batch-report.json + before/after assets folder to directory.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, directory: { type: 'string' } }, required: ['task_id'] } },
+      { name: 'photo_batch_report', title: '导出批量报告', description: 'Return a batch task report or write a portable batch-report.html + batch-report.json + before/after assets folder to directory. Existing files are protected in draft mode.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, directory: { type: 'string' }, overwrite: { type: 'boolean', description: 'Allow replacing existing report files outside draft mode.' } }, required: ['task_id'] } },
       { name: 'photo_import_generated_layer', title: '导入 AI 生成图层', description: 'Import a generated image file as a new candidate layer without overwriting original pixels. Stores model, prompt, seed, duration and license metadata.', inputSchema: { type: 'object', properties: { image_path: { type: 'string' }, name: { type: 'string' }, model: { type: 'string' }, prompt: { type: 'string' }, seed: { type: 'number' }, license: { type: 'string' }, duration_ms: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' }, fit: { type: 'string', enum: ['cover', 'contain', 'stretch'] }, radius: { type: 'number' } }, required: ['image_path'] } },
       { name: 'photo_list_candidates', title: '列出 AI 候选', description: 'List AI result candidates/layers for the active document with provenance and selection state.', inputSchema: empty },
       { name: 'photo_select_candidate', title: '选择 AI 候选', description: 'Select one AI candidate by candidate_id or layer_id; hides other candidates and makes the chosen layer active.', inputSchema: { type: 'object', properties: { candidate_id: { type: 'string' }, layer_id: { type: 'string' } } } },
@@ -9483,7 +9789,7 @@
       { name: 'photo_validate_recipe', title: '校验配方', description: 'Validate and migrate a .psrecipe v1/v2 object or path. Returns normalized recipe, schema version, errors, warnings and declared variable references without executing it.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, strict: { type: 'boolean' }, runtime_variables: { type: 'array', items: { type: 'string' } } } } },
       { name: 'photo_export_skill_pack', title: '导出技能包', description: 'Export a validated recipe as a portable skill pack with manifest, recipe, README, checklist, license, optional tutorial, examples and templates.', inputSchema: { type: 'object', properties: { recipe: {}, template_id: { type: 'string' }, output_dir: { type: 'string' }, id: { type: 'string' }, name: { type: 'string' }, version: { type: 'string' }, license: { type: 'string' }, description: { type: 'string' }, tutorial: { type: 'string' }, checklist: { type: 'array', items: { type: 'string' } }, examples: { type: 'array', items: { type: 'object' } }, templates: { type: 'array', items: { type: 'object' } }, overwrite: { type: 'boolean' } }, required: ['output_dir'] } },
       { name: 'photo_validate_skill_pack', title: '校验技能包', description: 'Read and validate a local skill-pack directory or manifest object, including its recipe and every declared file.', inputSchema: { type: 'object', properties: { path: { type: 'string' }, manifest: { type: 'object' }, files: { type: 'object' } } } },
-      { name: 'photo_pick_best', title: 'AI 选片 2.0', description: 'Rank 2–30 local photos with Selection v2: quality, face/eyes/expression, motion blur vs texture, exposure stops, noise, burst/exposure-bracket/HDR sequence protection, personal style learning, subject presets, blind review and XMP sidecar handoff. paths = absolute local paths. Read-only unless write_sidecar=true.', inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' } }, similar_threshold: { type: 'number' }, preset: { type: 'string', enum: ['portrait', 'event', 'landscape', 'wildlife', 'product'] }, faces: { type: 'object' }, metadata: { type: 'object' }, feedback: { type: 'array', items: { type: 'object' } }, style_weights: { type: 'object' }, blind: { type: 'boolean' }, blind_seed: { type: 'string' }, write_sidecar: { type: 'boolean' }, legacy: { type: 'boolean' } }, required: ['paths'] } }
+      { name: 'photo_pick_best', title: 'AI 选片 2.0', description: 'Rank 2–30 local photos with Selection v2: quality, face/eyes/expression, motion blur vs texture, exposure stops, noise, burst/exposure-bracket/HDR sequence protection, personal style learning, subject presets, blind review and XMP sidecar handoff. paths = absolute local paths. Read-only unless write_sidecar=true; existing sidecars require overwrite:true outside draft mode.', inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' } }, similar_threshold: { type: 'number' }, preset: { type: 'string', enum: ['portrait', 'event', 'landscape', 'wildlife', 'product'] }, faces: { type: 'object' }, metadata: { type: 'object' }, feedback: { type: 'array', items: { type: 'object' } }, style_weights: { type: 'object' }, blind: { type: 'boolean' }, blind_seed: { type: 'string' }, write_sidecar: { type: 'boolean' }, overwrite: { type: 'boolean' }, legacy: { type: 'boolean' } }, required: ['paths'] } }
     ];
     const skip = new Set([
       'get_document_state', 'replace_region_with_image', 'replace_red_boxes_with_image',

@@ -11,8 +11,15 @@
 - 工具总数：MCP 92 → **102**，内置 AI 51，场景模板 18；README / README.en / MCP.md / app/package.json 同步。
 - **P0 智能改字 / 锁版式改稿（`feat/smart-text`）**：新增 `app/js/text-style.js`（文字样式分析：投影扫描倾斜角 + 字簇精修、整行 NCC 候选字体排序（含带空格文本）、字号 / 字重 / 颜色 / 字距 / 竖向渐变背景估计、逐字 bbox、推荐字体优先同字重）；MCP 新增只读工具 **`photo_analyze_text_style`**（MCP **91 → 92**）；`photo_replace_text` 智能模式 `auto_style` / `keep_layout`（逐字排版到原字中心与基线，锁住版式）+ 自动校验（像素 diff 必须落在目标文字区域 ± 容差 + OCR 回读，`ocr:false` 可降级）+ 失败自动回滚；配方 **`smart-replace-text`**（模板 17 → 18）；UI：全功能 **文字 → 智能改字…**（「更多」菜单同项）、极简快捷操作「改字」、OCR 对话框「智能改字」开关；内置 AI 工具 **50 → 51**。测试 `tests/e2e_mcp_smart_text.mjs` **31 / 31**（4 张合成 fixture：不同字体 / 颜色 / 渐变背景 / 倾斜 / 渐变字 + 真实 7700 展板回归：样式分析、diff、`photo_assert text_contains`、配方与批处理）；selftest 406 / 406（1440）、411 / 411（1040）。
 - **P0/P1/P2 平台基础（commit 5707926）**：`app/js/platform.js`（证据包、权限、工具发现、可观测批量任务）、`app/metadata.js`（EXIF/GPS/缩略图读取与剥离）、`app/raw-bridge.js`（RAW 桥接）、`app/generation-bridge.js`（本地生成模型桥接）、`app/selection-v2.js`（选片 2.0）、`app/learning-loop.js`（学-评-修）、`app/workflow-pack.js`（配方 2.0 / 技能包 / 品牌 profile）、`app/js/agent-bridge.js`（双向选择桥）、10 个 community 配方、`app/skills/photostudio-workflows/` 技能包、`docs/P0-PLATFORM.md` / `docs/P1-INTELLIGENCE.md` / `docs/COMMUNITY_TEMPLATES.md` / `docs/ENGLISH.md`。MCP 工具 **55 → 91**（证据包 `photo_edit_report`/`photo_export_report`、权限 `photo_permission_*`/`photo_approve_action`、工具发现 `photo_search_tools`/`photo_get_guide`、批量任务 `photo_task_*`/`photo_batch_report`、隐私 `photo_privacy_preview`/`photo_strip_metadata`、配方 2.0、候选、RAW/元数据/生成桥接等）；`--watch` 监听目录、`--batch` 写 `batch-report.json/html`。
+- **P0/P1/P2 交互与安全闭环（Unreleased 本轮）**：
+  - **P0**：证据包 UI 补全 HTML / JSON / before / after / diff 下载与回滚；新增 `app/runtime-state.js` 与 IPC，实现主窗口和 MCP 共享的权限、任务快照与控制命令；顶栏「审阅与隐私工作台」提供候选、评论、隐私、任务、权限五个页签；JPEG / PNG 容器级扫描覆盖 EXIF、GPS IFD、XMP、APP13 IPTC、注释与 PNG 文本块；模板执行改走安全配方引擎（校验、权限、快照、审批、失败回滚、回执）；新建图层自动暴露 `{{last_layer_id}}`。
+  - **P1**：选最佳照片接入 Selection v2，新增题材预设、本机个人风格学习、逐张隐藏评分的盲评校准与分歧摘要；评论可锚定图层 / 选区并交给 AI；候选图层与评论随项目保存；教程新增「评估当前照片 → 生成练习配方 → 交给 AI 审阅」的学—评—修闭环；应用内 AI 工具 **39 → 50**。
+  - **P2**：隐私体检显示检测到的风险标签并可导出安全副本；工作台提供 RAW、XMP / IPTC、Lightroom / Capture One、PSD 保真与生成模型桥接说明（实际调用经 MCP）；生成结果始终进入候选图层，不覆盖原像素。
+  - **安全收紧**：配方审批节点统一作用于 `photo_apply_recipe` / `photo_batch_apply`；批处理内部能力带 `output_dir` / 审批路径范围，不能绕过草稿源文件保护、受控目录、覆盖策略或审批路径边界；直接导出 / 保存项目 / 导出 PSD 在草稿模式不覆盖已有目标。
+  - 当前能力规模：**91 个 MCP 工具**、**50 个应用内 AI 工具**、**17 个场景模板（6 内置 + 11 社区）**；详细入口与边界见 `docs/P0-P1-P2-IMPLEMENTATION.md`。
 - **Windows 验证**：新增 `.github/workflows/windows.yml`（`windows-latest` 四个 job：unit / selftest / mcp / ui）、`scripts/windows-smoke.ps1`（Windows 本机 `-Quick` / 默认 / `-Full` 冒烟）与 `docs/VERIFICATION-WINDOWS.md`（CI 说明、本机步骤、打包版手动验收清单、已知限制）。
-- 文档同步：README / README.en / MCP.md 工具数 55 → 91，新增 Windows CI badge；`docs/P0-PLATFORM.md` 增加 Windows 验证链接。
+- **打包修复**：macOS 打包脚本改为自动复制 `app/*.js`，Windows 交叉构建文档同步要求复制全部顶层模块，避免新增的 `runtime-state`、配方、互操作、合规与生成任务模块从安装包遗漏。
+- 文档同步：README / README.en / MCP.md / DOUBAO_MCP_GUIDE.md / app/README.md 同步工具数 91、应用内工具 50、模板 17 与 P0/P1/P2 能力；新增 `docs/P0-P1-P2-IMPLEMENTATION.md`，`docs/P0-PLATFORM.md` 增加 Windows 验证链接。
 
 ## [1.3.1] — 2026-12-27
 

@@ -20,13 +20,39 @@
  */
 'use strict';
 
-const fsp = require('node:fs').promises;
+const fs = require('node:fs');
+const fsp = fs.promises;
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { PNG } = require('pngjs');
 const agpsd = require('ag-psd');
 
 const readPsd = agpsd.readPsd;
 const writePsdBuffer = agpsd.writePsdBuffer;
+
+async function writeBufferNoFollow(target, data) {
+  await fsp.mkdir(path.dirname(target), { recursive: true });
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0);
+  const handle = await fsp.open(target, flags, 0o666);
+  try { await handle.writeFile(data); }
+  finally { await handle.close(); }
+}
+
+async function writeBufferAtomic(target, data) {
+  const tmp = target + '.tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  try {
+    await writeBufferNoFollow(tmp, data);
+    try { await fsp.rename(tmp, target); }
+    catch (err) {
+      if (!['EEXIST', 'EPERM', 'ENOTEMPTY'].includes(err && err.code)) throw err;
+      await fsp.rm(target, { force: true });
+      await fsp.rename(tmp, target);
+    }
+  } catch (err) {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
 
 /* ag-psd 的 useImageData 路径不会碰 canvas，但它的 createImageData 默认需要 node-canvas。
  * initializeCanvas 是 ag-psd 官方提供的注入点：这里只提供纯 JS 的 ImageData 工厂。
@@ -1023,8 +1049,7 @@ async function writePreservedPsdFile(abs, payload, width, height, resolution, wa
     throw new Error('writePsdFile: 生成保真 PSD 数据失败：' + (err && err.message ? err.message : String(err)));
   }
   try {
-    await fsp.mkdir(path.dirname(abs), { recursive: true });
-    await fsp.writeFile(abs, buffer);
+    await writeBufferAtomic(abs, buffer);
   } catch (err) {
     throw new Error('writePsdFile: 无法写入 PSD 文件：' + abs + '（' + (err && err.message ? err.message : String(err)) + '）');
   }
@@ -1203,8 +1228,7 @@ async function writePsdFile(filePath, payload) {
   }
 
   try {
-    await fsp.mkdir(path.dirname(abs), { recursive: true });
-    await fsp.writeFile(abs, buffer);
+    await writeBufferAtomic(abs, buffer);
   } catch (err) {
     throw new Error('writePsdFile: 无法写入 PSD 文件：' + abs + '（' + (err && err.message ? err.message : String(err)) + '）');
   }
