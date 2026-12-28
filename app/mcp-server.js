@@ -23,6 +23,41 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const WorkflowPack = require('./workflow-pack');
 const Platform = require('./js/platform');
+const annotationV2 = require('./annotation-v2');
+const privacyAudit = require('./privacy-audit');
+
+// Node-side annotation / privacy tools (appended to the renderer tool list).
+const ANNOTATION_PRIVACY_TOOLS = [
+  {
+    name: 'photo_detect_annotations',
+    title: '检测彩色标注',
+    description: 'Detect colored annotation boxes and marks (red/orange/yellow/green/blue/purple) drawn on the active document. Returns annotations with id, color, kind (box|mark), bbox, inner rect (box interior), number (from nearby OCR digit labels) and pixel count. Use with photo_apply_annotations to replace / redact / fill per annotation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ocr: { type: 'boolean', description: 'Run local OCR to resolve numbered labels next to boxes (default true).' },
+        min_pixels: { type: 'number', description: 'Minimum component size in pixels (default 30).' }
+      }
+    }
+  },
+  {
+    name: 'photo_apply_annotations',
+    title: '按标注批量处理',
+    description: 'Detect colored annotations and apply per-annotation actions: replace (swap the box interior with a local image), redact (pixelate the region), fill (cover with a solid color) or skip. Selectors: all / color / number / index (1-based) / kind (box|mark). Example: [{ "by": "color", "value": "green", "action": "replace", "image_path": "/abs/a.png" }, { "by": "all", "action": "redact" }].',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        actions: {
+          oneOf: [{ type: 'object' }, { type: 'array', items: { type: 'object' } }],
+          description: 'Action spec or array: { by, value?, action: replace|redact|fill|skip, image_path?, fill?, fit?, radius?, block_size? }.'
+        },
+        ocr: { type: 'boolean', description: 'Run OCR to resolve numbered labels (default true).' }
+      },
+      required: ['actions']
+    }
+  },
+  ...privacyAudit.PRIVACY_AUDIT_TOOLS
+];
 
 const PROTOCOL_VERSION = '2025-06-18';
 const PACKAGE_VERSION = require('./package.json').version;
@@ -47,14 +82,16 @@ const READ_ONLY_TOOLS = new Set([
   'photo_permission_status', 'photo_search_tools', 'photo_get_guide', 'photo_task_list',
   'photo_task_status', 'photo_list_candidates', 'photo_get_selection_context', 'photo_list_comments',
   'photo_probe_raw_tools', 'photo_read_metadata', 'photo_privacy_preview', 'photo_probe_generation',
-  'photo_validate_recipe', 'photo_validate_skill_pack'
+  'photo_validate_recipe', 'photo_validate_skill_pack',
+  'photo_detect_annotations', 'photo_privacy_audit'
 ]);
 const DESTRUCTIVE_TOOLS = new Set([
   'photo_export_image', 'photo_export_psd', 'photo_save_project', 'photo_export_report',
   'photo_delete_layer', 'photo_crop_document', 'photo_apply_recipe', 'photo_batch_apply',
   'photo_import_generated_layer', 'photo_restore_snapshot', 'photo_goto_history',
   'photo_import_raw', 'photo_write_metadata', 'photo_strip_metadata',
-  'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack'
+  'photo_export_metadata_manifest', 'photo_generate_layer', 'photo_export_skill_pack',
+  'photo_apply_annotations', 'photo_privacy_redact'
 ]);
 const UNDOABLE_TOOLS = new Set([
   'photo_apply_adjustment', 'photo_apply_filter', 'photo_set_layer_properties', 'photo_add_layer',
@@ -373,8 +410,11 @@ function createMcpCore(options) {
 
   function getTools() {
     if (!toolsPromise) {
-      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) =>
-        (Array.isArray(tools) ? tools : []).map((tool) => {
+      toolsPromise = ensureReady().then(() => execute('window.PhotoStudioMcp.listTools()')).then((tools) => {
+        const list = Array.isArray(tools) ? tools.slice() : [];
+        const have = new Set(list.map((t) => t && t.name));
+        for (const def of ANNOTATION_PRIVACY_TOOLS) if (!have.has(def.name)) list.push(def);
+        return list.map((tool) => {
           const meta = toolCatalogMeta(tool);
           return Object.assign({}, tool, {
             annotations: Object.assign({}, tool.annotations || {}, {
@@ -385,10 +425,183 @@ function createMcpCore(options) {
             }),
             metadata: meta
           });
-        })
-      );
+        });
+      });
     }
     return toolsPromise;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 标注驱动 2.0 + 隐私体检（P1 · ta1z9l）                               */
+  /* ------------------------------------------------------------------ */
+
+  async function captureActivePng() {
+    const exp = await execute('window.PhotoStudioMcp.exportData("png")');
+    if (!exp || exp.ok === false || !exp.dataUrl) throw new Error((exp && exp.error) || '无法导出当前文档。');
+    const m = String(exp.dataUrl).match(/^data:([^;,]+)?(?:;[^,]*)?;base64,(.*)$/s);
+    if (!m) throw new Error('导出数据无效。');
+    return Buffer.from(m[2], 'base64');
+  }
+
+  async function detectAnnotationsForActiveDoc(args) {
+    const buf = await captureActivePng();
+    const { PNG } = require('pngjs');
+    const png = PNG.sync.read(buf);
+    let ocrLines = null;
+    if (args.ocr !== false) {
+      try {
+        const r = await callTool('photo_detect_text', {});
+        if (r && r.ok !== false && Array.isArray(r.lines)) ocrLines = r.lines;
+      } catch (_) { /* OCR optional */ }
+    }
+    const annotations = annotationV2.detectAnnotations({ width: png.width, height: png.height, rgba: png.data, ocrLines, min_pixels: args.min_pixels });
+    return { annotations, ocrRan: Array.isArray(ocrLines), width: png.width, height: png.height };
+  }
+
+  async function detectAnnotationsTool(args) {
+    try {
+      const out = await detectAnnotationsForActiveDoc(args);
+      return { ok: true, count: out.annotations.length, width: out.width, height: out.height, ocr_ran: out.ocrRan, annotations: out.annotations, guidance: annotationV2.guidance() };
+    } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+  }
+
+  async function applyAnnotationsTool(args) {
+    try {
+      const detected = await detectAnnotationsForActiveDoc(args);
+      if (!detected.annotations.length) return { ok: false, error: '未检测到彩色标注框/标记（支持红/橙/黄/绿/蓝/紫）。', annotations: [] };
+      const plan = annotationV2.planActions(detected.annotations, args.actions);
+      if (plan.errors && plan.errors.length) return { ok: false, error: plan.errors.join('；'), plan, annotations: detected.annotations };
+      const results = [];
+      for (const op of plan.ops) {
+        let r;
+        try { r = await callTool(op.tool, op.args); }
+        catch (err) { r = { ok: false, error: (err && err.message) || String(err) }; }
+        results.push({ annotation_id: op.annotation_id, color: op.color, action: op.action, target: op.target, tool: op.tool, ok: Boolean(r && r.ok !== false), error: r && r.ok === false ? r.error : undefined, result: r && r.ok !== false ? { layer_id: r.layer_id, redacted: r.redacted, history: r.history } : undefined });
+      }
+      const applied = results.filter((r) => r.ok).length;
+      return {
+        ok: applied > 0 && applied === results.length,
+        detected: detected.annotations.length,
+        applied, failed: results.length - applied,
+        skipped: plan.skipped,
+        results,
+        annotations: detected.annotations
+      };
+    } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+  }
+
+  async function privacyContext(args) {
+    let st = null;
+    try { st = await callTool('photo_get_document_state', {}); } catch (_) { /* no doc */ }
+    const docOpen = Boolean(st && st.ok !== false);
+    const source = args.path ? resolveUserPath(args.path) : (docOpen ? (st.file_path || st.filePath || null) : null);
+    let ocrText = null;
+    if (docOpen && args.ocr !== false) {
+      try {
+        const r = await callTool('photo_detect_text', {});
+        if (r && r.ok !== false && Array.isArray(r.lines)) ocrText = r.lines.map((l) => l.text || '').filter(Boolean);
+      } catch (_) { /* OCR optional */ }
+    }
+    let md = null;
+    if (source) {
+      try {
+        const metadataMod = require('./metadata');
+        const info = await metadataMod.readMetadata(source);
+        if (info && info.ok !== false) md = info;
+      } catch (_) { /* metadata optional */ }
+    }
+    return { st, docOpen, source, ocrText, md };
+  }
+
+  function stripAuditHtml(report) {
+    const copy = Object.assign({}, report);
+    delete copy.html;
+    return copy;
+  }
+
+  async function privacyAuditTool(args) {
+    try {
+      const ctx = await privacyContext(args);
+      const report = privacyAudit.auditPrivacy({
+        ocrText: ctx.ocrText, metadata: ctx.md, metadata_source: ctx.md && ctx.md.source,
+        source: ctx.source, width: ctx.st && ctx.st.width, height: ctx.st && ctx.st.height
+      });
+      const out = stripAuditHtml(report);
+      if (args.report_path) {
+        const target = resolveUserPath(args.report_path);
+        const perm = permissionRequireFresh('photo_privacy_audit', target, args);
+        if (!perm.ok) return perm;
+        await writeFileAtomic(target, report.html);
+        out.report_path = target;
+      }
+      return out;
+    } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+  }
+
+  async function privacyRedactTool(args) {
+    try {
+      const ctx = await privacyContext(args);
+      const before = privacyAudit.auditPrivacy({
+        ocrText: ctx.ocrText, metadata: ctx.md, metadata_source: ctx.md && ctx.md.source,
+        source: ctx.source, width: ctx.st && ctx.st.width, height: ctx.st && ctx.st.height
+      });
+      const actions = [];
+      let redacted = null;
+      if (ctx.docOpen) {
+        const r = await callTool('photo_redact_sensitive', { all: args.all !== false, block_size: args.block_size });
+        redacted = r && r.ok !== false ? { redacted: r.redacted, matches: r.matches } : { redacted: 0, error: r && r.error };
+        actions.push(r && r.ok !== false ? 'photo_redact_sensitive → 打码 ' + (r.redacted || 0) + ' 处' : 'photo_redact_sensitive 失败：' + ((r && r.error) || 'unknown'));
+      } else {
+        actions.push('未打开文档：跳过图片内文字打码（只处理元数据）。');
+      }
+      let stripped = null;
+      if (ctx.source) {
+        const r = await callTool('photo_strip_metadata', { path: ctx.source, output: args.output, overwrite: args.overwrite === true });
+        stripped = r;
+        actions.push(r && r.ok !== false ? 'photo_strip_metadata → ' + r.path : 'photo_strip_metadata 失败：' + ((r && r.error) || 'unknown'));
+      } else {
+        actions.push('没有源文件路径：跳过元数据剥离（可传 path）。');
+      }
+      // Re-audit: OCR again on the redacted document, read metadata from the stripped file.
+      let afterOcr = null;
+      if (ctx.docOpen) {
+        try {
+          const r = await callTool('photo_detect_text', {});
+          if (r && r.ok !== false && Array.isArray(r.lines)) afterOcr = r.lines.map((l) => l.text || '').filter(Boolean);
+        } catch (_) { /* optional */ }
+      }
+      let afterMd = null;
+      const afterSource = stripped && stripped.ok !== false ? stripped.path : ctx.source;
+      if (afterSource) {
+        try {
+          const metadataMod = require('./metadata');
+          const info = await metadataMod.readMetadata(afterSource);
+          if (info && info.ok !== false) afterMd = info;
+        } catch (_) { /* optional */ }
+      }
+      const after = privacyAudit.auditPrivacy({
+        ocrText: afterOcr, metadata: afterMd, metadata_source: afterMd && afterMd.source,
+        source: afterSource, width: ctx.st && ctx.st.width, height: ctx.st && ctx.st.height
+      });
+      const out = {
+        ok: after.safe === true || after.score >= before.score,
+        improved: after.score > before.score,
+        before: stripAuditHtml(before),
+        after: stripAuditHtml(after),
+        actions,
+        redacted,
+        stripped: stripped && stripped.ok !== false ? { path: stripped.path, bytes: stripped.bytes, stripped: stripped.stripped, sha256: stripped.sha256 } : stripped,
+        output_path: afterSource || null
+      };
+      if (args.report_path) {
+        const target = resolveUserPath(args.report_path);
+        const perm = permissionRequireFresh('photo_privacy_redact', target, args);
+        if (!perm.ok) return perm;
+        await writeFileAtomic(target, after.html);
+        out.report_path = target;
+      }
+      return out;
+    } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
   }
 
   async function callTool(name, args) {
@@ -855,6 +1068,11 @@ function createMcpCore(options) {
         note: '这是预览；真正发布前请对图片副本调用 photo_strip_metadata。'
       };
     }
+
+    if (name === 'photo_detect_annotations') return await detectAnnotationsTool(args);
+    if (name === 'photo_apply_annotations') return await applyAnnotationsTool(args);
+    if (name === 'photo_privacy_audit') return await privacyAuditTool(args);
+    if (name === 'photo_privacy_redact') return await privacyRedactTool(args);
 
     if (name === 'photo_export_metadata_manifest') {
       if (!args.path) return { ok: false, error: 'photo_export_metadata_manifest 需要 path。' };

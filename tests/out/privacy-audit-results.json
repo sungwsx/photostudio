@@ -1,0 +1,148 @@
+{
+  "at": "2026-12-28T15:12:52.624Z",
+  "passed": 28,
+  "failed": 0,
+  "total": 28,
+  "checks": [
+    {
+      "name": "clean input is safe with score 100",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clean report has no suggestions except metadata/ocr notes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report has checked_at + html",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone detected as high risk",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ID card detected as high risk",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "email detected as medium risk",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bank card / long number detected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "OCR risk carries bbox when provided",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score drops with high risks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sensitive keyword detected as medium risk",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "watermark keyword detected as low risk",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "suggestions mention redact for OCR hits",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "metadata presence flagged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "location flagged as high",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "creator flagged as medium",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "date + copyright flagged as low",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source/instructions flagged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sensitive words in description/keywords/title flagged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "metadata suggestion mentions strip_metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "metadata-only report is not safe and scores below 100",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single high risk → score 80 (review)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "many high risks clamp score to 0 (risky)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no OCR + no metadata → safe 100 + guidance notes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "html escapes metadata text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "html lists risk rows + severity badges",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "html is self-contained (no external URLs)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "html shows score and source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exported tools include audit + redact",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

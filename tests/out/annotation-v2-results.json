@@ -1,0 +1,128 @@
+{
+  "at": "2026-12-28T15:12:52.502Z",
+  "passed": 24,
+  "failed": 0,
+  "total": 24,
+  "checks": [
+    {
+      "name": "colorKey maps English and Chinese names",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "colorFromRgb classifies saturated colors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "colorFromRgb ignores white/gray/black",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "detects 3 annotations",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "red box: kind=box + bbox + inner rect (inset by border 4)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "green box: kind=box + inner rect (border 3)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blue solid block: kind=mark, no inner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "annotations sorted top-to-bottom / left-to-right with ids",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "color names in Chinese",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "numbered labels resolved from OCR digit lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "without OCR numbers are null",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replace by color targets the box interior",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "redact by number uses photo_redact_sensitive with inner box",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fill by index uses photo_add_shape rect",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "multi-action plan dedupes already-handled annotations",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skip action produces no ops and lists all skipped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replace on a mark is skipped with reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replace without image_path reports an error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown color reports an error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown selector reports an error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown action reports an error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty actions is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Chinese color name works as selector",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "guidance lists 6 colors + actions + selectors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
