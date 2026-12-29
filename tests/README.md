@@ -55,7 +55,7 @@ node tests/e2e_mcp.mjs
 
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
-| `node tests/e2e_mcp_v11.mjs` | **54 / 54** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（4 项） |
+| `node tests/e2e_mcp_v11.mjs` | **55 / 55** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（5 项，含 JPEG EXIF 与 HDR 组保护） |
 | `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 91、tools/call、202 通知、GET 405 |
 | `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
 | `node tests/test-filters.mjs` | **49 / 49** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/` |
@@ -74,9 +74,9 @@ OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“�
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
 | `node tests/test-best-photo.mjs` | **44 / 44** | `app/best-photo.js` 纯 Node 单测：合成图的清晰 / 模糊、过曝 / 过暗、噪点、灰度、低对比、构图居中 / 角落排序；dHash 近重复分组；AI 分数融合（60% AI + 40% 本地）；30 张批量；1 张 / 纯色 / 3×3 / 非法输入等边界 |
-| `node tests/e2e_best_photo.mjs` | **36 / 36** | 真实 Electron：顶栏「选最佳」入口、多选上传 4 张合成图、题材预设、个人风格学习、盲评校准、卡片分数 / 理由 / 警告、默认只保留最佳、勾选切换、假 Magpie 的 AI 精排（模型、4 张 JPEG 缩略图、排序翻转、保留选择保留）、打开保留为文档、另存副本与同名 `-2` 后缀、忽略非图片、渲染层 0 外网请求、Magpie 不可达时离线降级 |
+| `node tests/e2e_best_photo.mjs` | **43 / 43** | 真实 Electron：顶栏「选最佳」入口、多选上传、题材预设、个人风格学习、盲评校准、逐脸闭眼 / 表情提示与非生物识别声明、HDR / 包围组整组保护、问题到教程、一键修与前后对比、修复图导出、「修图并交付」、假 Magpie 的 AI 精排、离线降级、打开为文档、另存副本与同名 `-2` 后缀、0 外网请求 |
 
-`tests/e2e_mcp_v11.mjs` 另外覆盖 `photo_pick_best`（4 项检查，54 / 54）：3 张合成图的排序与警告、不改文档、少于 2 个路径报错。
+`tests/e2e_mcp_v11.mjs` 另外覆盖 `photo_pick_best`（5 项检查，55 / 55）：3 张合成图的排序与警告、不改文档、少于 2 个路径报错，以及 `ExposureBias=0` 时依据快门 / 光圈 / ISO 识别并保护包围曝光组。
 
 结果 JSON：`out/best-photo-results.json`、`out/best-photo-ui-results.json`。
 
@@ -86,7 +86,7 @@ OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“�
 | --- | --- | --- |
 | `node tests/test-platform.mjs` | **84 / 84** | 证据包、权限、工具目录、可观测批量任务、隐私预览、路径冲突与字节保护 |
 | `node tests/test-runtime-state.mjs` | **35 / 35** | 共享任务 / 权限状态原子持久化、任务控制命令、权限同步、损坏状态 fail-closed |
-| `node tests/test-p1.mjs` | **43 / 43** | 选片 2.0、盲评、个人风格、选区桥、配方 2.0、技能包、学习闭环 |
+| `node tests/test-p1.mjs` | **61 / 61** | 选片 2.0、JPEG EXIF、离线逐脸提示、HDR 组保护、相似阈值、盲评、个人风格、选区桥、配方 2.0、技能包、学习闭环、断言去重、一键修安全边界与自适应曝光 |
 | `node tests/test-interop.mjs` | **89 / 89** | JPEG / PNG EXIF、GPS、XMP、IPTC 容器扫描，剥离、sidecar 硬链接防护与元数据往返 |
 | `node tests/test-mcp-p2.mjs` | **95 / 95** | MCP 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
 
@@ -104,10 +104,10 @@ node tests/e2e_ai_offline.mjs
 
 ```bash
 cd app
-npm run selftest                                  # 397 / 397
-npm run selftest -- --size=1040x615               # 402 / 402
+npm run selftest                                  # 406 / 406
+npm run selftest -- --size=1040x615               # 411 / 411
 # 打包版（先 npm run package）
-./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 397 / 397（1440×900）
+./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 406 / 406（1.4.0；1440×900）
 ```
 
 结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、50 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
@@ -125,18 +125,18 @@ node tests/e2e_ui_updater.mjs      # 29（真实 Electron + mock GitHub Releases
 
 1.3.1 的真实 Electron 网络栈下载与发布证据见 [../docs/VERIFICATION-UPDATER.md](../docs/VERIFICATION-UPDATER.md) 和 [../docs/VERIFICATION-1.3.1.md](../docs/VERIFICATION-1.3.1.md)；`out/updater-results-1.3.0.json`、`out/ui-updater-results-1.3.0.json` 是 1.3.0 历史快照。
 
-## 6.2 极简界面 / 内置摄影教程 — 13 / 13 + 21 / 21
+## 6.2 极简界面 / 内置摄影教程 — 18 / 18 + 21 / 21
 
 ```bash
-node tests/test-tutorials.mjs                 # 13（纯 Node 数据与安全测试）
+node tests/test-tutorials.mjs                 # 18（纯 Node 数据、示例、断言与安全测试）
 node tests/e2e_ui_workspace_tutorials.mjs     # 21（真实 Electron UI）
 ```
 
-`test-tutorials.mjs` 校验 5 个分类、9 节原创中文教程、章节深度、练习与检查清单、Adobe / Nikon / Canon / Cambridge in Colour 的 https 来源白名单，以及数据中不存在脚本、iframe、`javascript:`、`http://`，渲染器也不含外跳或网络 API。
+`test-tutorials.mjs` 校验 5 个分类、9 节原创中文教程、章节深度、练习与检查清单、9 张本地 SVG 示例图、可执行 `evaluation.assertions`、Adobe / Nikon / Canon / Cambridge in Colour 的 https 来源白名单，以及数据中不存在脚本、iframe、`javascript:`、`http://`，渲染器也不含外跳或网络 API。
 
 `e2e_ui_workspace_tutorials.mjs` 覆盖顶栏极简 / 全功能切换、布局持久化、极简模式隐藏专业工具栏并展开 AI 面板、自然语言快捷指令只填入不自动发送、极简引导中的教程入口、恢复全功能、教程入口、9 节教程与 6 个分类、1040×615 紧凑窗口适配、分类筛选不重置、教程切换、全文搜索与分类交集、无结果提示、输入焦点保持、恶意搜索词转义、输入法组合态 Escape、双向 Tab 焦点陷阱、弹窗焦点进入 / 返回、无外部锚点 / 无跳转、渲染层 0 外网请求、无 pageerror / console error。
 
-应用内 selftest 另有「tutorials」小节 10 项（1440 下 397 / 397、1040 下 402 / 402）：模块与阅读器加载、`tutorials-dialog` 命令打开（6 分类 / 9 节 / 完整文章 / 状态栏）、27 条参考来源均为白名单 https 纯文本且弹窗内无 `a[href]` / iframe / script、分类筛选、切换教程并记住上次、全文搜索、搜索 × 分类交集与空结果提示、切回全部恢复、搜索框内 Esc 先清空不关窗、再按 Esc 关闭并清空 modal 状态。
+应用内 selftest 另有「tutorials」小节 10 项（1440 下 406 / 406、1040 下 411 / 411）：模块与阅读器加载、`tutorials-dialog` 命令打开（6 分类 / 9 节 / 完整文章 / 状态栏）、27 条参考来源均为白名单 https 纯文本且弹窗内无 `a[href]` / iframe / script、分类筛选、切换教程并记住上次、全文搜索、搜索 × 分类交集与空结果提示、切回全部恢复、搜索框内 Esc 先清空不关窗、再按 Esc 关闭并清空 modal 状态。
 
 ## 6.3 界面风格（极简 / 全功能）— 25 / 25
 

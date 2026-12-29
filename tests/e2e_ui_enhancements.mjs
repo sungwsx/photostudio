@@ -343,6 +343,22 @@ try {
   await page.click('[data-testid="tutorials-open"]');
   await waitUntil(() => document.querySelector('#dialog-tutorials').hidden === false);
   await waitUntil(() => document.querySelector('[data-learning-action="assess"]'));
+  await waitUntil(() => {
+    const image = document.querySelector('#tutorials-content .tutorial-example img');
+    return Boolean(image && image.complete && image.naturalWidth > 0);
+  });
+  const tutorialExample = await page.evaluate(() => ({
+    image: document.querySelector('#tutorials-content .tutorial-example img')?.getAttribute('src') || '',
+    imageWidth: document.querySelector('#tutorials-content .tutorial-example img')?.naturalWidth || 0,
+    tryButton: document.querySelector('[data-learning-action="try-example"]')?.textContent.trim() || '',
+    assertions: document.querySelectorAll('[data-testid="tutorial-assertions"] li').length,
+    caption: document.querySelector('.tutorial-example figcaption')?.textContent || ''
+  }));
+  check('tutorial article renders its offline example image, try button and executable assertions',
+    /assets\/tutorials\/exposure-triangle\.svg$/.test(tutorialExample.image) &&
+    tutorialExample.imageWidth > 0 && tutorialExample.tryButton.includes('试一试') &&
+    tutorialExample.assertions >= 2 && tutorialExample.caption.length > 0,
+    JSON.stringify(tutorialExample));
   const beforeAssess = await page.evaluate(() => ({
     progress: document.querySelector('.tutorial-learning-progress')?.textContent || '',
     title: document.querySelector('.tutorial-article-head h2')?.textContent || ''
@@ -386,6 +402,95 @@ try {
     Array.isArray(recipe.parsed.steps) && recipe.parsed.steps.length > 0 &&
     recipe.parsed.learning && recipe.parsed.learning.tutorialId,
     JSON.stringify(recipe));
+
+  await page.click('[data-learning-action="try-example"]');
+  await waitUntil(() => document.getElementById('dialog-tutorials').hidden === true &&
+    window.PhotoStudioDebug.activeDoc()?.name === '教程示例-exposure-triangle', null, 15000);
+  const exampleDocument = await page.evaluate(() => {
+    const doc = window.PhotoStudioDebug.activeDoc();
+    return {
+      id: doc?.id || '',
+      name: doc?.name || '',
+      width: doc?.width || 0,
+      height: doc?.height || 0,
+      docs: window.PhotoStudioDebug.state.docs.length
+    };
+  });
+  check('try-this-example opens the local tutorial image as a real editable document',
+    exampleDocument.name === '教程示例-exposure-triangle' &&
+    exampleDocument.width > 100 && exampleDocument.height > 100 && exampleDocument.docs >= 3,
+    JSON.stringify(exampleDocument));
+
+  await page.evaluate(() => window.PhotoStudioTutorialsUI.open('exposure-triangle'));
+  await waitUntil(() => document.getElementById('dialog-tutorials').hidden === false);
+  await page.click('[data-learning-action="assess"]');
+  await waitUntil(() => document.querySelector('[data-learning-action="quick-fix"]'));
+  const tutorialFixReady = await page.evaluate(() => {
+    const result = document.querySelector('[data-testid="learning-result"]');
+    const state = window.PhotoStudioTutorialsUI.state().learningResults['exposure-triangle'];
+    return {
+      findings: state?.assessment?.findings?.map((item) => item.code) || [],
+      fixButton: result?.querySelector('[data-learning-action="quick-fix"]')?.textContent.trim() || '',
+      original: (() => {
+        const doc = window.PhotoStudioDebug.state.docs.find((item) => item.id === window.PhotoStudioDebug.activeDoc()?.id);
+        return { id: doc?.id || '', dataUrl: doc ? window.PhotoStudioDebug.composeDoc(doc, doc.width, doc.height, { noPreview: true }).toDataURL('image/png') : '' };
+      })()
+    };
+  });
+  check('the deliberately dark example fails its exposure assertion and exposes a safe one-click fix',
+    tutorialFixReady.findings.includes('exposure_dark') && tutorialFixReady.fixButton === '一键修',
+    JSON.stringify({ findings: tutorialFixReady.findings, fixButton: tutorialFixReady.fixButton }));
+
+  const originalDocId = tutorialFixReady.original.id;
+  await page.click('[data-learning-action="quick-fix"]');
+  await waitUntil(() => document.querySelector('[data-testid="quick-fix-result"]'), null, 30000);
+  const tutorialFix = await page.evaluate((docId) => {
+    const result = document.querySelector('[data-testid="quick-fix-result"]');
+    const images = Array.from(result.querySelectorAll('.quick-fix-pair img')).map((image) => image.src);
+    const state = window.PhotoStudioTutorialsUI.state().learningResults['exposure-triangle'];
+    const original = window.PhotoStudioDebug.state.docs.find((doc) => doc.id === docId);
+    return {
+      beforeSrc: images[0] || '',
+      afterSrc: images[1] || '',
+      status: result.querySelector('.quick-fix-status')?.textContent || '',
+      resultText: result.textContent || '',
+      originalStillThere: Boolean(original),
+      originalData: original ? window.PhotoStudioDebug.composeDoc(original, original.width, original.height, { noPreview: true }).toDataURL('image/png') : '',
+      activeId: window.PhotoStudioDebug.activeDoc()?.id || '',
+      docs: window.PhotoStudioDebug.state.docs.length,
+      result: state?.fixResult || null
+    };
+  }, originalDocId);
+  check('one-click fix runs on a copy, changes pixels and renders a before/after comparison',
+    tutorialFix.beforeSrc.startsWith('data:image/png;base64,') &&
+    tutorialFix.afterSrc.startsWith('data:image/png;base64,') &&
+    tutorialFix.beforeSrc !== tutorialFix.afterSrc &&
+    tutorialFix.originalStillThere && tutorialFix.originalData === tutorialFixReady.original.dataUrl &&
+    tutorialFix.activeId !== originalDocId && tutorialFix.docs === exampleDocument.docs + 1 &&
+    tutorialFix.result && tutorialFix.result.resolved === true && tutorialFix.result.diff.changedPixels > 0 &&
+    tutorialFix.resultText.includes('修复前') && tutorialFix.resultText.includes('修复后'),
+    JSON.stringify({
+      before: tutorialFix.beforeSrc.slice(0, 32),
+      after: tutorialFix.afterSrc.slice(0, 32),
+      originalUnchanged: tutorialFix.originalData === tutorialFixReady.original.dataUrl,
+      docs: tutorialFix.docs,
+      diff: tutorialFix.result && tutorialFix.result.diff,
+      resolved: tutorialFix.result && tutorialFix.result.resolved,
+      introduced: tutorialFix.result && tutorialFix.result.introducedFindings,
+      beforeMetrics: tutorialFix.result && tutorialFix.result.before && tutorialFix.result.before.metrics,
+      afterMetrics: tutorialFix.result && tutorialFix.result.after && tutorialFix.result.after.metrics
+    }));
+
+  const tutorialExportPath = path.join(tempUserData, 'tutorial-quick-fix.png');
+  const tutorialExport = await page.evaluate(async (filePath) => {
+    const result = window.PhotoStudioTutorialsUI.state().learningResults['exposure-triangle'].fixResult;
+    return await window.PhotoStudioQuickFix.exportResult(result, { filePath });
+  }, tutorialExportPath);
+  check('the repaired comparison image can be exported as a delivery file',
+    tutorialExport.ok === true && fs.existsSync(tutorialExportPath) &&
+    fs.statSync(tutorialExportPath).size > 1000 &&
+    fs.readFileSync(tutorialExportPath).subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+    JSON.stringify({ tutorialExport, size: fs.existsSync(tutorialExportPath) ? fs.statSync(tutorialExportPath).size : 0 }));
 
   await page.locator('#dialog-tutorials [data-close]').first().click();
   await waitUntil(() => document.querySelector('#dialog-tutorials').hidden === true);

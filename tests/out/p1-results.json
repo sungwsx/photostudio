@@ -1,8 +1,53 @@
 {
   "suite": "p1-intelligence",
-  "passed": 43,
-  "total": 43,
+  "passed": 61,
+  "total": 61,
   "checks": [
+    {
+      "name": "offline face hints reject malformed image data safely",
+      "ok": true,
+      "detail": "{\"ok\":false,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"faces\":[],\"count\":0,\"error\":\"invalid_image_data\"}"
+    },
+    {
+      "name": "offline face hints return no faces for a featureless scene",
+      "ok": true,
+      "detail": "{\"ok\":true,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"faces\":[],\"count\":0,\"confidence\":0}"
+    },
+    {
+      "name": "offline face hints detect one synthetic face with explicit heuristic metadata",
+      "ok": true,
+      "detail": "{\"ok\":true,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"faces\":[{\"index\":0,\"bbox\":{\"x\":39,\"y\":3,\"width\":83,\"height\":107},\"confidence\":0.78,\"closedEyeProbability\":0,\"squintProbability\":0,\"expressionScore\":72,\"quality\":63.1,\"smile\":0.5,\"eyesDetected\":true,\"eyesOpen\":true,\"mouthDetected\":true,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"heuristic\":true}],\"count\":1,\"confidence\":0.78}"
+    },
+    {
+      "name": "offline per-face hints separate open and closed eyes",
+      "ok": true,
+      "detail": "{\"open\":{\"index\":0,\"bbox\":{\"x\":39,\"y\":3,\"width\":83,\"height\":107},\"confidence\":0.78,\"closedEyeProbability\":0,\"squintProbability\":0,\"expressionScore\":72,\"quality\":63.1,\"smile\":0.5,\"eyesDetected\":true,\"eyesOpen\":true,\"mouthDetected\":true,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"heuristic\":true},\"closed\":{\"index\":0,\"bbox\":{\"x\":39,\"y\":3,\"width\":83,\"height\":107},\"confidence\":0.78,\"closedEyeProbability\":0.792,\"squintProbability\":0,\"expressionScore\":72,\"qua"
+    },
+    {
+      "name": "image analysis automatically attaches offline face hints",
+      "ok": true,
+      "detail": "{\"source\":\"offline_heuristic\",\"faces\":{\"count\":1,\"visibleCount\":1,\"faces\":[{\"index\":0,\"bbox\":{\"x\":39,\"y\":3,\"width\":83,\"height\":107},\"confidence\":0.78,\"closedEyeProbability\":0.792,\"squintProbability\":0,\"expressionScore\":72,\"quality\":63.3,\"smile\":0.5,\"eyesDetected\":true,\"eyesOpen\":false,\"mouthDetected\":true,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"warning\":\"疑似闭眼\"}],\"closedEyes\":1,\"squintFaces\":0,\"quality\":63.3,\"expression\":72,\"eyes\":20.8,\"warning\":\"1 "
+    },
+    {
+      "name": "explicit face facts override offline heuristics",
+      "ok": true,
+      "detail": "{\"count\":1,\"visibleCount\":1,\"faces\":[{\"index\":0,\"bbox\":null,\"confidence\":0.99,\"closedEyeProbability\":0.02,\"squintProbability\":0,\"expressionScore\":90,\"quality\":88,\"smile\":0.5,\"eyesDetected\":true,\"eyesOpen\":true,\"mouthDetected\":false,\"method\":\"provided\",\"note\":null,\"warning\":null}],\"closedEyes\":0,\"squintFaces\":0,\"quality\":88,\"expression\":90,\"eyes\":98,\"warning\":null}"
+    },
+    {
+      "name": "analysis objects retain embedded offline face hints when no explicit faces are passed",
+      "ok": true,
+      "detail": "{\"source\":\"offline_heuristic\",\"faces\":{\"count\":1,\"visibleCount\":1,\"faces\":[{\"index\":0,\"bbox\":{\"x\":39,\"y\":3,\"width\":83,\"height\":107},\"confidence\":0.78,\"closedEyeProbability\":0.792,\"squintProbability\":0,\"expressionScore\":72,\"quality\":63.3,\"smile\":0.5,\"eyesDetected\":true,\"eyesOpen\":false,\"mouthDetected\":true,\"method\":\"offline-skin-dark-heuristic-v1\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"warning\":\"疑似闭眼\"}],\"closedEyes\":1,\"squintFaces\":0,\"quality\":63.3,\"expression\":72,\"eyes\":20.8,\"warning\":\"1 "
+    },
+    {
+      "name": "JPEG EXIF parser extracts capture time, shutter, aperture, ISO and exposure bias",
+      "ok": true,
+      "detail": "{\"source\":\"exif\",\"timestamp\":\"2026-12-29T10:00:00\",\"shutterSeconds\":0.008,\"fNumber\":2.8,\"iso\":400,\"exposureBias\":-2}"
+    },
+    {
+      "name": "JPEG EXIF parser rejects malformed bytes without throwing",
+      "ok": true,
+      "detail": ""
+    },
     {
       "name": "selection v2 analyzes pixels and faces together",
       "ok": true,
@@ -27,6 +72,21 @@
       "name": "exposure brackets are grouped and protected",
       "ok": true,
       "detail": "[{\"id\":\"seq_1\",\"kind\":\"exposure_bracket\",\"protected\":true,\"ids\":[\"bracket-a\",\"bracket-b\"],\"exposureRangeStops\":3,\"advice\":\"保留包围曝光组，交给后续合成或选最佳曝光\"}]"
+    },
+    {
+      "name": "shutter/aperture/ISO drive HDR protection even when EXIF exposure bias is zero",
+      "ok": true,
+      "detail": "[{\"id\":\"seq_1\",\"kind\":\"hdr\",\"protected\":true,\"ids\":[\"triad-a\",\"triad-b\"],\"exposureRangeStops\":5.06,\"advice\":\"保留整个 HDR 组，不要按单张得分淘汰\"}]"
+    },
+    {
+      "name": "similar-sequence threshold is honored by Selection v2 ranking",
+      "ok": true,
+      "detail": "{\"strict\":[],\"loose\":[{\"id\":\"seq_1\",\"kind\":\"similar\",\"protected\":false,\"ids\":[\"similar-a\",\"similar-b\"],\"exposureRangeStops\":0,\"advice\":\"相似连拍建议只保留最佳一张，其余标记为备选\"}]}"
+    },
+    {
+      "name": "HDR sets stay grouped and protected during ranking",
+      "ok": true,
+      "detail": "{\"groups\":[{\"id\":\"seq_1\",\"kind\":\"hdr\",\"protected\":true,\"ids\":[\"hdr-low\",\"hdr-mid\",\"hdr-high\"],\"exposureRangeStops\":4,\"advice\":\"保留整个 HDR 组，不要按单张得分淘汰\"}],\"items\":[[\"hdr-high\",true,\"sequence_keep\",[\"seq_1\"]],[\"hdr-mid\",true,\"sequence_keep\",[\"seq_1\"]],[\"hdr-low\",true,\"sequence_keep\",[\"seq_1\"]]]}"
     },
     {
       "name": "personal style learning returns normalized weights",
@@ -126,7 +186,7 @@
     {
       "name": "workflow exposes the last created layer to later steps",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"text\",\"tool\":\"photo_add_text\",\"name\":\"photo_add_text\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:58:13.869Z\",\"finishedAt\":\"2026-12-28T15:58:13.869Z\",\"args\":{\"text\":\"标题\"},\"result\":{\"ok\":true,\"layer_id\":\"layer-new\"},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"opacity\",\"tool\":\"photo_set_layer_properties\",\"name\":\"photo_set_layer_properties\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:58:13.869Z\",\"finishedAt\":\"2026-12-28T15:58:13.869Z\",\"args\":{\"layer_id\":\"l"
+      "detail": "[{\"index\":0,\"id\":\"text\",\"tool\":\"photo_add_text\",\"name\":\"photo_add_text\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.595Z\",\"finishedAt\":\"2026-12-28T16:51:34.596Z\",\"args\":{\"text\":\"标题\"},\"result\":{\"ok\":true,\"layer_id\":\"layer-new\"},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"opacity\",\"tool\":\"photo_set_layer_properties\",\"name\":\"photo_set_layer_properties\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.596Z\",\"finishedAt\":\"2026-12-28T16:51:34.597Z\",\"args\":{\"layer_id\":\"l"
     },
     {
       "name": "condition evaluator handles safe boolean expressions",
@@ -161,17 +221,17 @@
     {
       "name": "denied tools are blocked before execution",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:58:13.871Z\",\"finishedAt\":\"2026-12-28T15:58:13.872Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T15:58:13.872Z\",\"finishedAt\":\"2026-12-28T15:58:13.872Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.610Z\",\"finishedAt\":\"2026-12-28T16:51:34.610Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T16:51:34.610Z\",\"finishedAt\":\"2026-12-28T16:51:34.610Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
     },
     {
       "name": "approval denial stops the workflow with an explicit error",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T15:58:13.872Z\",\"finishedAt\":\"2026-12-28T15:58:13.872Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T15:58:13.872Z\",\"finishedAt\":\"2026-12-28T15:58:13.872Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.611Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T16:51:34.620Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
     },
     {
       "name": "failed step triggers rollback and does not report success",
       "ok": true,
-      "detail": "{\"id\":\"run_75e3410e\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-28T15:58:13.872Z\",\"finishedAt\":\"2026-12-28T15:58:13.872Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T15:58:13.872Z\",\"finishedAt\":\"2026-12-28T15:58:13.872Z\",\"args\":{},\"result\":"
+      "detail": "{\"id\":\"run_6f5f2774\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-28T16:51:34.620Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T16:51:34.620Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"args\":{},\"result\":"
     },
     {
       "name": "skill pack exports manifest, recipe, examples, templates and tutorial",
@@ -196,7 +256,12 @@
     {
       "name": "learning assessment finds exposure and shadow issues with fixes",
       "ok": true,
-      "detail": "[{\"code\":\"exposure_dark\",\"severity\":\"warning\",\"message\":\"画面偏暗约 1.2 EV\",\"why\":\"画面偏暗约 1.2 EV\",\"nextAction\":\"提亮并保留高光\",\"recipe\":\"exposure-recovery\",\"tutorialIds\":[\"exposure-triangle\"]},{\"code\":\"shadow_clip\",\"severity\":\"warning\",\"message\":\"暗部死黑比例 22%\",\"why\":\"暗部死黑比例 22%\",\"nextAction\":\"暗部死黑：先检查是否还能恢复\",\"recipe\":\"shadow-recovery\",\"tutorialIds\":[\"exposure-triangle\",\"light-direction-quality\"]}]"
+      "detail": "[{\"code\":\"exposure_dark\",\"severity\":\"warning\",\"message\":\"画面偏暗超过约 0.65 EV，请先提亮并检查高光。\",\"exposureErrorStops\":-1.2,\"why\":\"画面偏暗超过约 0.65 EV，请先提亮并检查高光。\",\"nextAction\":\"提亮并保留高光\",\"recipe\":\"exposure-recovery\",\"tutorialIds\":[\"exposure-triangle\"]},{\"code\":\"shadow_clip\",\"severity\":\"warning\",\"message\":\"暗部死黑比例 22%\",\"why\":\"暗部死黑比例 22%\",\"nextAction\":\"暗部死黑：先检查是否还能恢复\",\"recipe\":\"shadow-recovery\",\"tutorialIds\":[\"exposure-triangle\",\"light-direction-quality\"]}]"
+    },
+    {
+      "name": "generic findings and tutorial assertions are deduplicated",
+      "ok": true,
+      "detail": "[{\"code\":\"exposure_dark\",\"severity\":\"warning\",\"message\":\"画面偏暗超过约 0.65 EV，请先提亮并检查高光。\",\"exposureErrorStops\":-1.2,\"why\":\"画面偏暗超过约 0.65 EV，请先提亮并检查高光。\",\"nextAction\":\"提亮并保留高光\",\"recipe\":\"exposure-recovery\",\"tutorialIds\":[\"exposure-triangle\"]},{\"code\":\"shadow_clip\",\"severity\":\"warning\",\"message\":\"暗部死黑比例 22%\",\"why\":\"暗部死黑比例 22%\",\"nextAction\":\"暗部死黑：先检查是否还能恢复\",\"recipe\":\"shadow-recovery\",\"tutorialIds\":[\"exposure-triangle\",\"light-direction-quality\"]}]"
     },
     {
       "name": "learning assessment passes a compliant practice",
@@ -217,7 +282,32 @@
       "name": "learning summary reports progress and next lesson",
       "ok": true,
       "detail": "{\"total\":9,\"started\":1,\"passed\":1,\"completionPercent\":11.1,\"weak\":[],\"next\":{\"id\":\"focus-and-depth\",\"title\":\"对焦与景深：让该清楚的地方真的清楚\",\"category\":\"basics\",\"level\":\"入门\",\"minutes\":7,\"summary\":\"清晰不是“整张都锐”，而是把视觉重点放在焦平面上，并让前后景按照你的表达意图自然虚化。\",\"objectives\":[\"理解焦平面、景深和安全快门\",\"根据主体和背景选择对焦点\",\"用光圈和拍摄距离控制虚化程度\"],\"sections\":[{\"heading\":\"先找对焦，再谈景深\",\"paragraphs\":[\"对焦点决定哪一层最清楚。人像通常把对焦点放在靠近镜头的那只眼睛上，风光则根据前景或主体选择焦点。自动对焦时要注意相机是否真的锁在主体上，而不是锁在背景的高反差边缘；半按快门后重新构图也可能让焦点发生偏移。\",\"景深是“看起来可接受的清晰范围”，不是一条绝对边界。光圈越大、焦距越长、主体越近，景深越浅；光圈越小、焦距"
+    },
+    {
+      "name": "one-click fix exposes safe exposure repair and rejects unsafe motion-blur sharpening",
+      "ok": true,
+      "detail": "{\"dark\":[{\"tool\":\"apply_adjustment\",\"args\":{\"type\":\"brightness-contrast\",\"brightness\":18,\"contrast\":0}}],\"blur\":[]}"
+    },
+    {
+      "name": "one-click fix keeps unresolved text, privacy, colour and clipping tasks manual",
+      "ok": true,
+      "detail": "[[\"text_missing\",false],[\"privacy_risk\",false],[\"color_cast\",false],[\"highlight_clip\",false]]"
+    },
+    {
+      "name": "exposure repair adapts brightness to the measured EV error",
+      "ok": true,
+      "detail": "{\"tool\":\"apply_adjustment\",\"args\":{\"type\":\"brightness-contrast\",\"brightness\":19,\"contrast\":0}}"
+    },
+    {
+      "name": "one-click fix comparison reports changed pixels and mean delta",
+      "ok": true,
+      "detail": "{\"changedPixels\":1,\"changedRatio\":0.5,\"meanDelta\":10}"
+    },
+    {
+      "name": "quick-fix metrics translate mean luminance into exposure stops",
+      "ok": true,
+      "detail": "{\"sharpness\":60,\"composition\":70,\"noise\":80,\"exposureErrorStops\":-1,\"highlightClip\":0,\"shadowClip\":0.2,\"colorCast\":0,\"motionBlurProbability\":0}"
     }
   ],
-  "finishedAt": "2026-12-28T15:58:13.879Z"
+  "finishedAt": "2026-12-28T16:51:34.628Z"
 }

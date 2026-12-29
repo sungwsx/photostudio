@@ -70,6 +70,44 @@ function writePng(file, w, h, fn) {
 function pngSize(file) { const b = fs.readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), bytes: b.length }; }
 function findLayer(st, pred) { return (st.layers || []).find(pred); }
 function near(actual, expected, tol = 3) { return Math.abs(actual - expected) <= tol; }
+function withExifJpeg(source, meta) {
+  const tiff = Buffer.alloc(180);
+  tiff.write('II', 0, 2, 'latin1');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  const ifd = 8;
+  tiff.writeUInt16LE(5, ifd);
+  const entries = [
+    [0x829a, 5, 1, 130],
+    [0x829d, 5, 1, 138],
+    [0x8827, 3, 1, meta.iso],
+    [0x9204, 10, 1, 146],
+    [0x9003, 2, 20, 154]
+  ];
+  entries.forEach(([tag, type, count, value], index) => {
+    const offset = ifd + 2 + index * 12;
+    tiff.writeUInt16LE(tag, offset);
+    tiff.writeUInt16LE(type, offset + 2);
+    tiff.writeUInt32LE(count, offset + 4);
+    if (type === 3) tiff.writeUInt16LE(value, offset + 8);
+    else tiff.writeUInt32LE(value, offset + 8);
+  });
+  tiff.writeUInt32LE(1, 130);
+  tiff.writeUInt32LE(Math.max(1, Math.round(1 / meta.shutterSeconds)), 134);
+  tiff.writeUInt32LE(Math.round(meta.fNumber * 10), 138);
+  tiff.writeUInt32LE(10, 142);
+  tiff.writeInt32LE(Math.round((meta.exposureBias || 0) * 10), 146);
+  tiff.writeInt32LE(10, 150);
+  tiff.write(meta.timestamp, 154, 19, 'latin1');
+  tiff[173] = 0;
+  const payload = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const segment = Buffer.alloc(payload.length + 4);
+  segment[0] = 0xff;
+  segment[1] = 0xe1;
+  segment.writeUInt16BE(payload.length + 2, 2);
+  payload.copy(segment, 4);
+  return Buffer.concat([source.subarray(0, 2), segment, source.subarray(2)]);
+}
 
 try {
   const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'photostudio-v11-e2e', version: '1.1' } });
@@ -79,7 +117,7 @@ try {
   const tools = (tl.result && tl.result.tools) || [];
   const names = tools.map((t) => t.name);
   check('tools/list exposes 102 tools including verification, P1/P2 and smart-text additions', tools.length === 102 && ['photo_assert', 'photo_inspect', 'photo_diff', 'photo_edit_report', 'photo_permission_status', 'photo_search_tools', 'photo_task_list', 'photo_list_candidates', 'photo_probe_raw_tools', 'photo_privacy_preview', 'photo_probe_generation', 'photo_validate_recipe', 'photo_update_text', 'photo_add_adjustment_layer', 'photo_add_mask', 'photo_create_group', 'photo_detect_text', 'photo_replace_text', 'photo_analyze_text_style', 'photo_redact_sensitive', 'photo_select_subject', 'photo_remove_background', 'photo_replace_background', 'photo_import_psd', 'photo_export_psd', 'photo_apply_recipe', 'photo_list_templates', 'photo_batch_apply', 'photo_new_document', 'photo_save_project', 'photo_list_filters', 'photo_apply_filter', 'photo_pick_best'].every((n) => names.includes(n)), 'count=' + tools.length);
-  check('all 92 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 102);
+  check('all 102 tool schemas are object schemas and names are unique', tools.every((t) => t.inputSchema && t.inputSchema.type === 'object') && new Set(names).size === 102);
 
   // ---------- A. document model, snapshot/diff, update_text ----------
   const shot = path.join(root, 'tests', 'fixtures', 'sample_board_red_boxes.png');
@@ -293,6 +331,22 @@ try {
   check('photo_pick_best does not open or modify documents', Array.isArray(docsBeforePick.out.documents) && docsBeforePick.out.documents.length === docsAfterPick.out.documents.length && docsBeforePick.out.active_document_id === docsAfterPick.out.active_document_id && JSON.stringify(docsBeforePick.out.documents.map((d) => d.id)) === JSON.stringify(docsAfterPick.out.documents.map((d) => d.id)), JSON.stringify({ before: docsBeforePick.out.documents.length, after: docsAfterPick.out.documents.length }));
   const pickBad = await call('photo_pick_best', { paths: [sharpPath] });
   check('photo_pick_best rejects fewer than 2 paths', pickBad.out.ok === false && pickBad.isError === true && /至少 2/.test(pickBad.out.error || ''), JSON.stringify(pickBad.out).slice(0, 200));
+  const demoJpeg = fs.readFileSync(path.join(appDir, 'assets', 'demo-nebula.jpg'));
+  const exifA = path.join(pickDir, 'exif-a.jpg');
+  const exifB = path.join(pickDir, 'exif-b.jpg');
+  fs.writeFileSync(exifA, withExifJpeg(demoJpeg, {
+    shutterSeconds: 1 / 125, fNumber: 8, iso: 100, exposureBias: 0, timestamp: '2026:12:29 10:00:00'
+  }));
+  fs.writeFileSync(exifB, withExifJpeg(demoJpeg, {
+    shutterSeconds: 1 / 8, fNumber: 8, iso: 100, exposureBias: 0, timestamp: '2026:12:29 10:00:01'
+  }));
+  const pickExif = await call('photo_pick_best', { paths: [exifA, exifB] });
+  const exifGroup = (pickExif.out.groups || [])[0] || null;
+  check('photo_pick_best reads JPEG EXIF and protects an exposure bracket even when ExposureBias is zero',
+    pickExif.out.ok === true && pickExif.out.count === 2 && exifGroup && exifGroup.kind === 'hdr' &&
+    exifGroup.protected === true && exifGroup.exposureRangeStops > 3 &&
+    pickExif.out.ranking.every((item) => item.protected === true && item.recommendation === 'sequence_keep'),
+    JSON.stringify({ groups: pickExif.out.groups, ranking: pickExif.out.ranking && pickExif.out.ranking.map((item) => [item.name, item.protected, item.recommendation]) }));
 
   check('MCP stdout contained only JSON-RPC lines', stdoutJunk.length === 0, stdoutJunk.slice(0, 3).join(' | '));
   child.stdin.end();

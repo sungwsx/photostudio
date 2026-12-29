@@ -77,6 +77,20 @@ const sharpBuf = makePngBuffer(W, H, scenePixels(W, H));
 const blurBuf = blurredPng(W, H, 3);
 const overBuf = makePngBuffer(W, H, (x, y, w, h) => { const c = scenePixels(w, h)(x, y, w, h); return [c[0] + 130, c[1] + 130, c[2] + 130]; });
 const cornerBuf = makePngBuffer(W, H, scenePixels(W, H, { corner: true }));
+const faceBuf = makePngBuffer(W, H, (x, y, w, h) => {
+  const face = ((x - 120) / 46) ** 2 + ((y - 88) / 58) ** 2;
+  if (face <= 1) {
+    const leftEye = ((x - 102) / 11) ** 2 + ((y - 79) / 5) ** 2;
+    const rightEye = ((x - 138) / 11) ** 2 + ((y - 79) / 5) ** 2;
+    if (leftEye <= 1 || rightEye <= 1) return [28, 20, 18];
+    return [214, 164, 136];
+  }
+  return [44, 71, 105];
+});
+const darkBuf = makePngBuffer(W, H, (x, y, w, h) => {
+  const c = scenePixels(w, h)(x, y, w, h);
+  return [c[0] * 0.28, c[1] * 0.28, c[2] * 0.28];
+});
 const photos = [
   { name: 'sharp.png', mimeType: 'image/png', buffer: sharpBuf },
   { name: 'blur.png', mimeType: 'image/png', buffer: blurBuf },
@@ -337,7 +351,142 @@ try {
   }, { sharp: 'data:image/png;base64,' + sharpBuf.toString('base64'), blur: 'data:image/png;base64,' + blurBuf.toString('base64') });
   check('renderer analyze+rank helpers (used by photo_pick_best) rank the sharp photo first and keep paths', mcpRank2 && mcpRank2.ok === true && mcpRank2.bestId === 'p1' && mcpRank2.paths.includes('/x/sharp.png') && mcpRank2.reasons.length > 0, JSON.stringify(mcpRank2).slice(0, 300));
 
-  // 10. Health checks for launch 1.
+  // 10. Face hints, issue actions, one-click repair and delivery comparison.
+  await page.evaluate(() => window.PhotoStudioDebug.bestPhoto.reset());
+  const addedForFix = await page.evaluate(async (items) => window.PhotoStudioDebug.bestPhoto.addDataUrls(items), [
+    { name: 'face.png', dataUrl: 'data:image/png;base64,' + faceBuf.toString('base64') },
+    { name: 'dark.png', dataUrl: 'data:image/png;base64,' + darkBuf.toString('base64') },
+    {
+      name: 'bracket-a.png',
+      dataUrl: 'data:image/png;base64,' + darkBuf.toString('base64'),
+      metadata: { timestamp: '2026-12-29T10:00:00.000Z', exposureBias: -2, sequenceType: 'exposure_bracket', sequenceId: 'hdr-e2e' }
+    },
+    {
+      name: 'bracket-b.png',
+      dataUrl: 'data:image/png;base64,' + darkBuf.toString('base64'),
+      metadata: { timestamp: '2026-12-29T10:00:00.800Z', exposureBias: 1, sequenceType: 'exposure_bracket', sequenceId: 'hdr-e2e' }
+    }
+  ]);
+  await waitUntil(() => document.querySelectorAll('#best-photo-grid .bp-card').length === 4 && /已分析 4 张/.test(document.getElementById('best-photo-status').textContent), null, 30000);
+  const faceCard = await page.evaluate(() => {
+    const card = Array.from(document.querySelectorAll('#best-photo-grid .bp-card')).find((item) => item.querySelector('.bp-name').textContent === 'face.png');
+    return {
+      faces: card?.querySelectorAll('.bp-faces li').length || 0,
+      summary: card?.querySelector('.bp-faces summary')?.textContent || '',
+      note: card?.querySelector('.bp-faces p')?.textContent || '',
+      issues: card?.querySelectorAll('.bp-issues li').length || 0
+    };
+  });
+  check('UI analysis exposes per-face closed-eye/expression hints with an explicit non-biometric disclaimer',
+    addedForFix.ok && addedForFix.added === 4 && faceCard.faces >= 1 &&
+    /逐脸提示/.test(faceCard.summary) && /不是人脸识别模型/.test(faceCard.note),
+    JSON.stringify({ addedForFix, faceCard }));
+  const protectedGroup = await page.evaluate(() => {
+    const state = window.PhotoStudioDebug.bestPhoto.state();
+    const protectedIds = state.result?.protectedIds || [];
+    const keptProtected = state.items.filter((item) => protectedIds.includes(item.id) && item.keep).map((item) => item.name);
+    const groups = (state.result?.sequences || []).map((group) => ({ kind: group.kind, protected: group.protected, count: group.ids.length }));
+    return {
+      protectedIds,
+      keptProtected,
+      groups,
+      summary: document.getElementById('best-photo-summary').textContent
+    };
+  });
+  check('exposure-bracket/HDR sequences are grouped, protected and kept together by default',
+    protectedGroup.keptProtected.includes('bracket-a.png') &&
+    protectedGroup.keptProtected.includes('bracket-b.png') &&
+    protectedGroup.groups.some((group) => group.kind === 'exposure_bracket' && group.protected && group.count === 2) &&
+    protectedGroup.summary.includes('保护 1 组'),
+    JSON.stringify(protectedGroup));
+
+  const darkCard = page.locator('#best-photo-grid .bp-card', { has: page.locator('.bp-name', { hasText: /^dark\.png$/ }) });
+  const darkActions = await darkCard.evaluate((card) => ({
+    issues: card.querySelectorAll('.bp-issues li').length,
+    fix: Boolean(card.querySelector('[data-bp-fix]')),
+    tutorial: Boolean(card.querySelector('[data-bp-tutorial]')),
+    manual: card.textContent.includes('需换帧/人工复核')
+  }));
+  check('selection problems expose a tutorial link and only safe issues get a one-click fix',
+    darkActions.issues >= 1 && darkActions.fix && darkActions.tutorial,
+    JSON.stringify(darkActions));
+  await darkCard.locator('[data-bp-fix]').first().click();
+  await waitUntil(() => document.querySelector('[data-testid="best-photo-fix-result"]'), null, 30000);
+  const fixUi = await page.evaluate(() => {
+    const panel = document.querySelector('[data-testid="best-photo-fix-result"]');
+    const images = Array.from(panel.querySelectorAll('.bp-fix-pair img')).map((image) => image.src);
+    const state = window.PhotoStudioDebug.bestPhoto.state();
+    const original = window.PhotoStudioDebug.state.docs.find((doc) => doc.id === state.fixResult?.originalDocId);
+    return {
+      before: images[0] || '',
+      after: images[1] || '',
+      text: panel.textContent || '',
+      result: state.fixResult,
+      originalExists: Boolean(original),
+      activeIsCopy: window.PhotoStudioDebug.activeDoc()?.id === state.fixResult?.docId,
+      docs: window.PhotoStudioDebug.state.docs.length
+    };
+  });
+  check('best-photo one-click repair runs on a copy and shows before/after scores and pixel changes',
+    fixUi.result && fixUi.result.ok === true && fixUi.result.diff.changedPixels > 0 &&
+    fixUi.result.resolved === true &&
+    fixUi.before.startsWith('data:image/png;base64,') && fixUi.after.startsWith('data:image/png;base64,') &&
+    fixUi.before !== fixUi.after && fixUi.originalExists && fixUi.activeIsCopy &&
+    fixUi.text.includes('修复前') && fixUi.text.includes('修复后'),
+    JSON.stringify({ result: fixUi.result && { code: fixUi.result.code, diff: fixUi.result.diff, resolved: fixUi.result.resolved }, original: fixUi.originalExists, copy: fixUi.activeIsCopy }).slice(0, 500));
+
+  const bestFixExportPath = path.join(tempDir, 'best-photo-fix.png');
+  const bestFixExport = await page.evaluate((filePath) => window.PhotoStudioDebug.bestPhoto.exportFix(filePath), bestFixExportPath);
+  check('best-photo repaired image exports as a PNG delivery file',
+    bestFixExport.ok === true && fs.existsSync(bestFixExportPath) &&
+    fs.statSync(bestFixExportPath).size > 1000 &&
+    fs.readFileSync(bestFixExportPath).subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+    JSON.stringify({ bestFixExport, size: fs.existsSync(bestFixExportPath) ? fs.statSync(bestFixExportPath).size : 0 }));
+
+  const faceCardLocator = page.locator('#best-photo-grid .bp-card', { has: page.locator('.bp-name', { hasText: /^face\.png$/ }) });
+  await darkCard.locator('input[data-bp-keep]').check();
+  await faceCardLocator.locator('input[data-bp-keep]').uncheck();
+  await page.locator('#best-photo-grid .bp-card', { has: page.locator('.bp-name', { hasText: /^bracket-a\.png$/ }) }).locator('input[data-bp-keep]').uncheck();
+  await page.locator('#best-photo-grid .bp-card', { has: page.locator('.bp-name', { hasText: /^bracket-b\.png$/ }) }).locator('input[data-bp-keep]').uncheck();
+  const docsBeforeDeliver = await page.evaluate(() => window.PhotoStudioDebug.state.docs.length);
+  await page.click('[data-testid="best-photo-deliver"]');
+  await waitUntil((expected) => {
+    const state = window.PhotoStudioDebug.bestPhoto.state();
+    return state.fixBusy === false && state.fixResult && state.fixResult.ok &&
+      window.PhotoStudioDebug.state.docs.length === expected &&
+      document.querySelector('[data-testid="best-photo-fix-result"]');
+  }, docsBeforeDeliver + 2, 30000);
+  const delivered = await page.evaluate(() => {
+    const state = window.PhotoStudioDebug.bestPhoto.state();
+    const doc = window.PhotoStudioDebug.activeDoc();
+    return {
+      button: document.getElementById('best-photo-deliver')?.textContent.trim() || '',
+      result: state.fixResult,
+      activeDoc: doc?.name || '',
+      docs: window.PhotoStudioDebug.state.docs.length
+    };
+  });
+  check('修图并交付 opens the kept photo, applies the safe fix on a copy and lands on the comparison result',
+    delivered.button.includes('修图并交付') && delivered.result && delivered.result.ok &&
+    delivered.activeDoc.includes('修复副本') && delivered.docs === docsBeforeDeliver + 2,
+    JSON.stringify({ button: delivered.button, activeDoc: delivered.activeDoc, docs: delivered.docs, code: delivered.result?.code }));
+
+  await darkCard.locator('[data-bp-tutorial]').first().click();
+  await waitUntil(() => document.getElementById('dialog-best-photo').hidden === true &&
+    document.getElementById('dialog-tutorials').hidden === false &&
+    document.querySelector('.tutorial-article-head h2')?.textContent.includes('曝光'), null, 15000);
+  const issueTutorial = await page.evaluate(() => ({
+    bestHidden: document.getElementById('dialog-best-photo').hidden,
+    tutorialsOpen: document.getElementById('dialog-tutorials').hidden === false,
+    title: document.querySelector('.tutorial-article-head h2')?.textContent || '',
+    example: document.querySelector('.tutorial-example img')?.getAttribute('src') || ''
+  }));
+  check('an issue card opens the matching in-app tutorial with its example and assertions',
+    issueTutorial.bestHidden && issueTutorial.tutorialsOpen && issueTutorial.title.includes('曝光') &&
+    /assets\/tutorials\/exposure-triangle\.svg$/.test(issueTutorial.example),
+    JSON.stringify(issueTutorial));
+
+  // 11. Health checks for launch 1.
   check('no page errors during the best-photo UI flow', app1.pageErrors.length === 0, app1.pageErrors.slice(0, 3).join(' | '));
   check('no console errors during the best-photo UI flow', app1.consoleErrors.length === 0, app1.consoleErrors.slice(0, 3).join(' | '));
   const netCount = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /^https?:/i.test(r.name)).length);

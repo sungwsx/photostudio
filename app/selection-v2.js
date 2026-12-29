@@ -48,6 +48,9 @@ const DEFAULT_FACE = Object.freeze({
   confidence: 1
 });
 
+const FACE_HINT_METHOD = 'offline-skin-dark-heuristic-v1';
+const FACE_HINT_NOTE = '本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。';
+
 function clamp(value, min, max) {
   const n = Number(value);
   if (!Number.isFinite(n)) return min;
@@ -72,6 +75,7 @@ function normalizeFace(face, index) {
   const quality = clamp(src.quality != null ? src.quality : DEFAULT_FACE.quality, 0, 100);
   const smile = clamp(src.smile != null ? src.smile : DEFAULT_FACE.smile, 0, 1);
   const confidence = clamp(src.confidence != null ? src.confidence : DEFAULT_FACE.confidence, 0, 1);
+  const eyesDetected = src.eyesDetected !== false;
   return {
     index: index == null ? 0 : index,
     bbox: src.bbox || null,
@@ -81,8 +85,12 @@ function normalizeFace(face, index) {
     expressionScore: round(expression, 1),
     quality: round(quality, 1),
     smile: round(smile, 3),
-    eyesOpen: closed < 0.5,
-    warning: closed >= 0.65 ? '疑似闭眼' : (squint >= 0.75 ? '疑似眯眼' : null)
+    eyesDetected,
+    eyesOpen: eyesDetected ? closed < 0.5 : null,
+    mouthDetected: src.mouthDetected === true,
+    method: src.method ? String(src.method) : 'provided',
+    note: src.note ? String(src.note) : null,
+    warning: eyesDetected ? (closed >= 0.65 ? '疑似闭眼' : (squint >= 0.75 ? '疑似眯眼' : null)) : null
   };
 }
 
@@ -102,11 +110,12 @@ function aggregateFaces(faces) {
   }
   const visible = normalized.filter((face) => face.confidence >= 0.35);
   const active = visible.length ? visible : normalized;
-  const closedEyes = active.filter((face) => face.closedEyeProbability >= 0.5).length;
-  const squintFaces = active.filter((face) => face.squintProbability >= 0.75).length;
+  const eyeActive = active.filter((face) => face.eyesDetected);
+  const closedEyes = eyeActive.filter((face) => face.closedEyeProbability >= 0.5).length;
+  const squintFaces = eyeActive.filter((face) => face.squintProbability >= 0.75).length;
   const faceQuality = mean(active.map((face) => face.quality));
   const expression = mean(active.map((face) => face.expressionScore));
-  const openEyes = 100 * (1 - mean(active.map((face) => face.closedEyeProbability)));
+  const openEyes = eyeActive.length ? 100 * (1 - mean(eyeActive.map((face) => face.closedEyeProbability))) : 70;
   const eyes = clamp(openEyes - squintFaces * 5, 0, 100);
   let warning = null;
   if (closedEyes > 0) warning = closedEyes + ' 张人脸疑似闭眼';
@@ -121,6 +130,357 @@ function aggregateFaces(faces) {
     expression: round(expression, 1),
     eyes: round(eyes, 1),
     warning
+  };
+}
+
+function downsampleFaceImage(image, maxEdge) {
+  if (!image || typeof image !== 'object' || !image.data || typeof image.data.length !== 'number') return null;
+  const sourceWidth = Math.floor(Number(image.width));
+  const sourceHeight = Math.floor(Number(image.height));
+  if (!(sourceWidth > 1 && sourceHeight > 1)) return null;
+  const expected = sourceWidth * sourceHeight * 4;
+  if (!Number.isFinite(expected) || image.data.length < expected) return null;
+  const limit = Math.max(32, Number(maxEdge) || 512);
+  const scale = Math.min(1, limit / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(2, Math.round(sourceWidth * scale));
+  const height = Math.max(2, Math.round(sourceHeight * scale));
+  if (width === sourceWidth && height === sourceHeight) {
+    return { width, height, data: image.data, scaleX: 1, scaleY: 1 };
+  }
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const sy = Math.min(sourceHeight - 1, Math.floor((y + 0.5) * sourceHeight / height));
+    for (let x = 0; x < width; x++) {
+      const sx = Math.min(sourceWidth - 1, Math.floor((x + 0.5) * sourceWidth / width));
+      const sourceOffset = (sy * sourceWidth + sx) * 4;
+      const targetOffset = (y * width + x) * 4;
+      data[targetOffset] = image.data[sourceOffset];
+      data[targetOffset + 1] = image.data[sourceOffset + 1];
+      data[targetOffset + 2] = image.data[sourceOffset + 2];
+      data[targetOffset + 3] = image.data[sourceOffset + 3];
+    }
+  }
+  return { width, height, data, scaleX: sourceWidth / width, scaleY: sourceHeight / height };
+}
+
+function isSkinTone(red, green, blue) {
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const luma = 0.299 * red + 0.587 * green + 0.114 * blue;
+  const cb = 128 - 0.168736 * red - 0.331264 * green + 0.5 * blue;
+  const cr = 128 + 0.5 * red - 0.418688 * green - 0.081312 * blue;
+  return luma >= 35 && luma <= 245 &&
+    red >= 55 && green >= 28 && blue >= 18 &&
+    red > green * 0.94 && red > blue * 1.04 &&
+    max - min >= 12 && max - min <= 150 &&
+    cb >= 72 && cb <= 138 && cr >= 130 && cr <= 184;
+}
+
+function skinComponents(image) {
+  const total = image.width * image.height;
+  const skin = new Uint8Array(total);
+  const luma = new Uint8Array(total);
+  for (let index = 0; index < total; index++) {
+    const offset = index * 4;
+    const red = image.data[offset];
+    const green = image.data[offset + 1];
+    const blue = image.data[offset + 2];
+    const alpha = image.data[offset + 3];
+    if (alpha < 128) {
+      luma[index] = 255;
+      skin[index] = 0;
+      continue;
+    }
+    luma[index] = Math.round(0.299 * red + 0.587 * green + 0.114 * blue);
+    skin[index] = isSkinTone(red, green, blue) ? 1 : 0;
+  }
+  const visited = new Uint8Array(total);
+  const stack = new Int32Array(total);
+  const components = [];
+  const minArea = Math.max(18, Math.round(total * 0.002));
+  const maxArea = Math.round(total * 0.68);
+  for (let start = 0; start < total; start++) {
+    if (!skin[start] || visited[start]) continue;
+    let top = 0;
+    stack[top++] = start;
+    visited[start] = 1;
+    let area = 0;
+    let x0 = image.width;
+    let y0 = image.height;
+    let x1 = 0;
+    let y1 = 0;
+    while (top) {
+      const index = stack[--top];
+      const x = index % image.width;
+      const y = Math.floor(index / image.width);
+      area++;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (x > 0 && skin[index - 1] && !visited[index - 1]) {
+        visited[index - 1] = 1;
+        stack[top++] = index - 1;
+      }
+      if (x + 1 < image.width && skin[index + 1] && !visited[index + 1]) {
+        visited[index + 1] = 1;
+        stack[top++] = index + 1;
+      }
+      if (y > 0 && skin[index - image.width] && !visited[index - image.width]) {
+        visited[index - image.width] = 1;
+        stack[top++] = index - image.width;
+      }
+      if (y + 1 < image.height && skin[index + image.width] && !visited[index + image.width]) {
+        visited[index + image.width] = 1;
+        stack[top++] = index + image.width;
+      }
+    }
+    const width = x1 - x0 + 1;
+    const height = y1 - y0 + 1;
+    const fill = area / Math.max(1, width * height);
+    const aspect = width / Math.max(1, height);
+    if (area < minArea || area > maxArea || width < 8 || height < 8 ||
+      aspect < 0.42 || aspect > 2.35 || fill < 0.24 || fill > 0.94) continue;
+    components.push({ x0, y0, x1, y1, width, height, area, fill, aspect });
+  }
+  return { luma, components };
+}
+
+function darkComponentsInRect(luma, imageWidth, rect, threshold) {
+  const width = Math.max(0, rect.x1 - rect.x0 + 1);
+  const height = Math.max(0, rect.y1 - rect.y0 + 1);
+  if (!width || !height) return [];
+  const mask = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const sourceRow = (rect.y0 + y) * imageWidth + rect.x0;
+    for (let x = 0; x < width; x++) {
+      if (luma[sourceRow + x] <= threshold) mask[y * width + x] = 1;
+    }
+  }
+  const visited = new Uint8Array(width * height);
+  const stack = new Int32Array(width * height);
+  const output = [];
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || visited[start]) continue;
+    let top = 0;
+    stack[top++] = start;
+    visited[start] = 1;
+    let area = 0;
+    let x0 = width;
+    let y0 = height;
+    let x1 = 0;
+    let y1 = 0;
+    let sumX = 0;
+    let sumY = 0;
+    while (top) {
+      const index = stack[--top];
+      const x = index % width;
+      const y = Math.floor(index / width);
+      area++;
+      sumX += x;
+      sumY += y;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (x > 0 && mask[index - 1] && !visited[index - 1]) {
+        visited[index - 1] = 1;
+        stack[top++] = index - 1;
+      }
+      if (x + 1 < width && mask[index + 1] && !visited[index + 1]) {
+        visited[index + 1] = 1;
+        stack[top++] = index + 1;
+      }
+      if (y > 0 && mask[index - width] && !visited[index - width]) {
+        visited[index - width] = 1;
+        stack[top++] = index - width;
+      }
+      if (y + 1 < height && mask[index + width] && !visited[index + width]) {
+        visited[index + width] = 1;
+        stack[top++] = index + width;
+      }
+    }
+    const boxWidth = x1 - x0 + 1;
+    const boxHeight = y1 - y0 + 1;
+    output.push({
+      area,
+      x0: rect.x0 + x0,
+      y0: rect.y0 + y0,
+      x1: rect.x0 + x1,
+      y1: rect.y0 + y1,
+      width: boxWidth,
+      height: boxHeight,
+      cx: rect.x0 + sumX / area,
+      cy: rect.y0 + sumY / area,
+      aspect: boxHeight / Math.max(1, boxWidth)
+    });
+  }
+  return output;
+}
+
+function chooseEyeCandidate(components, expectedX, expectedY, faceWidth, faceHeight) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (const component of components) {
+    if (component.area < 2 || component.width < 2 || component.height < 1) continue;
+    if (component.width > faceWidth * 0.30 || component.height > faceHeight * 0.24) continue;
+    if (component.area > faceWidth * faceHeight * 0.04) continue;
+    const dx = Math.abs(component.cx - expectedX) / Math.max(1, faceWidth);
+    const dy = Math.abs(component.cy - expectedY) / Math.max(1, faceHeight);
+    const aspect = clamp(component.aspect, 0, 1.5);
+    const score = Math.log2(component.area + 1) * 0.55 + aspect * 1.25 - dx * 9 - dy * 12;
+    if (score > bestScore) {
+      best = component;
+      bestScore = score;
+    }
+  }
+  return best ? { component: best, score: bestScore } : null;
+}
+
+function analyzeFaceCandidate(image, luma, component, index) {
+  const { x0, y0, width, height } = component;
+  let sumLuma = 0;
+  let sumLumaSquared = 0;
+  let edgeSum = 0;
+  let samples = 0;
+  let edges = 0;
+  for (let y = y0; y <= component.y1; y++) {
+    for (let x = x0; x <= component.x1; x++) {
+      const value = luma[y * image.width + x];
+      sumLuma += value;
+      sumLumaSquared += value * value;
+      samples++;
+      if (x > x0 && x < component.x1 && y > y0 && y < component.y1) {
+        const right = luma[y * image.width + x + 1];
+        const down = luma[(y + 1) * image.width + x];
+        edgeSum += Math.abs(value - right) + Math.abs(value - down);
+        edges += 2;
+      }
+    }
+  }
+  const meanLuma = sumLuma / Math.max(1, samples);
+  const variance = Math.max(0, sumLumaSquared / Math.max(1, samples) - meanLuma * meanLuma);
+  const contrast = Math.sqrt(variance);
+  const edgeStrength = edgeSum / Math.max(1, edges);
+  const exposureQuality = clamp(100 - Math.abs(meanLuma - 132) * 0.58, 0, 100);
+  const contrastQuality = clamp(contrast * 1.55, 0, 100);
+  const sharpnessQuality = clamp(edgeStrength * 9.5, 0, 100);
+  const quality = round(exposureQuality * 0.40 + contrastQuality * 0.25 + sharpnessQuality * 0.35, 1);
+  const darkThreshold = Math.max(16, meanLuma * 0.58);
+  const eyeTop = y0 + Math.floor(height * 0.29);
+  const eyeBottom = y0 + Math.floor(height * 0.56);
+  const leftComponents = darkComponentsInRect(luma, image.width, {
+    x0: x0 + Math.floor(width * 0.10),
+    x1: x0 + Math.floor(width * 0.47),
+    y0: eyeTop,
+    y1: eyeBottom
+  }, darkThreshold);
+  const rightComponents = darkComponentsInRect(luma, image.width, {
+    x0: x0 + Math.floor(width * 0.53),
+    x1: x0 + Math.floor(width * 0.90),
+    y0: eyeTop,
+    y1: eyeBottom
+  }, darkThreshold);
+  const expectedY = y0 + height * 0.43;
+  const left = chooseEyeCandidate(leftComponents, x0 + width * 0.32, expectedY, width, height);
+  const right = chooseEyeCandidate(rightComponents, x0 + width * 0.68, expectedY, width, height);
+  let eyes = [];
+  let eyeEvidence = 0;
+  if (left && right) {
+    eyes = [left.component, right.component];
+    eyeEvidence = 1;
+  } else if (left || right) {
+    eyes = [(left || right).component];
+    eyeEvidence = 0.55;
+  }
+  const openness = eyes.length
+    ? eyes.map((eye) => clamp((clamp(eye.aspect, 0, 1.4) - 0.10) / 0.48, 0, 1))
+    : [];
+  const closedProbability = eyes.length ? 1 - mean(openness) : 0.45;
+  const mouthComponents = darkComponentsInRect(luma, image.width, {
+    x0: x0 + Math.floor(width * 0.28),
+    x1: x0 + Math.floor(width * 0.72),
+    y0: y0 + Math.floor(height * 0.60),
+    y1: y0 + Math.floor(height * 0.86)
+  }, Math.max(20, meanLuma * 0.68));
+  const mouth = mouthComponents
+    .filter((item) => item.area >= 2 && item.width >= 3 && item.width <= width * 0.42 && item.height <= height * 0.22)
+    .sort((a, b) => b.area - a.area)[0] || null;
+  let mouthEvidence = 0;
+  let expressionScore = 68;
+  let smile = 0.5;
+  if (mouth) {
+    mouthEvidence = 1;
+    const centerY = mouth.cy;
+    const leftSideItems = mouthComponents.filter((item) => item.x1 < mouth.cx - width * 0.04);
+    const rightSideItems = mouthComponents.filter((item) => item.x0 > mouth.cx + width * 0.04);
+    const sideY = leftSideItems.length && rightSideItems.length
+      ? mean(leftSideItems.concat(rightSideItems).map((item) => item.cy))
+      : centerY;
+    const curve = (sideY - centerY) / Math.max(1, height);
+    smile = clamp(0.5 + curve * 1.4, 0, 1);
+    expressionScore = clamp(68 + curve * 160 + smile * 8, 35, 96);
+  }
+  if (!eyes.length && !mouth) return null;
+  const shapeQuality = clamp(1 - Math.abs(component.aspect - 1) * 0.55 - Math.abs(component.fill - 0.58) * 0.65, 0, 1);
+  const confidence = clamp(0.20 + shapeQuality * 0.20 + eyeEvidence * 0.23 + mouthEvidence * 0.14 + quality / 100 * 0.12, 0.1, 0.78);
+  return {
+    index,
+    bbox: { x: x0, y: y0, width, height },
+    confidence: round(confidence, 3),
+    closedEyeProbability: round(clamp(closedProbability, 0, 1), 3),
+    squintProbability: 0,
+    expressionScore: round(expressionScore, 1),
+    quality,
+    smile: round(smile, 3),
+    eyesDetected: eyes.length > 0,
+    eyesOpen: eyes.length ? closedProbability < 0.5 : null,
+    mouthDetected: Boolean(mouth),
+    method: FACE_HINT_METHOD,
+    note: FACE_HINT_NOTE,
+    heuristic: true
+  };
+}
+
+function detectFaceHints(imageData) {
+  const image = downsampleFaceImage(imageData, 512);
+  if (!image) {
+    return {
+      ok: false,
+      method: FACE_HINT_METHOD,
+      note: FACE_HINT_NOTE,
+      faces: [],
+      count: 0,
+      error: 'invalid_image_data'
+    };
+  }
+  const detected = skinComponents(image);
+  const candidates = detected.components
+    .slice()
+    .sort((a, b) => b.area - a.area)
+    .slice(0, 32);
+  const faces = candidates
+    .map((component, index) => analyzeFaceCandidate(image, detected.luma, component, index))
+    .filter(Boolean)
+    .sort((a, b) => b.confidence - a.confidence)
+    .slice(0, 5)
+    .map((face) => Object.assign({}, face, {
+      bbox: {
+        x: round(face.bbox.x * image.scaleX, 1),
+        y: round(face.bbox.y * image.scaleY, 1),
+        width: round(face.bbox.width * image.scaleX, 1),
+        height: round(face.bbox.height * image.scaleY, 1)
+      }
+    }))
+    .sort((a, b) => a.bbox.x - b.bbox.x)
+    .map((face, index) => Object.assign({}, face, { index }));
+  return {
+    ok: true,
+    method: FACE_HINT_METHOD,
+    note: FACE_HINT_NOTE,
+    faces,
+    count: faces.length,
+    confidence: faces.length ? round(Math.max.apply(null, faces.map((face) => face.confidence)), 2) : 0
   };
 }
 
@@ -225,7 +585,24 @@ function analyzeFrame(entry) {
       height: src.height || 0
     };
   }
-  const faces = aggregateFaces(src.faces);
+  const analysisFaces = base && base.faces;
+  const providedFaces = Array.isArray(src.faces)
+    ? src.faces
+    : (src.faces && Array.isArray(src.faces.faces)
+      ? src.faces.faces
+      : (analysisFaces && Array.isArray(analysisFaces.faces)
+        ? analysisFaces.faces
+        : (Array.isArray(analysisFaces) ? analysisFaces : null)));
+  const detectedFaces = providedFaces == null && src.image ? detectFaceHints(src.image) : null;
+  const suppliedDetection = src.faceDetection && typeof src.faceDetection === 'object'
+    ? src.faceDetection
+    : (analysisFaces && !Array.isArray(analysisFaces) && analysisFaces.method
+      ? { method: analysisFaces.method, note: analysisFaces.note || null }
+      : null);
+  const faceSource = providedFaces != null
+    ? (suppliedDetection && suppliedDetection.method === FACE_HINT_METHOD ? 'offline_heuristic' : 'provided')
+    : (detectedFaces ? 'offline_heuristic' : 'none');
+  const faces = aggregateFaces(providedFaces != null ? providedFaces : (detectedFaces ? detectedFaces.faces : []));
   const exposure = exposureStops(base, src.metadata);
   const sharpness = clamp(base.scores && base.scores.sharpness, 0, 100);
   const noise = clamp(base.scores && base.scores.noise, 0, 100);
@@ -245,7 +622,11 @@ function analyzeFrame(entry) {
   else if (blurType === 'defocus') issues.push({ code: 'defocus', severity: 'warning', message: '整体细节不足，画面偏模糊或可能失焦' });
   if (exposure.verdict === 'clipped_highlights') issues.push({ code: 'highlight_clip', severity: 'warning', message: '高光过曝，检查是否需要降低曝光或换包围曝光帧' });
   if (exposure.verdict === 'clipped_shadows') issues.push({ code: 'shadow_clip', severity: 'warning', message: '暗部死黑，必要时用曝光包围/HDR 组恢复' });
-  if (exposure.verdict === 'underexposed' || exposure.verdict === 'overexposed') issues.push({ code: 'exposure_bias', severity: 'warning', message: exposure.verdict === 'underexposed' ? '画面偏暗约 ' + Math.abs(exposure.evErrorStops) + ' EV' : '画面偏亮约 ' + Math.abs(exposure.evErrorStops) + ' EV' });
+  if (exposure.verdict === 'underexposed' || exposure.verdict === 'overexposed') issues.push({
+    code: exposure.verdict === 'underexposed' ? 'exposure_dark' : 'exposure_bright',
+    severity: 'warning',
+    message: exposure.verdict === 'underexposed' ? '画面偏暗约 ' + Math.abs(exposure.evErrorStops) + ' EV' : '画面偏亮约 ' + Math.abs(exposure.evErrorStops) + ' EV'
+  });
   if (noiseScore < 45) issues.push({ code: 'noise', severity: 'warning', message: '噪点偏高，保留细节与降噪之间需要权衡' });
   return {
     id: String(src.id != null ? src.id : (base.id || '')),
@@ -253,6 +634,10 @@ function analyzeFrame(entry) {
     path: src.path || base.path || null,
     base,
     faces,
+    faceSource,
+    faceDetection: providedFaces != null
+      ? (suppliedDetection || { method: 'provided', note: null })
+      : (detectedFaces ? { method: detectedFaces.method, note: detectedFaces.note } : null),
     exposure,
     directional: directional || { anisotropy: 0, dominantDirection: null },
     motionBlurProbability: round(motionBlurProbability, 3),
@@ -286,13 +671,145 @@ function captureGapMs(a, b) {
 
 function exposureValue(entry) {
   const meta = entry && entry.metadata ? entry.metadata : {};
-  const bias = Number(meta.exposureBias);
-  if (Number.isFinite(bias)) return bias;
   const shutter = Number(meta.shutterSeconds || meta.exposureTime);
   const aperture = Number(meta.fNumber || meta.aperture);
   const iso = Number(meta.iso || meta.ISO);
   if (shutter > 0 && aperture > 0 && iso > 0) return Math.log2((aperture * aperture) / shutter) - Math.log2(iso / 100);
+  const bias = Number(meta.exposureBias);
+  if (Number.isFinite(bias)) return bias;
   return null;
+}
+
+function exifReader(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let little = false;
+  let tiffStart = 0;
+  const u16 = (offset) => view.getUint16(offset, little);
+  const u32 = (offset) => view.getUint32(offset, little);
+  const i32 = (offset) => view.getInt32(offset, little);
+  const ascii = (offset, length) => {
+    let text = '';
+    for (let index = 0; index < length && offset + index < bytes.length; index++) {
+      const code = bytes[offset + index];
+      if (code === 0) break;
+      text += String.fromCharCode(code);
+    }
+    return text.trim();
+  };
+  const typeSize = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+  const valueOffset = (entry, type, count) => {
+    const size = (typeSize[type] || 1) * count;
+    return size <= 4 ? entry + 8 : tiffStart + u32(entry + 8);
+  };
+  const integer = (entry, type, count) => {
+    const offset = valueOffset(entry, type, count);
+    if (type === 3) return u16(offset);
+    if (type === 4) return u32(offset);
+    if (type === 9) return i32(offset);
+    return bytes[offset] || 0;
+  };
+  const rational = (entry, type, count) => {
+    const offset = valueOffset(entry, type, count);
+    const numerator = type === 10 ? i32(offset) : u32(offset);
+    const denominator = type === 10 ? i32(offset + 4) : u32(offset + 4);
+    return denominator ? numerator / denominator : null;
+  };
+  const parseDate = (value) => {
+    const match = String(value || '').match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+    return match ? match[1] + '-' + match[2] + '-' + match[3] + 'T' + match[4] + ':' + match[5] + ':' + match[6] : null;
+  };
+  const readIfd = (offset, out) => {
+    if (!(offset > 0 && offset + 2 <= bytes.length)) return;
+    const count = u16(offset);
+    if (count > 512 || offset + 2 + count * 12 > bytes.length) return;
+    for (let index = 0; index < count; index++) {
+      const entry = offset + 2 + index * 12;
+      const tag = u16(entry);
+      const type = u16(entry + 2);
+      const number = u32(entry + 4);
+      if (!number || number > 4096) continue;
+      if (tag === 0x8769 && (type === 4 || type === 13)) {
+        out.exifIfd = u32(entry + 8);
+      } else if (tag === 0x0132 && type === 2) {
+        out.timestamp = parseDate(ascii(valueOffset(entry, type, number), number));
+      } else if (tag === 0x010f && type === 2) {
+        out.make = ascii(valueOffset(entry, type, number), number);
+      } else if (tag === 0x0110 && type === 2) {
+        out.model = ascii(valueOffset(entry, type, number), number);
+      } else if (tag === 0x829a && (type === 5 || type === 10)) {
+        out.shutterSeconds = rational(entry, type, number);
+      } else if (tag === 0x829d && (type === 5 || type === 10)) {
+        out.fNumber = rational(entry, type, number);
+      } else if (tag === 0x8827) {
+        out.iso = integer(entry, type, number);
+      } else if (tag === 0x9204 && (type === 10 || type === 5)) {
+        out.exposureBias = rational(entry, type, number);
+      } else if (tag === 0x9003 && type === 2) {
+        out.timestamp = parseDate(ascii(valueOffset(entry, type, number), number)) || out.timestamp;
+      } else if (tag === 0xa002) {
+        out.width = integer(entry, type, number);
+      } else if (tag === 0xa003) {
+        out.height = integer(entry, type, number);
+      }
+    }
+  };
+  const parse = (start) => {
+    tiffStart = start;
+    if (tiffStart + 8 > bytes.length) return {};
+    const order = ascii(tiffStart, 2);
+    if (order === 'II') little = true;
+    else if (order === 'MM') little = false;
+    else return {};
+    if (u16(tiffStart + 2) !== 42) return {};
+    const out = {};
+    readIfd(tiffStart + u32(tiffStart + 4), out);
+    if (out.exifIfd) readIfd(tiffStart + out.exifIfd, out);
+    delete out.exifIfd;
+    return out;
+  };
+  return { parse };
+}
+
+function parseJpegExif(input) {
+  if (!input) return {};
+  let bytes;
+  try {
+    if (input instanceof Uint8Array) bytes = input;
+    else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+    else if (ArrayBuffer.isView(input)) bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    else if (Array.isArray(input)) bytes = new Uint8Array(input);
+    else return {};
+  } catch (_) {
+    return {};
+  }
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return {};
+  let offset = 2;
+  try {
+    while (offset + 4 <= bytes.length) {
+      if (bytes[offset] !== 0xff) { offset++; continue; }
+      let marker = bytes[offset + 1];
+      while (marker === 0xff && offset + 2 < bytes.length) {
+        offset++;
+        marker = bytes[offset + 1];
+      }
+      offset += 2;
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) continue;
+      if (offset + 2 > bytes.length) break;
+      const length = (bytes[offset] << 8) | bytes[offset + 1];
+      if (length < 2 || offset + length > bytes.length) break;
+      if (marker === 0xe1 && length >= 8 &&
+        bytes[offset + 2] === 0x45 && bytes[offset + 3] === 0x78 &&
+        bytes[offset + 4] === 0x69 && bytes[offset + 5] === 0x66 &&
+        bytes[offset + 6] === 0 && bytes[offset + 7] === 0) {
+        const parsed = exifReader(bytes).parse(offset + 8);
+        return Object.assign({ source: 'exif' }, parsed);
+      }
+      offset += length;
+    }
+  } catch (_) {
+    return {};
+  }
+  return {};
 }
 
 function aspectRatio(entry) {
@@ -301,7 +818,11 @@ function aspectRatio(entry) {
   return width > 0 && height > 0 ? width / height : null;
 }
 
-function classifySequences(entries) {
+function classifySequences(entries, options) {
+  const opts = options || {};
+  const similarThreshold = opts.similarThreshold == null
+    ? 8
+    : clamp(Number(opts.similarThreshold), 0, 64);
   const list = Array.isArray(entries) ? entries : [];
   const groups = [];
   const used = new Set();
@@ -312,12 +833,16 @@ function classifySequences(entries) {
     used.add(i);
     const seedMeta = seed.metadata || {};
     const explicit = String(seedMeta.sequenceType || seedMeta.captureMode || '').toLowerCase();
+    const seedSequenceId = String(seedMeta.sequenceId || seedMeta.sequence || '');
     for (let j = i + 1; j < list.length; j++) {
       if (used.has(j)) continue;
       const other = list[j];
+      const otherMeta = other.metadata || {};
+      const otherSequenceId = String(otherMeta.sequenceId || otherMeta.sequence || '');
+      if (seedSequenceId && otherSequenceId && seedSequenceId !== otherSequenceId) continue;
       const gap = captureGapMs(seed, other);
       const sameScene = seed.base && other.base && seed.base.dhash && other.base.dhash
-        ? BestPhoto.hammingDistance(seed.base.dhash, other.base.dhash) <= 8
+        ? BestPhoto.hammingDistance(seed.base.dhash, other.base.dhash) <= similarThreshold
         : false;
       const evA = exposureValue(seed);
       const evB = exposureValue(other);
@@ -325,7 +850,8 @@ function classifySequences(entries) {
       const arA = aspectRatio(seed);
       const arB = aspectRatio(other);
       const sameAspect = arA && arB ? Math.abs(arA - arB) < 0.04 : false;
-      const explicitMatch = explicit && String((other.metadata || {}).sequenceType || (other.metadata || {}).captureMode || '').toLowerCase() === explicit;
+      const otherExplicit = String(otherMeta.sequenceType || otherMeta.captureMode || '').toLowerCase();
+      const explicitMatch = (seedSequenceId && otherSequenceId && seedSequenceId === otherSequenceId) || (explicit && otherExplicit === explicit);
       const nearInTime = gap != null && gap <= 15000;
       const isBracket = explicitMatch && /bracket|hdr|exposure/.test(explicit) || (nearInTime && sameScene && evGap >= 0.5);
       const isPanorama = explicitMatch && /panorama|pano/.test(explicit) || (nearInTime && /panorama|pano/.test(explicit) && sameAspect);
@@ -434,9 +960,16 @@ function applyStyleAndRank(entries, options) {
   const learned = opts.styleWeights || learnStyleWeights(opts.feedback || [], { preset: preset.id, priorWeights: opts.priorWeights });
   const weights = normalizeWeights(learned.weights || preset.weights);
   const analyzed = (Array.isArray(entries) ? entries : []).map(analyzeFrame);
-  const sequences = classifySequences(analyzed);
+  const sequences = classifySequences(analyzed, { similarThreshold: opts.similarThreshold });
   const protectedIds = new Set();
-  for (const group of sequences) if (group.protected) group.ids.forEach((id) => protectedIds.add(id));
+  const sequenceIdsByPhoto = new Map();
+  for (const group of sequences) {
+    for (const id of group.ids) {
+      if (!sequenceIdsByPhoto.has(id)) sequenceIdsByPhoto.set(id, []);
+      sequenceIdsByPhoto.get(id).push(group.id);
+      if (group.protected) protectedIds.add(id);
+    }
+  }
   const aiRaw = opts.aiScores || opts.ai || {};
   const aiById = new Map();
   if (Array.isArray(aiRaw)) {
@@ -464,6 +997,7 @@ function applyStyleAndRank(entries, options) {
         reason: String(ai.reason || ai.comment || '').slice(0, 240)
       },
       protected: isProtected,
+      sequenceGroupIds: sequenceIdsByPhoto.get(frame.id) || [],
       reasons: buildReasons(frame, score),
       warnings,
       recommendation: isProtected ? 'sequence_keep' : (score >= 70 ? 'keep' : score >= 50 ? 'review' : 'reject')
@@ -496,7 +1030,9 @@ function applyStyleAndRank(entries, options) {
 function buildReasons(frame, score) {
   const reasons = [];
   if (frame.scores.quality >= 72) reasons.push('整体质量稳定');
-  if (frame.faces.count && frame.faces.eyes >= 85 && !frame.faces.closedEyes) reasons.push('人脸眼睛状态正常');
+  if (frame.faces.count && frame.faces.eyes >= 85 && !frame.faces.closedEyes) {
+    reasons.push(frame.faceSource === 'offline_heuristic' ? '离线逐脸提示未发现明显闭眼' : '人脸眼睛状态正常');
+  }
   if (frame.faces.count && frame.scores.expression >= 75) reasons.push('表情自然');
   if (frame.motionBlurProbability < 0.25) reasons.push('没有明显运动模糊');
   if (frame.exposure.evErrorStops != null && Math.abs(frame.exposure.evErrorStops) <= 0.35) reasons.push('曝光接近目标');
@@ -725,7 +1261,9 @@ return {
   PRESETS,
   analyzeFrame,
   analyzeImage: (image, options) => analyzeFrame(Object.assign({ image }, options || {})),
+  detectFaceHints,
   directionalEnergy,
+  parseJpegExif,
   exposureStops,
   classifySequences,
   learnStyleWeights,

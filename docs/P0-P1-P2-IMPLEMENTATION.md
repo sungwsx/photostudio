@@ -1,8 +1,8 @@
 # P0/P1/P2 落地总览
 
-本文对应当前 `main` 工作树中基于 v1.3.1 的 Unreleased 改动，覆盖
+本文对应当前 `main` 工作树（v1.4.0 之后继续演进的 Unreleased 改动），覆盖
 `PhotoStudio-GitHub同类项目调研-2026-12-28.md` §7.1–7.10 的 P0、P1、P2 建议。
-发布版本号尚未提升；本文描述的是开发版能力与边界。
+v1.4.0 已发布；本文同时记录其能力与之后进入 main 的选片 / 学—评—修强化。
 
 ## 能力总表
 
@@ -14,12 +14,12 @@
 | P0 | 可观测批量任务 | 顶栏「审阅 → 任务」；进度、失败项、暂停 / 继续 / 取消 / 重试 | `photo_batch_apply`、`photo_task_*`、`photo_batch_report`、`--batch --watch` |
 | P0 | 发布前隐私体检 | 顶栏「审阅 → 隐私体检」；预览风险并导出隐私安全副本 | `photo_privacy_preview`、`photo_strip_metadata` |
 | P0 | 安全配方执行 | 「场景模板与批处理」中的模板执行会校验、快照、审批、失败回滚并生成回执 | `photo_validate_recipe`、`photo_apply_recipe`、`photo_batch_apply` |
-| P1 | 选片 2.0 | 「选最佳」题材预设、记住取舍、盲评校准、AI 精排 | `photo_pick_best`（preset / feedback / blind / sidecar） |
+| P1 | 选片 2.0 | 「选最佳」题材预设、EXIF、逐脸提示、HDR 组保护、记住取舍、盲评校准、AI 精排 | `photo_pick_best`（preset / faces / feedback / blind / sidecar） |
 | P1 | 候选方案审阅 | 「审阅 → 候选方案」；选择候选、比较差异 | `photo_list_candidates`、`photo_select_candidate`、`photo_compare_candidates` |
 | P1 | 图层评论与选区交接 | 「审阅 → 图层评论」；添加 / 回复 / 解决评论，把选区交给 AI | `photo_add_comment`、`photo_list_comments`、`photo_resolve_comment`、`photo_get_selection_context`、`photo_focus_region` |
 | P1 | 配方 2.0 / 技能包 / 品牌 profile | 模板对话框；技能包导出 | `photo_validate_recipe`、`photo_export_skill_pack`、`photo_validate_skill_pack` |
-| P1 | 学—评—修闭环 | 「教程」阅读器内评估当前照片、查看问题、生成练习配方并交给 AI 审阅 | 离线 `learning-loop.js`；配方可再经 MCP 执行 |
-| P1 | 社区配方 | 模板选择器列出全部 17 个模板 | `photo_list_templates`、`photo_apply_recipe` |
+| P1 | 学—评—修闭环 | 教程示例图 / 断言 / 试一试、评估当前照片、问题到教程、安全一键修、前后对比与交付导出 | 离线 `learning-loop.js` + `quick-fix.js`；配方可再经 MCP 执行 |
+| P1 | 社区配方 | 模板选择器列出全部 18 个模板 | `photo_list_templates`、`photo_apply_recipe` |
 | P2 | RAW 桥接 | 「审阅 → 隐私体检」中的互操作说明 | `photo_probe_raw_tools`、`photo_import_raw` |
 | P2 | XMP / IPTC 与选片交接 | 「审阅 → 隐私体检」中的互操作说明 | `photo_read_metadata`、`photo_write_metadata`、`photo_export_metadata_manifest` |
 | P2 | 本地 / 显式远程生成桥接 | 生成结果进入候选方案，不覆盖原像素 | `photo_probe_generation`、`photo_generate_layer`、`photo_import_generated_layer` |
@@ -104,12 +104,22 @@
 - 题材预设：活动、人像、风光、鸟 / 生态、商品图。
 - 评分覆盖清晰度、方向性运动模糊、曝光 EV、噪声、构图、人脸 / 眼睛 / 表情
   聚合、连拍 / 包围曝光 / HDR 序列保护与 dHash 相似分组。
+- 上传 JPEG 时在本机解析 EXIF 拍摄时间、快门、光圈、ISO 与曝光补偿；上传
+  接口未提供外部人脸事实时，以纯离线肤色连通域与明暗启发式输出最多 5 张脸的
+  闭眼 / 表情 / 质量提示，并明确说明不是人脸识别模型；显式事实始终优先。
+- 连拍、HDR、包围曝光与全景序列按 `sequenceId` 隔离；HDR / 包围 / 全景默认
+  整组保留，普通相似连拍才推荐保留最佳一张。
 - 个人风格学习：本机记住保留 / 淘汰取舍，只调整排序权重，不绕过安全保护；
   数据保存在 `localStorage`，最多保留 80 条样本。
 - 盲评校准：逐张隐藏文件名与模型评分，用户先做保留 / 淘汰判断，再显示与模型
   的一致率和分歧样本。
 - 可选 `write_sidecar` 将评分写回 XMP；`photo_export_metadata_manifest` 可导出
   Lightroom JSON 或 Capture One CSV。
+- 每张卡片的问题可打开对应教程；安全且输入完整的问题才显示「一键修」。修复
+  在扁平副本上执行，显示前后评分、像素差异并可导出 PNG；曝光修复会按 EV 误差
+  自适应，并检查目标问题是否仍存在或是否引入新的阻断问题。「修图并交付首选…」会
+  处理排名最高的保留照片并进入同一对比流程，其余保留照片可用另存副本交付；
+  原图与原始文档保持不变。
 
 ### 2. 候选方案与评论
 
@@ -123,8 +133,12 @@
 
 - 教程阅读器可对当前画布做本地分析：清晰度、曝光偏差、高光 / 暗部剪切、
   构图与噪点。
+- 9 篇教程各有离线原创 SVG 示例图、可访问描述和 `evaluation.assertions`；
+  「试一试：打开示例图」会创建真实可编辑文档，曝光示例可稳定演示断言失败。
 - 结果给出分数、等级、问题原因和下一步；学习进度与尝试次数保存在本机。
-- 可生成练习配方并交给 AI 审阅，执行时仍走安全配方流程，不覆盖原图。
+- 安全的问题可在副本上一键修并查看前后对比；运动模糊、闭眼、严重高光溢出、
+  构图、降噪、隐私脱敏与输入不完整的文字 / 色偏任务不伪装成自动修复，明确要求换帧或
+  人工复核。练习配方仍可交给 AI 审阅，执行时走安全配方流程，不覆盖原图。
 
 ### 4. 社区模板
 
@@ -169,9 +183,11 @@
 
 - 顶栏 **审阅** 打开「审阅与隐私工作台」，包含 5 个页签：
   候选方案、图层评论、隐私体检、任务、权限。
-- 顶栏 **选最佳** 提供题材、记住取舍、盲评校准与 AI 精排。
-- 顶栏 **教程** 的每节末尾提供「评估当前照片 → 生成练习配方 → 交给 AI 审阅」。
-- **场景模板与批处理** 对话框列出 17 个模板；应用内执行走安全配方引擎。
+- 顶栏 **选最佳** 提供题材、EXIF、逐脸提示、HDR 组保护、问题到教程、一键修、
+  「修图并交付首选」、记住取舍、盲评校准与 AI 精排。
+- 顶栏 **教程** 的每节提供示例图、「试一试」、验收断言、「评估当前照片 →
+  安全一键修 / 前后对比 / 生成练习配方 → 交给 AI 审阅」。
+- **场景模板与批处理** 对话框列出 18 个模板；应用内执行走安全配方引擎。
 
 ## 验证入口
 
@@ -193,8 +209,9 @@ node tests/e2e_ui_enhancements.mjs
 ```
 
 当前已验证：`test-platform.mjs` **84 / 84**、`test-runtime-state.mjs` **35 / 35**、
-`test-p1.mjs` **43 / 43**、`test-interop.mjs` **89 / 89**、
-`test-mcp-p2.mjs` **95 / 95**、`e2e_best_photo.mjs` **36 / 36**。
+`test-p1.mjs` **61 / 61**、`test-tutorials.mjs` **18 / 18**、
+`test-interop.mjs` **89 / 89**、`test-mcp-p2.mjs` **95 / 95**、
+`e2e_best_photo.mjs` **43 / 43**、`e2e_ui_enhancements.mjs` **21 / 21**。
 
 各测试的最近结果记录在 `tests/out/`、`CHANGELOG.md` 与根 README 的测试表；
 发布前应在目标平台重新跑完整回归，并保持已发布 v1.3.1 安装包不变，直到完成

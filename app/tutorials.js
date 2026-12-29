@@ -534,6 +534,96 @@
     }
   ];
 
+  const tutorialExamples = {
+    'exposure-triangle': {
+      src: 'assets/tutorials/exposure-triangle.svg',
+      alt: '偏暗的室内练习照片，亮窗高光与暗室形成反差',
+      caption: '示例刻意偏暗：先看亮窗是否保留层次，再判断暗部需要提亮多少。'
+    },
+    'focus-and-depth': {
+      src: 'assets/tutorials/focus-and-depth.svg',
+      alt: '清晰侧脸前景与多层圆形散景背景',
+      caption: '焦点落在靠近镜头的眼睛，远处圆形高光随距离逐层虚化。'
+    },
+    'composition-foundations': {
+      src: 'assets/tutorials/composition-foundations.svg',
+      alt: '道路引导线通向三分线交点处的人物',
+      caption: '道路把视线带向三分点的人物，画面边缘保持干净。'
+    },
+    'light-direction-quality': {
+      src: 'assets/tutorials/light-direction-quality.svg',
+      alt: '左上方侧光照亮静物，右侧形成渐变阴影',
+      caption: '观察亮面、过渡和阴影三个区域，侧光让体积和质感更容易被看见。'
+    },
+    'color-language': {
+      src: 'assets/tutorials/color-language.svg',
+      alt: '青蓝主色、暖橙强调色和中性灰组成的色彩关系图',
+      caption: '青蓝建立整体基调，暖橙承担视觉强调，中性灰留出呼吸空间。'
+    },
+    'portrait-practice': {
+      src: 'assets/tutorials/portrait-practice.svg',
+      alt: '眼睛带清晰眼神光、背景与轮廓分离的人像',
+      caption: '先确认眼睛合焦与眼神光，再用背景明暗和色彩分离主体轮廓。'
+    },
+    'landscape-practice': {
+      src: 'assets/tutorials/landscape-practice.svg',
+      alt: '前景岩石、中景湖面、远景山脉与天空构成的风光',
+      caption: '前景、中景、远景和天空各有职责，先找入口，再安排层次。'
+    },
+    'editing-workflow': {
+      src: 'assets/tutorials/editing-workflow.svg',
+      alt: '原片与调整后分屏对比，以及非破坏调整图层栈',
+      caption: '原片像素始终保留，亮度、颜色和局部修改分别放在可关闭的调整层中。'
+    },
+    'export-backup': {
+      src: 'assets/tutorials/export-backup.svg',
+      alt: '原始文件、可编辑工程、交付导出连接两份独立备份介质',
+      caption: '原始文件、工程和交付件分层保存，并至少保留两份独立备份。'
+    }
+  };
+
+  const tutorialAssertions = {
+    'exposure-triangle': [
+      { type: 'min', path: 'metrics.exposureErrorStops', expected: -0.65, issueCode: 'exposure_dark', message: '画面偏暗超过约 0.65 EV，请先提亮并检查高光。' },
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.06, issueCode: 'highlight_clip', message: '高光溢出比例超过 6%，请降低高光并保留窗边层次。' }
+    ],
+    'focus-and-depth': [
+      { type: 'min', path: 'metrics.sharpness', expected: 45, issueCode: 'defocus', message: '主体清晰度不足，请检查眼睛或文字边缘是否合焦。' }
+    ],
+    'composition-foundations': [
+      { type: 'min', path: 'metrics.composition', expected: 45, issueCode: 'composition', message: '视觉重心靠近边缘，请重新取景或裁掉干扰。' }
+    ],
+    'light-direction-quality': [
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.08, issueCode: 'highlight_clip', message: '亮面高光溢出超过 8%，侧光层次已经丢失。' },
+      { type: 'max', path: 'metrics.shadowClip', expected: 0.10, issueCode: 'shadow_clip', message: '阴影死黑超过 10%，请提亮阴影并检查噪点。' }
+    ],
+    'color-language': [
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.08, issueCode: 'highlight_clip', message: '高光溢出会冲淡主色与强调色，请先收回高光。' },
+      { type: 'max', path: 'metrics.shadowClip', expected: 0.10, issueCode: 'shadow_clip', message: '阴影死黑会淹没颜色层次，请恢复暗部色彩。' }
+    ],
+    'portrait-practice': [
+      { type: 'min', path: 'metrics.sharpness', expected: 45, issueCode: 'defocus', message: '人像细节不足，请优先检查眼睛是否合焦。' },
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.08, issueCode: 'highlight_clip', message: '脸部或眼神光高光溢出，请压低曝光保护肤色。' }
+    ],
+    'landscape-practice': [
+      { type: 'min', path: 'metrics.composition', expected: 45, issueCode: 'composition', message: '主体或地平线视觉重心不稳，请检查前景与边缘。' },
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.08, issueCode: 'highlight_clip', message: '天空或水面高光溢出，请保护亮部层次。' }
+    ],
+    'editing-workflow': [
+      { type: 'min', path: 'metrics.exposureErrorStops', expected: -0.75, issueCode: 'exposure_dark', message: '整体曝光偏暗超过约 0.75 EV，请先做全局明暗校正。' },
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.06, issueCode: 'highlight_clip', message: '全局调整压出了高光溢出，请回退或恢复高光。' }
+    ],
+    'export-backup': [
+      { type: 'max', path: 'metrics.highlightClip', expected: 0.08, issueCode: 'highlight_clip', message: '导出前仍有过曝区域，请先完成高光检查。' },
+      { type: 'max', path: 'metrics.shadowClip', expected: 0.10, issueCode: 'shadow_clip', message: '导出前仍有死黑区域，请确认这是创作意图。' }
+    ]
+  };
+
+  for (const tutorial of tutorials) {
+    tutorial.example = tutorialExamples[tutorial.id];
+    tutorial.evaluation = { assertions: tutorialAssertions[tutorial.id] };
+  }
+
   return {
     version: '1.0.0',
     title: 'PhotoStudio 摄影教程',

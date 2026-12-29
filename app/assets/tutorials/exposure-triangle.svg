@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">偏暗的曝光练习场景</title>
+  <desc id="desc">一扇亮窗与暗室形成反差，示意曝光不足但仍需保留窗边高光。</desc>
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#283548"/>
+    </linearGradient>
+    <linearGradient id="window" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#93c5fd"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#room)"/>
+  <rect x="382" y="52" width="184" height="210" rx="8" fill="url(#window)"/>
+  <path d="M474 52v210M382 158h184" stroke="#334155" stroke-width="10"/>
+  <path d="M366 274h216l28 44H338z" fill="#0b1220"/>
+  <path d="M354 250h238" stroke="#64748b" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="128" cy="126" r="55" fill="#374151" stroke="#64748b" stroke-width="8"/>
+  <path d="M128 71v110M73 126h110" stroke="#64748b" stroke-width="5"/>
+  <circle cx="128" cy="126" r="25" fill="#1e293b"/>
+  <path d="M65 292c22-66 102-66 126 0" fill="#1f2937" stroke="#64748b" stroke-width="5"/>
+  <rect x="36" y="28" width="224" height="42" rx="21" fill="#0f172a" stroke="#475569"/>
+  <text x="148" y="55" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="18">练习：窗边偏暗，高光仍需保留</text>
+</svg>

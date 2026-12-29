@@ -11,6 +11,7 @@ const SelectionV2 = require(path.join(root, 'app', 'selection-v2.js'));
 const AgentBridge = require(path.join(root, 'app', 'js', 'agent-bridge.js'));
 const WorkflowPack = require(path.join(root, 'app', 'workflow-pack.js'));
 const LearningLoop = require(path.join(root, 'app', 'learning-loop.js'));
+const QuickFix = require(path.join(root, 'app', 'quick-fix.js'));
 const Tutorials = require(path.join(root, 'app', 'tutorials.js'));
 
 const checks = [];
@@ -34,7 +35,113 @@ function makeImage(width, height, fn) {
   return { width, height, data };
 }
 
+function makeHeuristicFace(closedEyes) {
+  const width = 160;
+  const height = 120;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let color = [35, 65, 105];
+      const dx = (x - 80) / 42;
+      const dy = (y - 56) / 54;
+      if (dx * dx + dy * dy < 1) color = [220, 174, 148];
+      if (!closedEyes && y >= 44 && y <= 48 && ((x >= 57 && x <= 61) || (x >= 98 && x <= 102))) color = [25, 20, 20];
+      if (closedEyes && y >= 45 && y <= 46 && ((x >= 55 && x <= 64) || (x >= 95 && x <= 104))) color = [25, 20, 20];
+      if (y >= 76 && y <= 78 && x >= 67 && x <= 93) color = [125, 45, 45];
+      const offset = (y * width + x) * 4;
+      data[offset] = color[0];
+      data[offset + 1] = color[1];
+      data[offset + 2] = color[2];
+      data[offset + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+function makeExifJpeg() {
+  const tiff = Buffer.alloc(180);
+  tiff.write('II', 0, 2, 'latin1');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  const ifd0 = 8;
+  tiff.writeUInt16LE(2, ifd0);
+  const entry0 = ifd0 + 2;
+  tiff.writeUInt16LE(0x0132, entry0);
+  tiff.writeUInt16LE(2, entry0 + 2);
+  tiff.writeUInt32LE(20, entry0 + 4);
+  tiff.writeUInt32LE(40, entry0 + 8);
+  const entry1 = entry0 + 12;
+  tiff.writeUInt16LE(0x8769, entry1);
+  tiff.writeUInt16LE(4, entry1 + 2);
+  tiff.writeUInt32LE(1, entry1 + 4);
+  tiff.writeUInt32LE(64, entry1 + 8);
+  tiff.writeUInt32LE(0, entry1 + 12);
+  tiff.write('2026:12:29 10:00:00\0', 40, 20, 'latin1');
+  const exif = 64;
+  tiff.writeUInt16LE(5, exif);
+  const entries = [
+    [0x829a, 5, 1, 132],
+    [0x829d, 5, 1, 140],
+    [0x8827, 3, 1, 400],
+    [0x9204, 10, 1, 148],
+    [0x9003, 2, 20, 156]
+  ];
+  entries.forEach(([tag, type, count, value], index) => {
+    const offset = exif + 2 + index * 12;
+    tiff.writeUInt16LE(tag, offset);
+    tiff.writeUInt16LE(type, offset + 2);
+    tiff.writeUInt32LE(count, offset + 4);
+    if (type === 3) tiff.writeUInt16LE(value, offset + 8);
+    else tiff.writeUInt32LE(value, offset + 8);
+  });
+  tiff.writeUInt32LE(1, 132);
+  tiff.writeUInt32LE(125, 136);
+  tiff.writeUInt32LE(28, 140);
+  tiff.writeUInt32LE(10, 144);
+  tiff.writeInt32LE(-2, 148);
+  tiff.writeInt32LE(1, 152);
+  tiff.write('2026:12:29 10:00:00\0', 156, 20, 'latin1');
+  const payload = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const segment = Buffer.alloc(payload.length + 4);
+  segment[0] = 0xff;
+  segment[1] = 0xe1;
+  segment.writeUInt16BE(payload.length + 2, 2);
+  payload.copy(segment, 4);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), segment, Buffer.from([0xff, 0xd9])]);
+}
+
 /* ----------------------------- selection v2 ----------------------------- */
+
+const invalidHints = SelectionV2.detectFaceHints({ width: 10, height: 10, data: [] });
+check('offline face hints reject malformed image data safely', invalidHints.ok === false && invalidHints.count === 0 && invalidHints.faces.length === 0, JSON.stringify(invalidHints));
+const emptyHints = SelectionV2.detectFaceHints(makeImage(80, 60, () => [30, 60, 110]));
+check('offline face hints return no faces for a featureless scene', emptyHints.ok === true && emptyHints.count === 0 && emptyHints.faces.length === 0, JSON.stringify(emptyHints));
+const openFaceHints = SelectionV2.detectFaceHints(makeHeuristicFace(false));
+const closedFaceHints = SelectionV2.detectFaceHints(makeHeuristicFace(true));
+check('offline face hints detect one synthetic face with explicit heuristic metadata',
+  openFaceHints.ok && openFaceHints.count === 1 && openFaceHints.faces[0].method === 'offline-skin-dark-heuristic-v1' && /不是人脸识别模型/.test(openFaceHints.note) && openFaceHints.faces[0].bbox.width > 0,
+  JSON.stringify(openFaceHints));
+check('offline per-face hints separate open and closed eyes',
+  openFaceHints.faces[0].eyesDetected === true && closedFaceHints.faces[0].eyesDetected === true &&
+  openFaceHints.faces[0].closedEyeProbability < 0.25 && closedFaceHints.faces[0].closedEyeProbability > 0.65 &&
+  openFaceHints.faces[0].expressionScore >= 35 && openFaceHints.faces[0].expressionScore <= 96,
+  JSON.stringify({ open: openFaceHints.faces[0], closed: closedFaceHints.faces[0] }));
+const autoAnalyzed = SelectionV2.analyzeImage(makeHeuristicFace(true), { id: 'auto-closed', metadata: { timestamp: '2026-12-28T10:00:00.000Z' } });
+check('image analysis automatically attaches offline face hints', autoAnalyzed.faceSource === 'offline_heuristic' && autoAnalyzed.faces.count === 1 && autoAnalyzed.faces.closedEyes === 1 && autoAnalyzed.issues.some((item) => item.code === 'face_eyes'), JSON.stringify({ source: autoAnalyzed.faceSource, faces: autoAnalyzed.faces }));
+const explicitOverride = SelectionV2.analyzeImage(makeHeuristicFace(true), {
+  id: 'explicit-open',
+  faces: [{ closedEyeProbability: 0.02, expressionScore: 90, quality: 88, confidence: 0.99 }],
+  metadata: { timestamp: '2026-12-28T10:00:00.000Z' }
+});
+check('explicit face facts override offline heuristics', explicitOverride.faceSource === 'provided' && explicitOverride.faces.closedEyes === 0 && explicitOverride.faces.faces[0].closedEyeProbability === 0.02, JSON.stringify(explicitOverride.faces));
+const embeddedFaceAnalysis = SelectionV2.analyzeFrame({
+  id: 'embedded-face',
+  analysis: Object.assign({}, autoAnalyzed.base, { faces: closedFaceHints })
+});
+check('analysis objects retain embedded offline face hints when no explicit faces are passed',
+  embeddedFaceAnalysis.faceSource === 'offline_heuristic' && embeddedFaceAnalysis.faces.count === 1 &&
+  embeddedFaceAnalysis.faces.closedEyes === 1 && /不是人脸识别模型/.test(embeddedFaceAnalysis.faceDetection.note || ''),
+  JSON.stringify({ source: embeddedFaceAnalysis.faceSource, faces: embeddedFaceAnalysis.faces, detection: embeddedFaceAnalysis.faceDetection }));
 
 const portrait = makeImage(96, 72, (x, y, width, height) => {
   const dx = x - width / 2;
@@ -52,6 +159,14 @@ const analysis = SelectionV2.analyzeImage(portrait, {
   ],
   metadata: { exposureBias: 0, timestamp: '2026-12-28T10:00:00.000Z' }
 });
+const parsedExif = SelectionV2.parseJpegExif(makeExifJpeg());
+check('JPEG EXIF parser extracts capture time, shutter, aperture, ISO and exposure bias',
+  parsedExif.source === 'exif' && parsedExif.timestamp === '2026-12-29T10:00:00' &&
+  Math.abs(parsedExif.shutterSeconds - 0.008) < 1e-6 && parsedExif.fNumber === 2.8 &&
+  parsedExif.iso === 400 && parsedExif.exposureBias === -2,
+  JSON.stringify(parsedExif));
+check('JPEG EXIF parser rejects malformed bytes without throwing',
+  Object.keys(SelectionV2.parseJpegExif(new Uint8Array([1, 2, 3]))).length === 0);
 check('selection v2 analyzes pixels and faces together', analysis.base && analysis.base.scores && analysis.faces.count === 2);
 check('closed eyes are detected and explained', analysis.faces.closedEyes === 1 && /闭眼/.test(analysis.faces.warning || '') && analysis.issues.some((item) => item.code === 'face_eyes'));
 check('motion-blur probability and score are finite', Number.isFinite(analysis.motionBlurProbability) && Number.isFinite(analysis.scores.motionBlur));
@@ -69,6 +184,73 @@ const bracketB = Object.assign({}, analysis, {
 });
 const sequences = SelectionV2.classifySequences([bracketA, bracketB]);
 check('exposure brackets are grouped and protected', sequences.length === 1 && sequences[0].protected === true && sequences[0].kind === 'exposure_bracket', JSON.stringify(sequences));
+const triadA = SelectionV2.analyzeFrame({
+  id: 'triad-a',
+  analysis: Object.assign({}, analysis.base, { dhash: '2222222222222222' }),
+  metadata: { timestamp: '2026-12-28T10:06:00.000Z', exposureBias: 0, shutterSeconds: 1 / 1000, fNumber: 8, iso: 100 }
+});
+const triadB = SelectionV2.analyzeFrame({
+  id: 'triad-b',
+  analysis: Object.assign({}, analysis.base, { dhash: '2222222222222223' }),
+  metadata: { timestamp: '2026-12-28T10:06:00.500Z', exposureBias: 0, shutterSeconds: 1 / 30, fNumber: 8, iso: 100 }
+});
+const triadSequences = SelectionV2.classifySequences([triadA, triadB]);
+check('shutter/aperture/ISO drive HDR protection even when EXIF exposure bias is zero',
+  triadSequences.length === 1 && triadSequences[0].kind === 'hdr' && triadSequences[0].protected &&
+  triadSequences[0].exposureRangeStops > 5,
+  JSON.stringify(triadSequences));
+const similarA = SelectionV2.analyzeFrame({
+  id: 'similar-a',
+  analysis: Object.assign({}, analysis.base, { dhash: '0000000000000000' }),
+  metadata: { timestamp: '2026-12-28T10:07:00.000Z', exposureBias: 0 }
+});
+const similarB = SelectionV2.analyzeFrame({
+  id: 'similar-b',
+  analysis: Object.assign({}, analysis.base, { dhash: '00000000000003ff' }),
+  metadata: { timestamp: '2026-12-28T10:07:01.000Z', exposureBias: 0 }
+});
+check('similar-sequence threshold is honored by Selection v2 ranking',
+  SelectionV2.classifySequences([similarA, similarB]).length === 0 &&
+  SelectionV2.classifySequences([similarA, similarB], { similarThreshold: 12 }).length === 1,
+  JSON.stringify({
+    strict: SelectionV2.classifySequences([similarA, similarB]),
+    loose: SelectionV2.classifySequences([similarA, similarB], { similarThreshold: 12 })
+  }));
+const hdrLow = Object.assign({}, analysis, {
+  id: 'hdr-low',
+  name: 'hdr-low.jpg',
+  metadata: { timestamp: '2026-12-28T10:05:00.000Z', exposureBias: -2, sequenceType: 'hdr', sequenceId: 'set-a' },
+  analysis: Object.assign({}, analysis.base, { dhash: '1111111111111111', total: 44 })
+});
+const hdrMid = Object.assign({}, analysis, {
+  id: 'hdr-mid',
+  name: 'hdr-mid.jpg',
+  metadata: { timestamp: '2026-12-28T10:05:00.500Z', exposureBias: 0, sequenceType: 'hdr', sequenceId: 'set-a' },
+  analysis: Object.assign({}, analysis.base, { dhash: '1111111111111110', total: 72 })
+});
+const hdrHigh = Object.assign({}, analysis, {
+  id: 'hdr-high',
+  name: 'hdr-high.jpg',
+  metadata: { timestamp: '2026-12-28T10:05:01.000Z', exposureBias: 2, sequenceType: 'hdr', sequenceId: 'set-a' },
+  analysis: Object.assign({}, analysis.base, { dhash: '1111111111111101', total: 91 })
+});
+const hdrRanked = SelectionV2.rankPhotos([
+  hdrLow,
+  {
+    id: 'solo',
+    name: 'solo.jpg',
+    analysis: Object.assign({}, analysis.base, { dhash: '0000000000000000', total: 98 }),
+    metadata: { timestamp: '2026-12-28T10:05:30.000Z', exposureBias: 0 }
+  },
+  hdrMid,
+  hdrHigh
+], { preset: 'landscape' });
+const hdrItems = hdrRanked.ranking.filter((item) => item.id.startsWith('hdr-'));
+check('HDR sets stay grouped and protected during ranking',
+  hdrRanked.sequences.some((group) => group.kind === 'hdr' && group.protected && group.ids.length === 3) &&
+  hdrItems.length === 3 && hdrItems.every((item) => item.protected && item.recommendation === 'sequence_keep' && item.sequenceGroupIds.length === 1) &&
+  new Set(hdrItems.flatMap((item) => item.sequenceGroupIds)).size === 1,
+  JSON.stringify({ groups: hdrRanked.sequences, items: hdrItems.map((item) => [item.id, item.protected, item.recommendation, item.sequenceGroupIds]) }));
 
 const style = SelectionV2.learnStyleWeights([
   { decision: 'keep', features: { quality: 88, face: 90, eyes: 95, expression: 90, motionBlur: 92, exposure: 85, noise: 82 } },
@@ -285,6 +467,10 @@ const darkAssessment = LearningLoop.assessSubmission(tutorial, {
   checklist: [true, true, false]
 });
 check('learning assessment finds exposure and shadow issues with fixes', darkAssessment.score < 85 && darkAssessment.findings.some((item) => item.code === 'exposure_dark') && darkAssessment.fixes.some((fix) => fix.recipe === 'exposure-recovery'), JSON.stringify(darkAssessment.findings));
+check('generic findings and tutorial assertions are deduplicated',
+  darkAssessment.findings.filter((item) => item.code === 'exposure_dark').length === 1 &&
+  darkAssessment.findings.find((item) => item.code === 'exposure_dark').exposureErrorStops === -1.2,
+  JSON.stringify(darkAssessment.findings));
 const goodAssessment = LearningLoop.assessSubmission(tutorial, {
   metrics: { exposureErrorStops: 0.1, highlightClip: 0.01, shadowClip: 0.02, sharpness: 82, composition: 80, noise: 80 },
   checklist: [true, true, true]
@@ -299,6 +485,33 @@ const progress = store.get(tutorial.id);
 check('learning store records attempts, best score and completion', progress.passed === true && progress.bestScore >= 80 && progress.practiceCompleted === true && progress.completedSections.includes(0));
 const progressSummary = LearningLoop.summarizeLearning(Tutorials.tutorials, store);
 check('learning summary reports progress and next lesson', progressSummary.total === Tutorials.tutorials.length && progressSummary.started === 1 && progressSummary.passed === 1 && progressSummary.next && progressSummary.next.id !== tutorial.id, JSON.stringify(progressSummary));
+const darkFix = { code: 'exposure_dark', message: '偏暗' };
+const blurFix = { code: 'motion_blur', message: '运动模糊' };
+check('one-click fix exposes safe exposure repair and rejects unsafe motion-blur sharpening',
+  QuickFix.isAutomatic(darkFix) === true && QuickFix.executableSteps(darkFix)[0].tool === 'apply_adjustment' &&
+  QuickFix.isAutomatic(blurFix) === false && QuickFix.executableSteps(blurFix).length === 0,
+  JSON.stringify({ dark: QuickFix.executableSteps(darkFix), blur: QuickFix.executableSteps(blurFix) }));
+check('one-click fix keeps unresolved text, privacy, colour and clipping tasks manual',
+  QuickFix.isAutomatic({ code: 'text_missing', expectedText: 'NEW' }) === false &&
+  QuickFix.isAutomatic({ code: 'privacy_risk' }) === false &&
+  QuickFix.isAutomatic({ code: 'color_cast' }) === false &&
+  QuickFix.isAutomatic({ code: 'highlight_clip' }) === false,
+  JSON.stringify(['text_missing', 'privacy_risk', 'color_cast', 'highlight_clip'].map((code) => [code, QuickFix.isAutomatic({ code })])));
+const adaptiveDark = QuickFix.executableSteps({ code: 'exposure_dark', exposureErrorStops: -1.2 })[0];
+check('exposure repair adapts brightness to the measured EV error',
+  adaptiveDark.tool === 'apply_adjustment' && adaptiveDark.args.brightness > 18 &&
+  adaptiveDark.args.brightness <= 60 && adaptiveDark.args.contrast === 0,
+  JSON.stringify(adaptiveDark));
+const fixDiff = QuickFix.compareImageData(
+  { width: 2, height: 1, data: [10, 10, 10, 255, 20, 20, 20, 255] },
+  { width: 2, height: 1, data: [10, 10, 10, 255, 40, 40, 40, 255] }
+);
+check('one-click fix comparison reports changed pixels and mean delta', fixDiff.changedPixels === 1 && fixDiff.changedRatio === 0.5 && fixDiff.meanDelta === 10, JSON.stringify(fixDiff));
+const darkMetric = QuickFix.analysisMetrics({
+  scores: { sharpness: 60, composition: 70, noise: 80 },
+  metrics: { meanLum: 64, overRatio: 0, underRatio: 0.2 }
+});
+check('quick-fix metrics translate mean luminance into exposure stops', darkMetric.exposureErrorStops === -1 && darkMetric.shadowClip === 0.2, JSON.stringify(darkMetric));
 
 const passed = checks.filter((item) => item.ok).length;
 const result = { suite: 'p1-intelligence', passed, total: checks.length, checks, finishedAt: new Date().toISOString() };

@@ -9,6 +9,7 @@
   const D = window.PhotoStudioDebug;
   const T = window.PhotoStudioTutorials;
   const L = window.PhotoStudioLearningLoop || null;
+  const QuickFix = window.PhotoStudioQuickFix || null;
   const BestPhoto = window.BestPhoto || null;
   if (!D || !T || !Array.isArray(T.tutorials)) return;
 
@@ -130,10 +131,16 @@
     return paragraphs.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('');
   }
 
-  function renderPractice(practice) {
+  function renderPractice(practice, tutorial) {
     if (!practice) return '';
+    const assertions = tutorial && tutorial.evaluation && Array.isArray(tutorial.evaluation.assertions)
+      ? tutorial.evaluation.assertions
+      : [];
+    const assertionHtml = assertions.length
+      ? `<div class="tutorial-assertions" data-testid="tutorial-assertions"><span>本课验收断言</span><ul>${assertions.map((item) => `<li>${esc(item.message || item.label || item.type || '画面达标')}</li>`).join('')}</ul></div>`
+      : '';
     if (typeof practice === 'string') {
-      return `<section class="tutorial-practice"><h3>动手练习</h3><p>${esc(practice)}</p></section>`;
+      return `<section class="tutorial-practice"><h3>动手练习</h3><p>${esc(practice)}</p>${assertionHtml}</section>`;
     }
     const steps = Array.isArray(practice.steps) && practice.steps.length
       ? `<ol class="tutorial-practice-steps">${practice.steps.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>`
@@ -145,6 +152,22 @@
       <h3>动手练习${practice.title ? ` · ${esc(practice.title)}` : ''}</h3>
       ${steps}
       ${checklist}
+      ${assertionHtml}
+    </section>`;
+  }
+
+  function renderExample(tutorial) {
+    const example = tutorial && tutorial.example;
+    if (!example || !example.src) return '';
+    return `<section class="tutorial-example" data-testid="tutorial-example">
+      <div class="tutorial-example-head">
+        <div><span>示例图</span><strong>${esc(example.caption || tutorial.title || '')}</strong></div>
+        <button type="button" class="btn primary small" data-learning-action="try-example" data-testid="tutorial-try-example">试一试：打开示例图</button>
+      </div>
+      <figure>
+        <img src="${esc(example.src)}" alt="${esc(example.alt || tutorial.title || '教程示例图')}" loading="lazy">
+        <figcaption>${esc(example.caption || '')}</figcaption>
+      </figure>
     </section>`;
   }
 
@@ -170,7 +193,9 @@
       noise: analysis.scores.noise,
       exposureErrorStops: Number.isFinite(meanLum) && meanLum > 0 ? Math.log2(meanLum / 128) : 0,
       highlightClip: Number(analysis.metrics && analysis.metrics.overRatio) || 0,
-      shadowClip: Number(analysis.metrics && analysis.metrics.underRatio) || 0
+      shadowClip: Number(analysis.metrics && analysis.metrics.underRatio) || 0,
+      motionBlurProbability: 0,
+      colorCast: Number(analysis.metrics && analysis.metrics.colorCast) || 0
     };
   }
 
@@ -178,8 +203,27 @@
     const result = state.learningResults[tutorial.id];
     if (!result) return '';
     const a = result.assessment;
-    const findings = (a.findings || []).map((finding) => `<li><strong>${esc(finding.message)}</strong><span>${esc(finding.nextAction || '')}</span></li>`).join('');
+    const findings = (a.findings || []).map((finding, index) => {
+      const automatic = QuickFix && typeof QuickFix.isAutomatic === 'function' && QuickFix.isAutomatic(finding);
+      const disabled = result.fixBusy ? ' disabled' : '';
+      return `<li>
+        <div><strong>${esc(finding.message)}</strong><span>${esc(finding.nextAction || '')}</span></div>
+        <div class="tutorial-finding-actions">
+          ${automatic ? `<button type="button" class="btn primary small" data-learning-action="quick-fix" data-finding-index="${index}"${disabled}>${result.fixBusy ? '修复中…' : '一键修'}</button>` : '<span class="tutorial-manual-note">需换帧或人工处理</span>'}
+        </div>
+      </li>`;
+    }).join('');
     const recipe = result.recipe ? `<details class="tutorial-recipe"><summary>查看练习配方</summary><pre>${esc(JSON.stringify(result.recipe, null, 2))}</pre><button type="button" class="btn small" data-learning-action="send-recipe">把配方交给 AI 审阅</button></details>` : '';
+    const fix = result.fixResult;
+    const comparison = fix && fix.ok ? `<div class="quick-fix-result" data-testid="quick-fix-result">
+      <div class="quick-fix-head"><div><span>前后对比</span><strong>${esc(fix.title || '一键修')}</strong></div><span class="quick-fix-status${fix.resolved ? ' ok' : ''}">${fix.resolved ? '问题已缓解' : '已应用，仍需复核'}</span></div>
+      <div class="quick-fix-pair">
+        <figure><img src="${fix.before.dataUrl}" alt="修复前"><figcaption>修复前 · ${esc(fix.beforeScore)} 分</figcaption></figure>
+        <figure><img src="${fix.after.dataUrl}" alt="修复后"><figcaption>修复后 · ${esc(fix.afterScore)} 分</figcaption></figure>
+      </div>
+      <p class="field-note">在独立副本上执行；原图未改动。变化像素 ${Math.round((fix.diff && fix.diff.changedRatio || 0) * 100)}%，平均亮度变化 ${esc(fix.diff && fix.diff.meanDelta || 0)}。</p>
+      <div class="quick-fix-actions"><button type="button" class="btn primary small" data-learning-action="export-fix">导出修复图…</button><span class="quick-fix-path">${esc(fix.exportPath || '尚未导出')}</span></div>
+    </div>` : '';
     return `<div class="tutorial-learning-result" data-testid="learning-result">
       <div class="tutorial-learning-score"><strong>${esc(a.score)} 分 · ${esc(a.grade)}</strong><span>${esc(a.summary || '')}</span></div>
       ${findings ? `<ul>${findings}</ul>` : '<p class="tutorial-learning-pass">当前画面没有触发明显问题。</p>'}
@@ -187,6 +231,8 @@
         ${a.fixes && a.fixes.length ? '<button type="button" class="btn small" data-learning-action="create-recipe">生成练习配方</button>' : ''}
         ${recipe}
       </div>
+      ${result.fixBusy ? '<p class="tutorial-fix-busy" role="status">正在副本上执行安全修复并生成对比…</p>' : ''}
+      ${comparison}
     </div>`;
   }
 
@@ -232,8 +278,9 @@
         <p class="tutorial-lead">${esc(tutorial.summary || '')}</p>
         ${Array.isArray(tutorial.objectives) && tutorial.objectives.length ? `<div class="tutorial-objectives"><span>读完你会</span><ul>${tutorial.objectives.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>` : ''}
       </header>
+      ${renderExample(tutorial)}
       ${sections}
-      ${renderPractice(tutorial.practice)}
+      ${renderPractice(tutorial.practice, tutorial)}
       ${renderLearningPanel(tutorial)}
       ${references ? `<section class="tutorial-references"><h3>参考资料</h3><p class="tutorial-ref-note">正文为 PhotoStudio 原创整理；以下仅列出可核对的权威来源，阅读时无需跳转。</p><ul>${references}</ul></section>` : ''}`;
     els.content.scrollTop = 0;
@@ -311,6 +358,29 @@
     if (D.state && D.state.modal === 'dialog-tutorials') D.closeModal();
   }
 
+  function openExample(tutorial) {
+    const example = tutorial && tutorial.example;
+    if (!example || !example.src) return Promise.reject(new Error('这篇教程没有示例图。'));
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = async () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth || image.width;
+          canvas.height = image.naturalHeight || image.height;
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          close();
+          await D.openImageDataUrl(canvas.toDataURL('image/png'), '教程示例-' + tutorial.id + '.png', null);
+          resolve({ ok: true, tutorialId: tutorial.id, width: canvas.width, height: canvas.height });
+        } catch (error) {
+          reject(error);
+        }
+      };
+      image.onerror = () => reject(new Error('无法读取本地教程示例图。'));
+      image.src = example.src;
+    });
+  }
+
   function init() {
     els.dialog = $('dialog-tutorials');
     els.categories = $('tutorials-cats');
@@ -355,6 +425,14 @@
       if (!action) return;
       const tutorial = tutorialById(state.selectedId);
       if (!tutorial) return;
+      if (action.dataset.learningAction === 'try-example') {
+        openExample(tutorial).then(() => {
+          D.showToast('已打开本地教程示例图；可再次进入教程评估并一键修。');
+        }).catch((error) => {
+          D.showToast(error && error.message ? error.message : '无法打开示例图。', 'warn');
+        });
+        return;
+      }
       if (action.dataset.learningAction === 'assess') {
         const metrics = learningMetrics();
         if (!metrics) {
@@ -371,9 +449,47 @@
       if (!current) return;
       if (action.dataset.learningAction === 'create-recipe') {
         current.recipe = L.createPracticeRecipe(tutorial, current.assessment, {
-          id: 'learn-fix-' + tutorial.id
+          id: 'learn-fix-' + tutorial.id,
+          assertions: tutorial.evaluation && Array.isArray(tutorial.evaluation.assertions)
+            ? tutorial.evaluation.assertions.slice()
+            : []
         });
         renderArticle(tutorial);
+        return;
+      }
+      if (action.dataset.learningAction === 'quick-fix') {
+        if (!QuickFix) {
+          D.showToast('一键修模块未加载。', 'warn');
+          return;
+        }
+        if (current.fixBusy) return;
+        const finding = (current.assessment.findings || [])[Number(action.dataset.findingIndex)];
+        if (!finding) return;
+        current.fixBusy = true;
+        renderArticle(tutorial);
+        Promise.resolve(QuickFix.applyFinding(D, finding)).then((fixResult) => {
+          current.fixBusy = false;
+          current.fixResult = fixResult;
+          if (state.selectedId === tutorial.id) renderArticle(tutorial);
+          D.showToast(fixResult.ok ? '已在独立副本上完成修复并生成前后对比。' : (fixResult.error || '无法自动修复。'), fixResult.ok ? undefined : 'warn');
+        }).catch((error) => {
+          current.fixBusy = false;
+          if (state.selectedId === tutorial.id) renderArticle(tutorial);
+          D.showToast('一键修失败：' + (error && error.message ? error.message : String(error)), 'error');
+        });
+        return;
+      }
+      if (action.dataset.learningAction === 'export-fix' && current.fixResult && current.fixResult.ok) {
+        if (!QuickFix) return;
+        Promise.resolve(QuickFix.exportResult(current.fixResult)).then((exported) => {
+          if (exported.ok) {
+            current.fixResult.exportPath = exported.filePath;
+            renderArticle(tutorial);
+            D.showToast('已导出修复图：' + exported.name);
+          } else if (!exported.canceled) {
+            D.showToast('导出失败：' + (exported.error || '未知错误'), 'error');
+          }
+        }).catch((error) => D.showToast('导出失败：' + (error && error.message ? error.message : String(error)), 'error'));
         return;
       }
       if (action.dataset.learningAction === 'send-recipe' && current.recipe) {
@@ -413,7 +529,18 @@
     select: selectTutorial,
     state: () => ({ ...state }),
     tutorials: T.tutorials,
-    categories: T.categories || []
+    categories: T.categories || [],
+    openExample,
+    assess: (tutorialId) => {
+      const tutorial = tutorialById(tutorialId);
+      const metrics = learningMetrics();
+      if (!tutorial || !metrics || !L) return null;
+      const assessment = L.assessSubmission(tutorial, { metrics });
+      if (learningStore) learningStore.recordAttempt(tutorial.id, assessment);
+      state.learningResults[tutorial.id] = { assessment, recipe: null };
+      renderArticle(tutorial);
+      return { assessment, metrics };
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
