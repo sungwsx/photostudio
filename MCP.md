@@ -141,7 +141,7 @@ stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式
 
 | 工具 | 说明 |
 | --- | --- |
-| `photo_pick_best` | 对 2–30 张同场景 / 连拍照片做本机离线评分：`paths` = 本地图片绝对路径数组；可选 `preset`（event / portrait / landscape / wildlife / product）、`faces`、`metadata`、`feedback`、`style_weights`、`blind` / `blind_seed`、`write_sidecar`、`legacy`。默认只读且不打开文档；`write_sidecar:true` 会按共享权限写 XMP sidecar。返回 `best`、`ranking`（基础六项 `scores` 与 `scores_v2`、人脸 / 曝光 / 运动模糊 / 问题 / 序列保护）、`groups`、`style`、`blind_review`、`sidecars`。 |
+| `photo_pick_best` | 对 2–30 张同场景 / 连拍照片做本机离线评分：`paths` = 本地图片绝对路径数组；可选 `preset`（event / portrait / landscape / wildlife / product）、`faces`、`metadata`、`feedback`、`style_weights`、`similar_threshold`（dHash 相似阈值 0–64，默认 8）、`blind` / `blind_seed`、`write_sidecar`、`legacy`。上传 JPEG 时自动读取本地 EXIF 拍摄事实；未提供 `faces` 时用离线逐脸启发式给出闭眼 / 表情提示（不是人脸识别模型）；HDR / 包围曝光 / 全景组按时间、dHash 与 `sequenceId` 分组并默认整组保护。默认只读且不打开文档；`write_sidecar:true` 会按共享权限写 XMP sidecar。返回 `best`、`ranking`（基础六项 `scores` 与 `scores_v2`、人脸 / 曝光 / 运动模糊 / 问题 / 序列保护）、`groups`、`style`、`blind_review`、`sidecars`。 |
 
 ```json
 { "name": "photo_pick_best",
