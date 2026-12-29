@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T16:02:09.405Z",
+  "at": "2026-12-28T16:49:23.338Z",
   "passed": 21,
   "failed": 0,
   "total": 21,
@@ -82,7 +82,7 @@
     {
       "name": "tutorial dialog traps Tab focus in both directions without targeting SVG links",
       "ok": true,
-      "detail": "{\"focusTrapStart\":{\"count\":19,\"lastFocused\":true},\"wrappedForward\":true,\"wrappedBackward\":true}"
+      "detail": "{\"focusTrapStart\":{\"count\":20,\"lastFocused\":true},\"wrappedForward\":true,\"wrappedBackward\":true}"
     },
     {
       "name": "tutorial dialog closes cleanly and returns focus to its trigger",

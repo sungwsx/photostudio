@@ -637,7 +637,7 @@
         <button type="button" class="icon-btn modal-x" data-close aria-label="关闭选最佳照片"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
-        <p class="field-note">一次选择 2–30 张同场景照片（连拍 / 多角度），或把照片拖进这里。先在本机逐张分析清晰度、曝光、构图、色彩、噪点和对比度；点「AI 精排」可让本机 Magpie 视觉模型复评（不经过云端）。</p>
+        <p class="field-note">一次选择 2–30 张同场景照片（连拍 / 多角度），或把照片拖进这里。先在本机逐张分析清晰度、曝光、构图、色彩、噪点和对比度，并给出逐脸闭眼/表情启发式提示（不是人脸识别，仅供参考）；点「AI 精排」可让本机 Magpie 视觉模型复评（不经过云端）。</p>
         <div class="bp-toolbar">
           <input type="file" id="best-photo-input" data-testid="best-photo-input" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
           <button type="button" class="btn primary" id="best-photo-pick" data-testid="best-photo-pick">选择照片…</button>
@@ -657,6 +657,7 @@
           <span id="best-photo-status" class="bp-status" data-testid="best-photo-status" role="status" aria-live="polite"></span>
         </div>
         <section id="best-photo-blind-panel" class="bp-blind" data-testid="best-photo-blind-panel" hidden></section>
+        <section id="best-photo-fix-panel" class="bp-fix-panel" data-testid="best-photo-fix-panel" hidden></section>
         <div id="best-photo-empty" class="bp-empty" data-testid="best-photo-empty">还没有照片。点击「选择照片…」一次选多张，或把照片拖进来。</div>
         <div id="best-photo-grid" class="bp-grid" data-testid="best-photo-grid" hidden></div>
       </div>
@@ -665,6 +666,7 @@
         <span class="bp-foot-actions">
           <button type="button" class="btn ghost" data-close>关闭</button>
           <button type="button" class="btn" id="best-photo-open" data-testid="best-photo-open" disabled>打开保留为文档</button>
+          <button type="button" class="btn" id="best-photo-deliver" data-testid="best-photo-deliver" title="处理排名最高的保留照片；其余保留照片可用另存副本交付" disabled>修图并交付首选…</button>
           <button type="button" class="btn primary" id="best-photo-save" data-testid="best-photo-save" disabled>另存保留照片…</button>
         </span>
       </div>
@@ -818,6 +820,7 @@
   <script src="js/platform.js"></script>
   <script src="workflow-pack.js"></script>
   <script src="learning-loop.js"></script>
+  <script src="quick-fix.js"></script>
   <script src="js/agent-bridge.js"></script>
   <script src="js/text-style.js"></script>
   <script src="js/app.js"></script>

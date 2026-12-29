@@ -585,11 +585,23 @@ function analyzeFrame(entry) {
       height: src.height || 0
     };
   }
+  const analysisFaces = base && base.faces;
   const providedFaces = Array.isArray(src.faces)
     ? src.faces
-    : (src.faces && Array.isArray(src.faces.faces) ? src.faces.faces : null);
+    : (src.faces && Array.isArray(src.faces.faces)
+      ? src.faces.faces
+      : (analysisFaces && Array.isArray(analysisFaces.faces)
+        ? analysisFaces.faces
+        : (Array.isArray(analysisFaces) ? analysisFaces : null)));
   const detectedFaces = providedFaces == null && src.image ? detectFaceHints(src.image) : null;
-  const faceSource = providedFaces != null ? 'provided' : (detectedFaces ? 'offline_heuristic' : 'none');
+  const suppliedDetection = src.faceDetection && typeof src.faceDetection === 'object'
+    ? src.faceDetection
+    : (analysisFaces && !Array.isArray(analysisFaces) && analysisFaces.method
+      ? { method: analysisFaces.method, note: analysisFaces.note || null }
+      : null);
+  const faceSource = providedFaces != null
+    ? (suppliedDetection && suppliedDetection.method === FACE_HINT_METHOD ? 'offline_heuristic' : 'provided')
+    : (detectedFaces ? 'offline_heuristic' : 'none');
   const faces = aggregateFaces(providedFaces != null ? providedFaces : (detectedFaces ? detectedFaces.faces : []));
   const exposure = exposureStops(base, src.metadata);
   const sharpness = clamp(base.scores && base.scores.sharpness, 0, 100);
@@ -610,7 +622,11 @@ function analyzeFrame(entry) {
   else if (blurType === 'defocus') issues.push({ code: 'defocus', severity: 'warning', message: '整体细节不足，画面偏模糊或可能失焦' });
   if (exposure.verdict === 'clipped_highlights') issues.push({ code: 'highlight_clip', severity: 'warning', message: '高光过曝，检查是否需要降低曝光或换包围曝光帧' });
   if (exposure.verdict === 'clipped_shadows') issues.push({ code: 'shadow_clip', severity: 'warning', message: '暗部死黑，必要时用曝光包围/HDR 组恢复' });
-  if (exposure.verdict === 'underexposed' || exposure.verdict === 'overexposed') issues.push({ code: 'exposure_bias', severity: 'warning', message: exposure.verdict === 'underexposed' ? '画面偏暗约 ' + Math.abs(exposure.evErrorStops) + ' EV' : '画面偏亮约 ' + Math.abs(exposure.evErrorStops) + ' EV' });
+  if (exposure.verdict === 'underexposed' || exposure.verdict === 'overexposed') issues.push({
+    code: exposure.verdict === 'underexposed' ? 'exposure_dark' : 'exposure_bright',
+    severity: 'warning',
+    message: exposure.verdict === 'underexposed' ? '画面偏暗约 ' + Math.abs(exposure.evErrorStops) + ' EV' : '画面偏亮约 ' + Math.abs(exposure.evErrorStops) + ' EV'
+  });
   if (noiseScore < 45) issues.push({ code: 'noise', severity: 'warning', message: '噪点偏高，保留细节与降噪之间需要权衡' });
   return {
     id: String(src.id != null ? src.id : (base.id || '')),
@@ -620,7 +636,7 @@ function analyzeFrame(entry) {
     faces,
     faceSource,
     faceDetection: providedFaces != null
-      ? { method: 'provided', note: null }
+      ? (suppliedDetection || { method: 'provided', note: null })
       : (detectedFaces ? { method: detectedFaces.method, note: detectedFaces.note } : null),
     exposure,
     directional: directional || { anisotropy: 0, dominantDirection: null },
@@ -655,13 +671,145 @@ function captureGapMs(a, b) {
 
 function exposureValue(entry) {
   const meta = entry && entry.metadata ? entry.metadata : {};
-  const bias = Number(meta.exposureBias);
-  if (Number.isFinite(bias)) return bias;
   const shutter = Number(meta.shutterSeconds || meta.exposureTime);
   const aperture = Number(meta.fNumber || meta.aperture);
   const iso = Number(meta.iso || meta.ISO);
   if (shutter > 0 && aperture > 0 && iso > 0) return Math.log2((aperture * aperture) / shutter) - Math.log2(iso / 100);
+  const bias = Number(meta.exposureBias);
+  if (Number.isFinite(bias)) return bias;
   return null;
+}
+
+function exifReader(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let little = false;
+  let tiffStart = 0;
+  const u16 = (offset) => view.getUint16(offset, little);
+  const u32 = (offset) => view.getUint32(offset, little);
+  const i32 = (offset) => view.getInt32(offset, little);
+  const ascii = (offset, length) => {
+    let text = '';
+    for (let index = 0; index < length && offset + index < bytes.length; index++) {
+      const code = bytes[offset + index];
+      if (code === 0) break;
+      text += String.fromCharCode(code);
+    }
+    return text.trim();
+  };
+  const typeSize = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+  const valueOffset = (entry, type, count) => {
+    const size = (typeSize[type] || 1) * count;
+    return size <= 4 ? entry + 8 : tiffStart + u32(entry + 8);
+  };
+  const integer = (entry, type, count) => {
+    const offset = valueOffset(entry, type, count);
+    if (type === 3) return u16(offset);
+    if (type === 4) return u32(offset);
+    if (type === 9) return i32(offset);
+    return bytes[offset] || 0;
+  };
+  const rational = (entry, type, count) => {
+    const offset = valueOffset(entry, type, count);
+    const numerator = type === 10 ? i32(offset) : u32(offset);
+    const denominator = type === 10 ? i32(offset + 4) : u32(offset + 4);
+    return denominator ? numerator / denominator : null;
+  };
+  const parseDate = (value) => {
+    const match = String(value || '').match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+    return match ? match[1] + '-' + match[2] + '-' + match[3] + 'T' + match[4] + ':' + match[5] + ':' + match[6] : null;
+  };
+  const readIfd = (offset, out) => {
+    if (!(offset > 0 && offset + 2 <= bytes.length)) return;
+    const count = u16(offset);
+    if (count > 512 || offset + 2 + count * 12 > bytes.length) return;
+    for (let index = 0; index < count; index++) {
+      const entry = offset + 2 + index * 12;
+      const tag = u16(entry);
+      const type = u16(entry + 2);
+      const number = u32(entry + 4);
+      if (!number || number > 4096) continue;
+      if (tag === 0x8769 && (type === 4 || type === 13)) {
+        out.exifIfd = u32(entry + 8);
+      } else if (tag === 0x0132 && type === 2) {
+        out.timestamp = parseDate(ascii(valueOffset(entry, type, number), number));
+      } else if (tag === 0x010f && type === 2) {
+        out.make = ascii(valueOffset(entry, type, number), number);
+      } else if (tag === 0x0110 && type === 2) {
+        out.model = ascii(valueOffset(entry, type, number), number);
+      } else if (tag === 0x829a && (type === 5 || type === 10)) {
+        out.shutterSeconds = rational(entry, type, number);
+      } else if (tag === 0x829d && (type === 5 || type === 10)) {
+        out.fNumber = rational(entry, type, number);
+      } else if (tag === 0x8827) {
+        out.iso = integer(entry, type, number);
+      } else if (tag === 0x9204 && (type === 10 || type === 5)) {
+        out.exposureBias = rational(entry, type, number);
+      } else if (tag === 0x9003 && type === 2) {
+        out.timestamp = parseDate(ascii(valueOffset(entry, type, number), number)) || out.timestamp;
+      } else if (tag === 0xa002) {
+        out.width = integer(entry, type, number);
+      } else if (tag === 0xa003) {
+        out.height = integer(entry, type, number);
+      }
+    }
+  };
+  const parse = (start) => {
+    tiffStart = start;
+    if (tiffStart + 8 > bytes.length) return {};
+    const order = ascii(tiffStart, 2);
+    if (order === 'II') little = true;
+    else if (order === 'MM') little = false;
+    else return {};
+    if (u16(tiffStart + 2) !== 42) return {};
+    const out = {};
+    readIfd(tiffStart + u32(tiffStart + 4), out);
+    if (out.exifIfd) readIfd(tiffStart + out.exifIfd, out);
+    delete out.exifIfd;
+    return out;
+  };
+  return { parse };
+}
+
+function parseJpegExif(input) {
+  if (!input) return {};
+  let bytes;
+  try {
+    if (input instanceof Uint8Array) bytes = input;
+    else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+    else if (ArrayBuffer.isView(input)) bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    else if (Array.isArray(input)) bytes = new Uint8Array(input);
+    else return {};
+  } catch (_) {
+    return {};
+  }
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return {};
+  let offset = 2;
+  try {
+    while (offset + 4 <= bytes.length) {
+      if (bytes[offset] !== 0xff) { offset++; continue; }
+      let marker = bytes[offset + 1];
+      while (marker === 0xff && offset + 2 < bytes.length) {
+        offset++;
+        marker = bytes[offset + 1];
+      }
+      offset += 2;
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) continue;
+      if (offset + 2 > bytes.length) break;
+      const length = (bytes[offset] << 8) | bytes[offset + 1];
+      if (length < 2 || offset + length > bytes.length) break;
+      if (marker === 0xe1 && length >= 8 &&
+        bytes[offset + 2] === 0x45 && bytes[offset + 3] === 0x78 &&
+        bytes[offset + 4] === 0x69 && bytes[offset + 5] === 0x66 &&
+        bytes[offset + 6] === 0 && bytes[offset + 7] === 0) {
+        const parsed = exifReader(bytes).parse(offset + 8);
+        return Object.assign({ source: 'exif' }, parsed);
+      }
+      offset += length;
+    }
+  } catch (_) {
+    return {};
+  }
+  return {};
 }
 
 function aspectRatio(entry) {
@@ -670,7 +818,11 @@ function aspectRatio(entry) {
   return width > 0 && height > 0 ? width / height : null;
 }
 
-function classifySequences(entries) {
+function classifySequences(entries, options) {
+  const opts = options || {};
+  const similarThreshold = opts.similarThreshold == null
+    ? 8
+    : clamp(Number(opts.similarThreshold), 0, 64);
   const list = Array.isArray(entries) ? entries : [];
   const groups = [];
   const used = new Set();
@@ -690,7 +842,7 @@ function classifySequences(entries) {
       if (seedSequenceId && otherSequenceId && seedSequenceId !== otherSequenceId) continue;
       const gap = captureGapMs(seed, other);
       const sameScene = seed.base && other.base && seed.base.dhash && other.base.dhash
-        ? BestPhoto.hammingDistance(seed.base.dhash, other.base.dhash) <= 8
+        ? BestPhoto.hammingDistance(seed.base.dhash, other.base.dhash) <= similarThreshold
         : false;
       const evA = exposureValue(seed);
       const evB = exposureValue(other);
@@ -808,7 +960,7 @@ function applyStyleAndRank(entries, options) {
   const learned = opts.styleWeights || learnStyleWeights(opts.feedback || [], { preset: preset.id, priorWeights: opts.priorWeights });
   const weights = normalizeWeights(learned.weights || preset.weights);
   const analyzed = (Array.isArray(entries) ? entries : []).map(analyzeFrame);
-  const sequences = classifySequences(analyzed);
+  const sequences = classifySequences(analyzed, { similarThreshold: opts.similarThreshold });
   const protectedIds = new Set();
   const sequenceIdsByPhoto = new Map();
   for (const group of sequences) {
@@ -1111,6 +1263,7 @@ return {
   analyzeImage: (image, options) => analyzeFrame(Object.assign({ image }, options || {})),
   detectFaceHints,
   directionalEnergy,
+  parseJpegExif,
   exposureStops,
   classifySequences,
   learnStyleWeights,

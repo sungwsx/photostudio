@@ -156,6 +156,7 @@
   const ISSUE_FIXES = {
     exposure_dark: {
       title: '提亮并保留高光',
+      automatic: true,
       tools: ['photo_apply_adjustment'],
       recipe: 'exposure-recovery',
       tutorialIds: ['exposure-triangle'],
@@ -166,6 +167,7 @@
     },
     exposure_bright: {
       title: '压低曝光并找回层次',
+      automatic: true,
       tools: ['photo_apply_adjustment'],
       recipe: 'highlight-recovery',
       tutorialIds: ['exposure-triangle'],
@@ -176,17 +178,15 @@
     },
     highlight_clip: {
       title: '高光溢出：先换帧，再考虑局部恢复',
-      tools: ['photo_apply_adjustment'],
-      recipe: 'highlight-recovery',
+      automatic: false,
+      tools: [],
+      recipe: null,
       tutorialIds: ['exposure-triangle'],
-      steps: [
-        { tool: 'photo_snapshot', args: { name: 'before-highlight-recovery' } },
-        { tool: 'photo_apply_adjustment', args: { type: 'brightness-contrast', brightness: -12, contrast: 4 } },
-        { tool: 'photo_assert', args: { type: 'max', path: 'document.highlight_clip', value: 0.06 } }
-      ]
+      steps: []
     },
     shadow_clip: {
       title: '暗部死黑：先检查是否还能恢复',
+      automatic: true,
       tools: ['photo_apply_adjustment'],
       recipe: 'shadow-recovery',
       tutorialIds: ['exposure-triangle', 'light-direction-quality'],
@@ -197,16 +197,15 @@
     },
     motion_blur: {
       title: '运动模糊不能靠锐化救回，优先换更清晰帧',
-      tools: ['photo_apply_filter'],
-      recipe: 'sharpness-review',
+      automatic: false,
+      tools: [],
+      recipe: null,
       tutorialIds: ['focus-and-depth'],
-      steps: [
-        { tool: 'photo_apply_filter', args: { filter: 'sharpen', intensity: 30 } },
-        { tool: 'photo_assert', args: { type: 'min', path: 'document.sharpness', value: 45 } }
-      ]
+      steps: []
     },
     defocus: {
       title: '失焦：轻微锐化可收尾，严重失焦需重拍',
+      automatic: true,
       tools: ['photo_apply_filter'],
       recipe: 'sharpness-review',
       tutorialIds: ['focus-and-depth'],
@@ -217,28 +216,34 @@
     },
     noise: {
       title: '降噪与细节的平衡',
-      tools: ['photo_apply_filter'],
-      recipe: 'noise-cleanup',
+      automatic: false,
+      tools: [],
+      recipe: null,
       tutorialIds: ['exposure-triangle'],
-      steps: [
-        { tool: 'photo_apply_filter', args: { filter: 'grain', intensity: 0 } }
-      ]
+      steps: []
     },
     composition: {
       title: '裁切与边缘清理',
-      tools: ['photo_crop_document'],
-      recipe: 'composition-crop',
+      automatic: false,
+      tools: [],
+      recipe: null,
       tutorialIds: ['composition-foundations'],
-      steps: [
-        { tool: 'photo_crop_document', args: { x: 0, y: 0, width: '{{input.width}}', height: '{{input.height}}' } },
-        { tool: 'photo_assert', args: { type: 'min', path: 'document.composition', value: 60 } }
-      ]
+      steps: []
+    },
+    face_eyes: {
+      title: '闭眼或表情不佳：优先换同组另一张',
+      automatic: false,
+      tools: [],
+      recipe: null,
+      tutorialIds: ['portrait-practice'],
+      steps: []
     },
     text_missing: {
       title: '文字缺失或错误：OCR 定位后原位重绘',
+      automatic: false,
       tools: ['photo_detect_text', 'photo_replace_text'],
       recipe: 'smart-text-edit',
-      tutorialIds: ['post-processing-workflow'],
+      tutorialIds: ['editing-workflow'],
       steps: [
         { tool: 'photo_detect_text', args: {} },
         { tool: 'photo_replace_text', args: { match: '{{input.expectedText}}', text: '{{input.expectedText}}' } },
@@ -247,6 +252,7 @@
     },
     privacy_risk: {
       title: '发布前脱敏与元数据清理',
+      automatic: false,
       tools: ['photo_redact_sensitive'],
       recipe: 'privacy-redact',
       tutorialIds: ['export-backup'],
@@ -257,6 +263,7 @@
     },
     color_cast: {
       title: '校正白平衡与色彩',
+      automatic: false,
       tools: ['photo_apply_adjustment'],
       recipe: 'white-balance',
       tutorialIds: ['light-direction-quality'],
@@ -268,11 +275,18 @@
 
   function issueToFix(code, details) {
     const key = String(code || '');
-    const template = ISSUE_FIXES[key] || null;
+    let effectiveKey = key;
+    if (key === 'exposure_bias') {
+      const verdict = details && details.exposure && details.exposure.verdict;
+      if (verdict === 'underexposed') effectiveKey = 'exposure_dark';
+      else if (verdict === 'overexposed') effectiveKey = 'exposure_bright';
+    }
+    const template = ISSUE_FIXES[effectiveKey] || null;
     if (!template) {
       return {
         code: key,
         title: '按原片事实人工复核',
+        automatic: false,
         explanation: details && details.message ? String(details.message) : '当前问题没有安全的自动修复配方。',
         tools: [],
         recipe: null,
@@ -282,7 +296,9 @@
     }
     return {
       code: key,
+      effectiveCode: effectiveKey,
       title: template.title,
+      automatic: template.automatic === true,
       explanation: details && details.message ? String(details.message) : template.title,
       tools: template.tools.slice(),
       recipe: template.recipe,
@@ -320,8 +336,8 @@
     const m = isObject(metrics) ? metrics : {};
     const ev = Number(m.exposureErrorStops);
     if (Number.isFinite(ev)) {
-      if (ev <= -0.65) findings.push({ code: 'exposure_dark', severity: 'warning', message: '画面偏暗约 ' + Math.abs(round(ev, 2)) + ' EV' });
-      if (ev >= 0.65) findings.push({ code: 'exposure_bright', severity: 'warning', message: '画面偏亮约 ' + round(ev, 2) + ' EV' });
+      if (ev <= -0.65) findings.push({ code: 'exposure_dark', severity: 'warning', message: '画面偏暗约 ' + Math.abs(round(ev, 2)) + ' EV', exposureErrorStops: round(ev, 2) });
+      if (ev >= 0.65) findings.push({ code: 'exposure_bright', severity: 'warning', message: '画面偏亮约 ' + round(ev, 2) + ' EV', exposureErrorStops: round(ev, 2) });
     }
     if (Number(m.highlightClip) >= 0.08) findings.push({ code: 'highlight_clip', severity: 'warning', message: '高光溢出比例 ' + round(Number(m.highlightClip) * 100, 1) + '%' });
     if (Number(m.shadowClip) >= 0.10) findings.push({ code: 'shadow_clip', severity: 'warning', message: '暗部死黑比例 ' + round(Number(m.shadowClip) * 100, 1) + '%' });
@@ -336,12 +352,22 @@
     const evaluation = tutorial && tutorial.evaluation;
     if (isObject(evaluation) && Array.isArray(evaluation.assertions)) {
       for (const assertion of evaluation.assertions) {
-        const checked = checkAssertion(assertion, { metrics: m, text: m.text || m.ocrText || '', ocrText: m.ocrText || '' });
-        if (!checked.ok) findings.push({
+        const checked = checkAssertion(assertion, {
+          metrics: m,
+          document: m,
+          text: m.text || m.ocrText || '',
+          ocrText: m.ocrText || ''
+        });
+        if (!checked.ok) {
+          const next = {
           code: assertion.issueCode || ('assertion_' + (assertion.type || assertion.op || 'failed')),
           severity: assertion.severity || 'warning',
           message: assertion.message || checked.message
-        });
+          };
+          const existing = findings.findIndex((finding) => finding.code === next.code);
+          if (existing >= 0) findings[existing] = Object.assign({}, findings[existing], next);
+          else findings.push(next);
+        }
       }
     }
     return findings;

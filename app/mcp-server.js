@@ -1942,14 +1942,15 @@ function createMcpCore(options) {
       const v2Entries = entries.map((e) => ({
         id: e.id, name: e.name, path: e.path, analysis: e.analysis,
         faces: args.faces && (args.faces[e.id] || args.faces[e.name]) || undefined,
-        metadata: metadataByPhoto[e.id] || {}
+        metadata: Object.assign({}, e.metadata || {}, metadataByPhoto[e.id] || metadataByPhoto[e.name] || {})
       }));
       const ranked = SelectionV2 && args.legacy !== true
         ? SelectionV2.rankPhotos(v2Entries, {
             preset: args.preset || 'event',
             feedback: Array.isArray(args.feedback) ? args.feedback : [],
             priorWeights: args.prior_weights,
-            styleWeights: args.style_weights
+            styleWeights: args.style_weights,
+            similarThreshold: args.similar_threshold
           })
         : await (async () => {
             const payload = { entries };

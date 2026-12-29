@@ -290,6 +290,10 @@
       blindReview: null,
       blindIndex: 0,
       blindSummary: null,
+      fixSource: null,
+      fixResult: null,
+      fixBusy: false,
+      fixError: null,
       nextId: 1,
       result: null
     },
@@ -356,7 +360,8 @@
       'dialog-ocr', 'ocr-title', 'ocr-run', 'ocr-status', 'ocr-lines', 'ocr-smart', 'layer-mask', 'layer-group',
       'dialog-best-photo', 'best-photo-input', 'best-photo-pick', 'best-photo-ai', 'best-photo-status',
       'best-photo-preset', 'best-photo-learn', 'best-photo-blind', 'best-photo-blind-panel',
-      'best-photo-empty', 'best-photo-grid', 'best-photo-summary', 'best-photo-open', 'best-photo-save',
+      'best-photo-fix-panel', 'best-photo-empty', 'best-photo-grid', 'best-photo-summary',
+      'best-photo-open', 'best-photo-deliver', 'best-photo-save',
       'btn-ai-open', 'rtab-panels', 'ai-panel', 'ai-close', 'ai-status', 'ai-model', 'ai-refresh-models', 'ai-model-meta',
       'ai-offline', 'ai-offline-msg', 'ai-retry', 'ai-new-chat', 'ai-history', 'ai-history-count',
       'ai-history-menu', 'ai-context', 'ai-chat-log', 'ai-input', 'ai-send', 'ai-stop',
@@ -8554,6 +8559,10 @@
       runAi: runBestPhotoAi,
       openKept: openBestPhotoKept,
       saveKept: saveBestPhotoKept,
+      applyIssue: bestPhotoApplyIssue,
+      deliver: bestPhotoDeliverKept,
+      exportFix: bestPhotoExportFix,
+      openTutorial: bestPhotoOpenTutorial,
       reset: bestPhotoReset
     },
     ai: {
@@ -8933,7 +8942,8 @@
     state.bestPhoto = {
       items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false,
       aiModel: null, aiScores: null, userTouched: false, preset: 'event', nextId: 1, result: null,
-      blindReview: null, blindIndex: 0, blindSummary: null
+      blindReview: null, blindIndex: 0, blindSummary: null,
+      fixSource: null, fixResult: null, fixBusy: false, fixError: null
     };
     renderBestPhotoDialog();
     return { ok: true };
@@ -8953,9 +8963,61 @@
     return { data: ctx.getImageData(0, 0, tw, th).data, width: tw, height: th };
   }
 
+  function bestPhotoDataUrlBytes(dataUrl) {
+    const text = String(dataUrl || '');
+    const comma = text.indexOf(',');
+    if (comma < 0 || !/;base64/i.test(text.slice(0, comma))) return null;
+    try {
+      const binary = atob(text.slice(comma + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function bestPhotoReadMetadata(dataUrl, fallback) {
+    const Selection = window.PhotoStudioSelectionV2;
+    const parsed = Selection && typeof Selection.parseJpegExif === 'function'
+      ? Selection.parseJpegExif(bestPhotoDataUrlBytes(dataUrl))
+      : {};
+    const meta = Object.assign({}, parsed || {}, fallback && typeof fallback === 'object' ? fallback : {});
+    if (!meta.timestamp && meta.lastModified) {
+      const lastModified = Number(meta.lastModified);
+      if (Number.isFinite(lastModified) && lastModified > 0) meta.timestamp = new Date(lastModified).toISOString();
+    }
+    delete meta.lastModified;
+    return meta;
+  }
+
   function bestPhotoAnalyzeImage(img) {
     const px = bestPhotoImageData(img, BEST_PHOTO_ANALYSIS_EDGE);
-    return BestPhoto.analyzeImageData({ width: px.width, height: px.height, data: px.data });
+    const image = { width: px.width, height: px.height, data: px.data };
+    const analysis = BestPhoto.analyzeImageData(image);
+    const Selection = window.PhotoStudioSelectionV2;
+    if (Selection && typeof Selection.detectFaceHints === 'function') {
+      analysis.faces = Selection.detectFaceHints(image);
+    }
+    return analysis;
+  }
+
+  async function bestPhotoAnalyzeItem(payload) {
+    try {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      const img = await loadImage(String(p.dataUrl || ''));
+      const analysis = bestPhotoAnalyzeImage(img);
+      return {
+        ok: true,
+        id: String(p.id != null ? p.id : 'photo-1'),
+        name: String(p.name || 'photo'),
+        path: p.path || null,
+        metadata: bestPhotoReadMetadata(String(p.dataUrl || ''), p.metadata || {}),
+        analysis
+      };
+    } catch (err) {
+      return { ok: false, error: '无法分析照片：' + (err && err.message ? err.message : String(err)) };
+    }
   }
 
   function bestPhotoThumbUrl(img, maxEdge, mime, quality) {
@@ -8998,6 +9060,7 @@
       width: w,
       height: h,
       analysis: bestPhotoAnalyzeImage(img),
+      metadata: bestPhotoReadMetadata(dataUrl, { lastModified: file.lastModified || null }),
       entry: null,
       keep: false
     };
@@ -9034,6 +9097,9 @@
       bp.userTouched = false;
       bp.blindReview = null;
       bp.blindSummary = null;
+      bp.fixSource = null;
+      bp.fixResult = null;
+      bp.fixError = null;
       bestPhotoRank();
     }
     bp.busy = false;
@@ -9068,6 +9134,7 @@
           width: w,
           height: h,
           analysis: bestPhotoAnalyzeImage(img),
+          metadata: bestPhotoReadMetadata(dataUrl, raw && raw.metadata ? raw.metadata : {}),
           entry: null,
           keep: false
         });
@@ -9083,6 +9150,9 @@
       bp.userTouched = false;
       bp.blindReview = null;
       bp.blindSummary = null;
+      bp.fixSource = null;
+      bp.fixResult = null;
+      bp.fixError = null;
       bestPhotoRank();
     }
     bp.busy = false;
@@ -9094,7 +9164,18 @@
     const bp = state.bestPhoto;
     const analyzed = bp.items.filter((it) => it && it.analysis);
     if (!analyzed.length) { bp.result = null; return null; }
-    const entries = analyzed.map((it) => ({ id: it.id, name: it.name, analysis: it.analysis }));
+    const entries = analyzed.map((it) => ({
+      id: it.id,
+      name: it.name,
+      analysis: it.analysis,
+      metadata: it.metadata || null,
+      faces: it.analysis && it.analysis.faces && Array.isArray(it.analysis.faces.faces)
+        ? it.analysis.faces.faces
+        : (it.analysis && Array.isArray(it.analysis.faces) ? it.analysis.faces : null),
+      faceDetection: it.analysis && it.analysis.faces && it.analysis.faces.method
+        ? { method: it.analysis.faces.method, note: it.analysis.faces.note || null }
+        : null
+    }));
     const preset = bp.preset || 'event';
     const opts = { preset, feedback: bestPhotoFeedbackLoad().filter((row) => !row.preset || row.preset === preset) };
     if (bp.aiScores && Object.keys(bp.aiScores).length) opts.aiScores = bp.aiScores;
@@ -9108,7 +9189,8 @@
       if (!it.entry) it.keep = false;
     }
     if (!bp.userTouched) {
-      for (const it of bp.items) it.keep = Boolean(it.entry) && it.id === res.bestId;
+      const keepIds = new Set([res.bestId].concat(Array.isArray(res.protectedIds) ? res.protectedIds : []));
+      for (const it of bp.items) it.keep = Boolean(it.entry) && keepIds.has(it.id);
     }
     return res;
   }
@@ -9139,8 +9221,57 @@
     const kept = ranked.filter((it) => it.keep).length;
     const best = bp.result.ranking[0];
     let s = '推荐保留 #1「' + best.name + '」（' + best.total + ' 分）；已勾选保留 ' + kept + ' 张，不保留 ' + Math.max(0, ranked.length - kept) + ' 张';
-    if (bp.result.groups.length) s += ' · 检测到 ' + bp.result.groups.length + ' 组连拍相似';
+    const sequences = Array.isArray(bp.result.sequences) ? bp.result.sequences : [];
+    if (sequences.length) {
+      const protectedGroups = sequences.filter((group) => group.protected).length;
+      s += ' · 检测到 ' + sequences.length + ' 组连拍/序列' + (protectedGroups ? '（保护 ' + protectedGroups + ' 组 HDR/包围/全景）' : '');
+    }
     return s;
+  }
+
+  function bestPhotoIssueFinding(issue, entry) {
+    return Object.assign({}, issue || {}, {
+      exposure: entry && entry.exposure ? entry.exposure : null
+    });
+  }
+
+  function bestPhotoIssueFix(issue, entry) {
+    const Learning = window.PhotoStudioLearningLoop;
+    if (!Learning || typeof Learning.issueToFix !== 'function') return null;
+    return Learning.issueToFix(issue && issue.code, bestPhotoIssueFinding(issue, entry));
+  }
+
+  function bestPhotoIssueActionsHtml(issue, index, entry) {
+    const finding = bestPhotoIssueFinding(issue, entry);
+    const fix = bestPhotoIssueFix(issue, entry);
+    const QuickFix = window.PhotoStudioQuickFix;
+    const automatic = Boolean(fix && fix.automatic && QuickFix && typeof QuickFix.isAutomatic === 'function' && QuickFix.isAutomatic(finding));
+    const tutorialId = fix && Array.isArray(fix.tutorialIds) ? fix.tutorialIds[0] : null;
+    return (automatic ? '<button type="button" class="btn primary tiny" data-bp-fix="' + index + '">一键修</button>' : '<span class="bp-manual-note">需换帧/人工复核</span>') +
+      (tutorialId ? '<button type="button" class="btn tiny" data-bp-tutorial="' + esc(tutorialId) + '">查看教程</button>' : '');
+  }
+
+  function bestPhotoFacesHtml(entry, item) {
+    const faces = entry && entry.faces && Array.isArray(entry.faces.faces) ? entry.faces.faces : [];
+    if (!faces.length) return '';
+    const note = item && item.analysis && item.analysis.faces && item.analysis.faces.note
+      ? item.analysis.faces.note
+      : (entry.faceDetection && entry.faceDetection.note) || '本机启发式提示，仅供参考，不是人脸识别模型。';
+    const rows = faces.map((face, index) => {
+      const eyes = face.eyesDetected
+        ? (face.closedEyeProbability >= 0.5 ? '疑似闭眼（概率 ' : '未见明显闭眼（闭眼概率 ') + Math.round(face.closedEyeProbability * 100) + '%）'
+        : '眼部细节未检出';
+      return '<li><strong>脸 ' + (index + 1) + '</strong><span>' + esc(eyes) + ' · 表情 ' + Math.round(face.expressionScore || 0) + ' · 质量 ' + Math.round(face.quality || 0) + '</span></li>';
+    }).join('');
+    return '<details class="bp-faces" data-testid="best-photo-faces"><summary>逐脸提示 · ' + faces.length + ' 张</summary><ul>' + rows + '</ul><p>' + esc(note) + '</p></details>';
+  }
+
+  function bestPhotoIssuesHtml(entry) {
+    const issues = Array.isArray(entry && entry.issues) ? entry.issues : [];
+    if (!issues.length) return '';
+    return '<details class="bp-issues" data-testid="best-photo-issues" open><summary>问题与修复 · ' + issues.length + '</summary><ul>' +
+      issues.map((issue, index) => '<li><span>' + esc(issue.message || issue.code || '需复核') + '</span><div>' + bestPhotoIssueActionsHtml(issue, index, entry) + '</div></li>').join('') +
+      '</ul></details>';
   }
 
   function bestPhotoCardHtml(it) {
@@ -9166,6 +9297,8 @@
       '<div class="bp-chips">' + chip('清晰', s.sharpness) + chip('曝光', s.exposure) + chip('构图', s.composition) + chip('色彩', s.color) + chip('噪点', s.noise) + chip('对比', s.contrast) + '</div>' +
       '<ul class="bp-reasons">' + e.reasons.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
       (e.warnings.length ? '<div class="bp-warnings">' + esc(e.warnings.join('；')) + '</div>' : '') +
+      bestPhotoFacesHtml(e, it) +
+      bestPhotoIssuesHtml(e) +
       (e.ai ? '<div class="bp-ai"><strong>AI ' + e.ai.score + '</strong>' + (e.ai.reason ? ' · ' + esc(e.ai.reason) : '') + '</div>' : '') +
       '<label class="bp-keep"><input type="checkbox" data-bp-keep="' + esc(it.id) + '" data-testid="best-photo-keep"' + (it.keep ? ' checked' : '') + '><span>' + (it.keep ? '保留' : '不保留') + '</span></label>' +
       '</div></article>';
@@ -9242,6 +9375,149 @@
       '<div class="bp-blind-actions"><button type="button" class="btn primary" data-blind-action="keep">保留这张</button><button type="button" class="btn" data-blind-action="reject">淘汰</button><button type="button" class="btn ghost" data-blind-action="skip">跳过</button></div>';
   }
 
+  function bestPhotoFixPanelHtml() {
+    const bp = state.bestPhoto;
+    if (bp.fixBusy) {
+      return '<div class="bp-fix-loading" role="status"><span>正在独立副本上执行安全修复…</span><strong>原图不会改动</strong></div>';
+    }
+    const result = bp.fixResult;
+    const source = bp.fixSource;
+    if (result && result.ok) {
+      const tutorialId = Array.isArray(result.tutorialIds) ? result.tutorialIds[0] : null;
+      const changed = Math.round(((result.diff && result.diff.changedRatio) || 0) * 100);
+      return '<div class="bp-fix-result" data-testid="best-photo-fix-result">' +
+        '<div class="bp-fix-head"><div><span>修图并交付 · 前后对比</span><strong>' + esc(result.title || '安全修复') + '</strong></div>' +
+        '<span class="bp-fix-badge' + (result.resolved ? ' ok' : '') + '">' + (result.resolved ? '问题已缓解' : '已应用，仍需复核') + '</span></div>' +
+        '<div class="bp-fix-pair">' +
+        '<figure><img src="' + result.before.dataUrl + '" alt="修复前"><figcaption>修复前 · ' + esc(result.beforeScore) + ' 分</figcaption></figure>' +
+        '<figure><img src="' + result.after.dataUrl + '" alt="修复后"><figcaption>修复后 · ' + esc(result.afterScore) + ' 分</figcaption></figure>' +
+        '</div>' +
+        '<p class="field-note">已在新副本上执行；原图未改动。变化像素 ' + changed + '%，平均亮度变化 ' + esc(result.diff && result.diff.meanDelta || 0) + '。</p>' +
+        '<div class="bp-fix-actions">' +
+        '<button type="button" class="btn primary small" data-bp-export-fix data-testid="best-photo-export-fix">导出修复图…</button>' +
+        (tutorialId ? '<button type="button" class="btn small" data-bp-tutorial="' + esc(tutorialId) + '">查看对应教程</button>' : '') +
+        '<span class="bp-fix-path">' + esc(result.exportPath || '尚未导出') + '</span></div></div>';
+    }
+    if (!source) return '';
+    const findings = Array.isArray(source.findings) ? source.findings : [];
+    const issueRows = findings.length
+      ? findings.map((finding, index) => '<li><span>' + esc(finding.message || finding.code || '需复核') + '</span><div>' + bestPhotoIssueActionsHtml(finding, index, { exposure: finding.exposure }) + '</div></li>').join('')
+      : '<li><span>这张照片没有发现需要自动修复的问题，可直接用底部「打开保留为文档」或「另存保留照片…」交付。</span></li>';
+    return '<div class="bp-fix-plan" data-testid="best-photo-fix-plan">' +
+      '<div class="bp-fix-head"><div><span>修图并交付</span><strong>' + esc(source.name || '保留照片') + '</strong></div>' +
+      '<button type="button" class="btn small ghost" data-bp-close-fix>收起</button></div>' +
+      '<p class="field-note">先选择安全的一键修；闭眼、运动模糊、构图与降噪会明确标记为换帧或人工复核。</p>' +
+      '<ul>' + issueRows + '</ul>' +
+      (bp.fixError ? '<div class="bp-fix-error">' + esc(bp.fixError) + '</div>' : '') + '</div>';
+  }
+
+  function renderBestPhotoFixPanel() {
+    const bp = state.bestPhoto;
+    const panel = dom.bestPhotoFixPanel;
+    if (!panel) return;
+    const visible = !bp.blindReview && Boolean(bp.fixBusy || bp.fixResult || bp.fixSource || bp.fixError);
+    panel.hidden = !visible;
+    panel.innerHTML = visible ? bestPhotoFixPanelHtml() : '';
+  }
+
+  function bestPhotoOpenTutorial(tutorialId) {
+    const id = String(tutorialId || '');
+    if (!id || !window.PhotoStudioTutorialsUI || typeof window.PhotoStudioTutorialsUI.open !== 'function') {
+      showToast('对应教程暂不可用。', 'warn');
+      return { ok: false, error: '教程模块未加载' };
+    }
+    closeModal();
+    window.PhotoStudioTutorialsUI.open(id);
+    return { ok: true, tutorialId: id };
+  }
+
+  async function bestPhotoApplyIssue(itemId, issueIndex) {
+    const bp = state.bestPhoto;
+    if (bp.fixBusy) return { ok: false, error: '已有修图任务在执行。' };
+    const item = bp.items.find((entry) => entry.id === itemId);
+    const entry = item && item.entry;
+    const issue = entry && Array.isArray(entry.issues) ? entry.issues[Number(issueIndex)] : null;
+    if (!item || !issue) return { ok: false, error: '找不到对应的问题。' };
+    const QuickFix = window.PhotoStudioQuickFix;
+    if (!QuickFix || typeof QuickFix.applyFinding !== 'function') {
+      showToast('一键修模块未加载。', 'warn');
+      return { ok: false, error: '一键修模块未加载。' };
+    }
+    const finding = bestPhotoIssueFinding(issue, entry);
+    if (!QuickFix.isAutomatic(finding)) {
+      showToast('这个问题需要换帧或人工处理，没有安全的一键修。', 'warn');
+      return { ok: false, manual: true };
+    }
+    bp.fixSource = { itemId: item.id, name: item.name, findings: [finding] };
+    bp.fixResult = null;
+    bp.fixError = null;
+    bp.fixBusy = true;
+    renderBestPhotoDialog();
+    try {
+      await openImageDataUrl(item.dataUrl, item.name, null);
+      const result = await QuickFix.applyFinding(window.PhotoStudioDebug, finding, { copyLabel: ' · 修复副本' });
+      bp.fixBusy = false;
+      bp.fixResult = result && result.ok ? result : null;
+      bp.fixError = result && result.ok === false ? (result.error || '自动修复未完成。') : null;
+      renderBestPhotoDialog();
+      showToast(bp.fixResult ? '已在独立副本上完成修复并生成前后对比。' : bp.fixError, bp.fixResult ? undefined : 'warn');
+      return result;
+    } catch (err) {
+      bp.fixBusy = false;
+      bp.fixError = err && err.message ? err.message : String(err);
+      renderBestPhotoDialog();
+      showToast('一键修失败：' + bp.fixError, 'error');
+      return { ok: false, error: bp.fixError };
+    }
+  }
+
+  async function bestPhotoDeliverKept() {
+    const bp = state.bestPhoto;
+    const kept = bestPhotoKeptItems().slice().sort((a, b) => {
+      const ra = a.entry && a.entry.rank ? a.entry.rank : 999;
+      const rb = b.entry && b.entry.rank ? b.entry.rank : 999;
+      return ra - rb;
+    });
+    const item = kept[0];
+    if (!item) {
+      showToast('请先勾选至少一张要保留的照片。', 'warn');
+      return { ok: false, error: '没有保留照片。' };
+    }
+    const entry = item.entry || {};
+    if (kept.length > 1) {
+      showToast('将处理排名最高的保留照片；其余 ' + (kept.length - 1) + ' 张可用「另存保留照片…」交付。');
+    }
+    const issues = Array.isArray(entry.issues) ? entry.issues : [];
+    const findings = issues.map((issue) => bestPhotoIssueFinding(issue, entry));
+    const QuickFix = window.PhotoStudioQuickFix;
+    const automaticIndex = findings.findIndex((finding) => QuickFix && QuickFix.isAutomatic(finding));
+    if (automaticIndex >= 0) {
+      return await bestPhotoApplyIssue(item.id, automaticIndex);
+    }
+    bp.fixSource = { itemId: item.id, name: item.name, findings };
+    bp.fixResult = null;
+    bp.fixError = null;
+    bp.fixBusy = false;
+    renderBestPhotoDialog();
+    showToast('已列出修复建议；当前问题没有可安全自动执行的一键修。');
+    return { ok: true, manual: true, itemId: item.id, findings };
+  }
+
+  async function bestPhotoExportFix(filePath) {
+    const bp = state.bestPhoto;
+    const QuickFix = window.PhotoStudioQuickFix;
+    if (!QuickFix || !bp.fixResult || !bp.fixResult.ok) return { ok: false, error: '没有可导出的修复结果。' };
+    const exported = await QuickFix.exportResult(bp.fixResult, filePath ? { filePath } : {});
+    if (exported.ok) {
+      bp.fixResult.exportPath = exported.filePath;
+      renderBestPhotoDialog();
+      showToast('已导出修复图：' + exported.name);
+    } else if (!exported.canceled) {
+      showToast('导出失败：' + (exported.error || '未知错误'), 'error');
+    }
+    return exported;
+  }
+
   function updateBestPhotoControls() {
     const bp = state.bestPhoto;
     if (dom.bestPhotoStatus) dom.bestPhotoStatus.textContent = bestPhotoStatusText();
@@ -9250,8 +9526,9 @@
     if (dom.bestPhotoLearn) dom.bestPhotoLearn.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy || Boolean(bp.blindReview);
     if (dom.bestPhotoBlind) dom.bestPhotoBlind.disabled = bp.items.length < 2 || bp.busy || bp.aiBusy || Boolean(bp.blindReview);
     const kept = bestPhotoKeptItems().length;
-    if (dom.bestPhotoOpen) dom.bestPhotoOpen.disabled = kept === 0;
-    if (dom.bestPhotoSave) dom.bestPhotoSave.disabled = kept === 0;
+    if (dom.bestPhotoOpen) dom.bestPhotoOpen.disabled = kept === 0 || bp.fixBusy;
+    if (dom.bestPhotoDeliver) dom.bestPhotoDeliver.disabled = kept === 0 || bp.busy || bp.aiBusy || bp.fixBusy;
+    if (dom.bestPhotoSave) dom.bestPhotoSave.disabled = kept === 0 || bp.fixBusy;
     if (dom.bestPhotoSummary) dom.bestPhotoSummary.textContent = bestPhotoSummaryText();
   }
 
@@ -9263,6 +9540,7 @@
     if (dom.bestPhotoEmpty) dom.bestPhotoEmpty.hidden = items.length > 0 || blind;
     if (dom.bestPhotoGrid) dom.bestPhotoGrid.hidden = items.length === 0 || blind;
     if (dom.bestPhotoBlindPanel) dom.bestPhotoBlindPanel.hidden = !blind;
+    renderBestPhotoFixPanel();
     updateBestPhotoControls();
     if (blind) {
       renderBestPhotoBlind();
@@ -9365,23 +9643,6 @@
     }
   }
 
-  async function bestPhotoAnalyzeItem(payload) {
-    try {
-      const p = payload && typeof payload === 'object' ? payload : {};
-      const img = await loadImage(String(p.dataUrl || ''));
-      const analysis = bestPhotoAnalyzeImage(img);
-      return {
-        ok: true,
-        id: String(p.id != null ? p.id : 'photo-1'),
-        name: String(p.name || 'photo'),
-        path: p.path || null,
-        analysis
-      };
-    } catch (err) {
-      return { ok: false, error: '无法分析照片：' + (err && err.message ? err.message : String(err)) };
-    }
-  }
-
   function bestPhotoRankEntries(payload) {
     try {
       const p = payload && typeof payload === 'object' ? payload : {};
@@ -9442,6 +9703,9 @@
         state.bestPhoto.preset = dom.bestPhotoPreset.value || 'event';
         state.bestPhoto.blindReview = null;
         state.bestPhoto.blindSummary = null;
+        state.bestPhoto.fixSource = null;
+        state.bestPhoto.fixResult = null;
+        state.bestPhoto.fixError = null;
         if (state.bestPhoto.items.length) {
           bestPhotoRank();
           renderBestPhotoDialog();
@@ -9449,8 +9713,34 @@
       });
     }
     if (dom.bestPhotoOpen) dom.bestPhotoOpen.addEventListener('click', () => { openBestPhotoKept(); });
+    if (dom.bestPhotoDeliver) dom.bestPhotoDeliver.addEventListener('click', () => { bestPhotoDeliverKept(); });
     if (dom.bestPhotoSave) dom.bestPhotoSave.addEventListener('click', () => { saveBestPhotoKept(); });
+    if (dom.bestPhotoFixPanel) {
+      dom.bestPhotoFixPanel.addEventListener('click', (event) => {
+        const tutorial = event.target.closest('[data-bp-tutorial]');
+        if (tutorial) { bestPhotoOpenTutorial(tutorial.dataset.bpTutorial); return; }
+        const fix = event.target.closest('[data-bp-fix]');
+        if (fix && state.bestPhoto.fixSource) {
+          bestPhotoApplyIssue(state.bestPhoto.fixSource.itemId, fix.dataset.bpFix);
+          return;
+        }
+        if (event.target.closest('[data-bp-export-fix]')) { bestPhotoExportFix(); return; }
+        if (event.target.closest('[data-bp-close-fix]')) {
+          state.bestPhoto.fixSource = null;
+          state.bestPhoto.fixResult = null;
+          state.bestPhoto.fixError = null;
+          renderBestPhotoDialog();
+        }
+      });
+    }
     if (dom.bestPhotoGrid) {
+      dom.bestPhotoGrid.addEventListener('click', (event) => {
+        const card = event.target.closest('[data-bp-id]');
+        const tutorial = event.target.closest('[data-bp-tutorial]');
+        if (tutorial) { bestPhotoOpenTutorial(tutorial.dataset.bpTutorial); return; }
+        const fix = event.target.closest('[data-bp-fix]');
+        if (fix && card) bestPhotoApplyIssue(card.dataset.bpId, fix.dataset.bpFix);
+      });
       dom.bestPhotoGrid.addEventListener('change', (e) => {
         const box = e.target.closest('[data-bp-keep]');
         if (!box) return;
@@ -9721,7 +10011,7 @@
     state.modal = null;
     state.adjustDialog = null;
     state.textDialog = null;
-    state.bestPhoto = { items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false, aiModel: null, aiScores: null, userTouched: false, preset: 'event', blindReview: null, blindIndex: 0, blindSummary: null, nextId: 1, result: null };
+    state.bestPhoto = { items: [], busy: false, aiBusy: false, aiError: null, aiApplied: false, aiModel: null, aiScores: null, userTouched: false, preset: 'event', blindReview: null, blindIndex: 0, blindSummary: null, fixSource: null, fixResult: null, fixBusy: false, fixError: null, nextId: 1, result: null };
     state.ai.pendingAttachments = [];
     state.ai.sessions = [];
     state.ai.sessionId = null;

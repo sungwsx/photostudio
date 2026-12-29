@@ -10,6 +10,8 @@ The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a 
 >
 > **v1.4.0 — P0/P1/P2 platform**: `js/platform.js` (evidence bundles, permissions, tool discovery, observable batch tasks), `runtime-state.js` (shared task / permission state between the window and MCP), `js/feature-enhancements.js` (candidate / comment / privacy / task / permission workbench), `selection-v2.js` + `learning-loop.js` (selection 2.0 and learn → assess → fix), `workflow-pack.js` (recipe 2.0 / skill packs), and RAW / XMP / generation bridges. The current tree exposes **102 MCP tools**, **51 in-app AI tools** and **18 scene templates** (6 built-in + 11 community + smart text replacement).
 >
+> **Unreleased — selection 2.0 + learn → assess → fix deep-dive**: `selection-v2.js` now parses JPEG EXIF, supplies explicitly non-biometric offline per-face hints and protects HDR / bracket / panorama groups by `sequenceId`; best-photo cards link issues to tutorials and offer safe one-click repair with before / after evidence and delivery export. `tutorials.js` + `feature-tutorials.js` render nine local SVG examples, executable assertions and “try this” documents; `quick-fix.js` runs repairs on flattened copies while keeping motion blur, closed eyes, composition, noise, privacy and severe clipping manual.
+>
 > **1.2.0 — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); at release: 55 MCP tools / 39 in-app tools.
 >
 > **1.3.1 — proxy-aware updater**: `updater.js` now uses an Electron `net.request` adapter in the main process, validates every redirect hop, retries transient API/checksum/asset failures, streams progress and maps TLS/proxy errors to actionable Chinese guidance. Automatic checks download installable updates in the background and only ask to restart after `SHA256SUMS.txt` verification. v1.3.0 and earlier need one manual v1.3.1 install when their old TLS path is affected.
@@ -355,13 +357,13 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
 - Windows build: GitHub Releases `PhotoStudio-1.3.1-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
-- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (54), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_ui_enhancements.mjs` (16), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (36), `node ../tests/e2e_ui_updater.mjs` (29) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (99), `node ../tests/test-tutorials.mjs` (13), `node ../tests/test-ai-reasoning.mjs` (19), `node ../tests/test-platform.mjs` (84), `node ../tests/test-runtime-state.mjs` (35), `node ../tests/test-p1.mjs` (43), `node ../tests/test-interop.mjs` (89), `node ../tests/test-mcp-p2.mjs` (95).
+- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (55), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_ui_enhancements.mjs` (21), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (43), `node ../tests/e2e_ui_updater.mjs` (29) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (99), `node ../tests/test-tutorials.mjs` (18), `node ../tests/test-ai-reasoning.mjs` (19), `node ../tests/test-platform.mjs` (84), `node ../tests/test-runtime-state.mjs` (35), `node ../tests/test-p1.mjs` (61), `node ../tests/test-interop.mjs` (89), `node ../tests/test-mcp-p2.mjs` (95).
 
 ## 12. Self-test
 
 ```bash
-./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 397 checks
-./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 402 checks
+./node_modules/.bin/electron . --selftest                    # 1440×900 layout, 406 checks
+./node_modules/.bin/electron . --selftest --size=1040x615    # compact layout, 411 checks
 ```
 
 `js/selftest.js` exposes `window.__photoStudioSelfTest()`. It uses the real DOM (clicks, synthetic `PointerEvent` / `KeyboardEvent` drags, range/number inputs) and checks state and pixels through `window.PhotoStudioDebug`. Coverage: startup demo document and required `data-testid`s, layout overflow, new-document dialog and validation, all 14 tool shortcuts and their options, every layer operation, brush/eraser/bucket/eyedropper/shapes/text/move, selection modes and clipping, crop, all six adjustments (preview, cancel, apply, scope), prompt rules and toasts, zoom/pan, history depth (21 strokes → 20 undos → 20 redos), project save/open round-trip, PNG/JPG export, drag-and-drop, menus, info dialogs, the compact Layers drawer, the OpenAI Agents SDK Agent harness (fake client: Agent tab + sidebar layout, models/status, offline + Retry, context chip, suggestions, all 15 tools with pixel checks including `add_text` anchor maths, streamed text + step progress, tool-call → renderer execution → tool-result IPC round-trip, tool summaries/details, per-turn Undo checkpoint, old-screenshot stripping, adjustable step budget + max-turns note, error + Retry, Stop keeping applied edits, real approval Allow/Deny paths, compaction, New chat / History, corrupt-storage tolerance, full screen and shortcut), and the attachment + red-box workflow (file-input upload, text file, pending tray remove, unsupported type, attachment catalog, input_image payload, find_red_boxes, replace_red_boxes_with_image, replace_region_with_image, undo, missing attachment error), the built-in tutorials reader (open via `tutorials-dialog`, 6 categories / 9 lessons / full article, plain-text whitelisted references with no links or frames, category filter, lesson switch + last-lesson persistence, full-text search, search × category intersection and empty state, Escape clears a non-empty search before closing), and the minimal/full interface style. The AI checks use a fake client, never the real Magpie gateway.
@@ -372,9 +374,9 @@ Latest results on the build machine:
 
 | Run | Result | Console issues | Network requests |
 | --- | --- | --- | --- |
-| dev, 1440×900 | 397 / 397 passed | 0 | 0 |
-| dev, 1040×615 (compact) | 402 / 402 passed | 0 | 0 |
-| packaged app, 1440×900 | 397 / 397 passed | 0 | 0 |
+| dev, 1440×900 | 406 / 406 passed | 0 | 0 |
+| dev, 1040×615 (compact) | 411 / 411 passed | 0 | 0 |
+| packaged app, 1440×900 | 406 / 406 passed | 0 | 0 |
 
 ## 13. Project layout
 

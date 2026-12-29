@@ -24,17 +24,25 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Local intelligence.** Offline OCR (chi_sim + eng) detection / in-place text replacement / privacy redaction; local subject selection, background removal and replacement; PSD import/export. Everything stays on the machine.
 - **Non-destructive editing.** Adjustment layers, layer masks and layer groups.
 - **25 offline filters.** Filter → Filter Gallery…: thumbnail grid with live preview, 0–100 intensity, current-layer / all-layers scope, or save as a non-destructive filter adjustment layer; `photo_list_filters` / `photo_apply_filter`.
-- **AI best-photo picker 2.0.** Pick 2–30 photos of the same scene with event / portrait / landscape / wildlife / product presets; local scoring of sharpness, directional motion blur, exposure, noise, composition, face / eyes / expression and burst sequence protection; remember keep / reject choices, run a blind calibration pass, or use optional “AI rank” via the local Magpie vision model (falls back to local scores offline); keep the best, open it as a document or save copies.
+- **AI best-photo picker 2.0.** Pick 2–30 photos of the same scene with event / portrait / landscape / wildlife / product presets; local scoring of sharpness, directional motion blur, EXIF exposure, noise, composition, per-face closed-eye / expression hints and burst / HDR / exposure-bracket sequence protection; remember keep / reject choices, run a blind calibration pass, or use optional “AI rank” via the local Magpie vision model (falls back to local scores offline). Issue cards link to matching tutorials, offer safe one-click fixes on an independent copy with before / after scores and pixel changes, and feed a “fix and deliver” PNG export.
 - **Recipes & batch.** 18 scene templates (6 built-in + 11 community), `.psrecipe` v2 recipes, safe validation / approval / snapshot / rollback / receipt, `photo_batch_apply` and a `--batch` CLI.
 - **Verifiable and controllable.** Change evidence bundles can export HTML / JSON / before / after / diff images and roll back; permission modes cover draft / approval / controlled roots / paused; the task center shows progress and can pause, resume, cancel or retry batch tasks.
 - **Review and privacy workbench.** The top-bar Review entry combines candidate comparison, layer comments and AI handoff, EXIF / GPS / XMP / IPTC privacy inspection, batch tasks and shared permissions; privacy copies preserve pixels and ICC while removing metadata.
 - **Chinese-first.** The UI, manual and most docs are in Chinese; this English README is for the international GitHub audience.
 - **Built-in AI assistant.** OpenAI Agents SDK harness + a local Magpie gateway: streaming, tool calls, approval for destructive edits, per-turn undo and context compaction.
 - **Two workspace styles.** Switch between Minimal and Full from the top bar; Minimal keeps the canvas and natural-language AI assistant while hiding Photoshop-style chrome, and Full restores the complete editor.
-- **Built-in photography tutorials.** Nine original Chinese lessons cover exposure, focus, composition, light, colour, portrait, landscape, post-processing and export, searchable and readable in-app without leaving or opening external pages.
-- **Learn → assess → fix.** Each tutorial can analyse the current canvas locally, show sharpness / exposure / composition / noise findings, and generate an editable practice recipe to send to AI for review.
+- **Built-in photography tutorials.** Nine original Chinese lessons cover exposure, focus, composition, light, colour, portrait, landscape, post-processing and export, with local example images, executable assertions and a “try this” entry, searchable and readable in-app without leaving or opening external pages.
+- **Learn → assess → fix.** Each tutorial can analyse the current canvas locally, show sharpness / exposure / composition / noise findings, generate an editable practice recipe and run a safe one-click fix on a copy with before / after comparison. Motion blur, closed eyes, composition and noise are explicitly routed to another frame or manual review instead of a misleading automatic fix.
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
+
+## Unreleased: selection 2.0 deep-dive and learn → assess → fix
+
+- **Selection 2.0 deep-dive:** JPEG capture time, shutter, aperture, ISO and exposure compensation are parsed locally; when no external face facts are supplied, an offline skin-connected-component and luminance heuristic offers up to five per-face closed-eye / expression / quality hints and states clearly that it is not a face-recognition model. Explicit face facts always take precedence. HDR, exposure-bracket and panorama groups are isolated by `sequenceId` and protected as a set.
+- **From score to delivery:** issue cards open the matching tutorial; only safe problems expose one-click repair. Repairs run on a flattened copy so the original pixels stay untouched, and show before / after scores, changed pixels and a PNG export. “Fix and deliver…” opens the kept photo and lands on the same comparison flow.
+- **Tutorial examples and assertions:** all nine lessons ship an original offline SVG example, accessible description and executable `evaluation.assertions`. “Try this” opens the example as a real editable document. The deliberately dark exposure example demonstrates assertion failure → safe repair → unchanged original → export.
+- **Safety boundary:** automatic fixes are limited to verifiable pixel actions such as exposure, shadow recovery and mild defocus. Motion blur, severe highlight clipping, closed eyes, composition, noise, privacy redaction and text / colour tasks with unresolved inputs are never presented as one-click fixes.
+- **Tests:** `tests/test-p1.mjs` **61 / 61**, `tests/test-tutorials.mjs` **18 / 18**, `tests/e2e_best_photo.mjs` **43 / 43**, `tests/e2e_ui_enhancements.mjs` **21 / 21**, `tests/e2e_mcp_v11.mjs` **55 / 55**.
 
 ## v1.4.0 highlights: P0/P1/P2 platform and differentiation
 
@@ -187,16 +195,16 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 
 | Test | Result | What it covers |
 | --- | --- | --- |
-| In-app selftest (1440 / 1040) | **397 / 397** · **402 / 402** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
+| In-app selftest (1440 / 1040) | **406 / 406** · **411 / 411** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
 | Packaged selftest (1.3.1) | **397 / 397** | packaged macOS app (1440×900) |
-| Packaged MCP E2E | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
+| Packaged MCP E2E (1.4.0) | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **31 / 31** | needs local Magpie at `127.0.0.1:3425`; includes thinking-depth levels and per-model persistence |
 | Thinking depth unit tests | **19 / 19** | plain Node: level normalization, `ai:list-models` passthrough, real Agents SDK request body `reasoning_effort` |
 | Upload + red-box E2E | **16 / 16** | real Magpie; fully synthetic sample board + STARFALL replacement print |
 | AI offline path | **4 / 4** | graceful degradation when Magpie is unreachable |
 | MCP stdio E2E | **18 / 18** | original 22-tool flow; no LLM |
-| **MCP v1.1 feature E2E** | **54 / 54** | document model, snapshots/assert/diff, adjustment layers, masks, groups, OCR, background, PSD, recipes/batch, `photo_pick_best` |
+| **MCP v1.1 feature E2E** | **55 / 55** | document model, snapshots/assert/diff, adjustment layers, masks, groups, OCR, background, PSD, recipes/batch, `photo_pick_best`, JPEG EXIF HDR protection |
 | **MCP loopback HTTP E2E** | **8 / 8** | real `--mcp-http` process: initialize / tools/list / tools/call / health |
 | **UI v1.1 E2E** | **14 / 14** | MCP dialog, templates, adjustment checkbox, mask/group buttons, OCR dialog |
 | **Batch CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`, six output sizes verified |
@@ -206,14 +214,14 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **Filter unit** | **49 / 49** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases |
 | **Filter UI E2E** | **48 / 48** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
-| **Best-photo UI E2E** | **36 / 36** | real Electron: multi-select upload, score cards, presets, style learning, blind calibration, keep checkboxes, AI rank (fake Magpie), offline fallback, open as document, save copies |
+| **Best-photo UI E2E** | **43 / 43** | real Electron: multi-select upload, score cards, presets, style learning, blind calibration, face hints, HDR protection, issue → tutorial, one-click repair and comparison, delivery export, AI rank (fake Magpie), offline fallback, open as document, save copies |
 | **Updater unit** | **99 / 99** | plain Node + mock HTTP: semver, asset pick, checksum, proxy-aware fetch, Electron net.request adapter (redirects, streaming, response-body timeout/cancel), merged concurrent checks/downloads and check/download races, up to three retries with backoff, HTTPS redirect rejection, auto-download, idempotent install, spawn timeout, install-preparation failure recovery, discard of in-flight download on skip, skip version, staged install / helper scripts |
 | **Updater UI E2E** | **29 / 29** | real Electron + mock Releases: background auto-download / restart prompt / later + reopen / manual download restore / dev-mode hint / checksum failure refuses install / DMG-only / offline hint / skip / zero renderer network calls |
-| **Tutorial data test** | **13 / 13** | plain Node: categories / depth, exercises and checklists, authoritative https allow-list, offline safety |
+| **Tutorial data test** | **18 / 18** | plain Node: categories / depth, exercises and checklists, nine local examples, executable assertions, authoritative https allow-list, offline safety |
 | **Minimal workspace / tutorial UI E2E** | **21 / 21** | real Electron: style switch and persistence, AI panel, starter prompts, tutorial reader with full-text search, injection escaping and focus trap, 1040×615 fit, zero network requests |
 | **Interface styles UI E2E** | **25 / 25** | real Electron + offline Magpie: full default, minimal actions, guide collapse and 1040×615 chat area, AI expand-state restore, offline local quick-adjust, reload persistence, zero network requests |
 | **Platform unit** | **84 / 84** | evidence bundles, permissions, tool catalog, observable batch tasks, privacy preview, path conflicts and byte guard |
-| **P1 intelligence unit** | **43 / 43** | selection 2.0, blind review, personal style, selection bridge, recipe 2.0, skill packs, learning loop |
+| **P1 intelligence unit** | **61 / 61** | selection 2.0, EXIF, offline face hints, HDR group protection, blind review, personal style, selection bridge, recipe 2.0, skill packs, learning loop, assertion deduplication, one-click-fix safety |
 | **Interop unit** | **89 / 89** | JPEG / PNG EXIF, GPS, XMP and IPTC container scans, stripping, sidecars, hardlink protection and metadata round-trips |
 | **MCP P2 unit** | **95 / 95** | permissions, tasks, recipes, path resolution, RAW / generation bridges, metadata and candidates |
 | **Shared task / permission unit** | **35 / 35** | atomic persistence, task snapshots and controls, permission sync and fail-closed corrupt state |
@@ -222,7 +230,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 # from repo root
 node tests/e2e_photostudio.mjs     # 39
 node tests/e2e_mcp.mjs             # 18
-node tests/e2e_mcp_v11.mjs         # 54
+node tests/e2e_mcp_v11.mjs         # 55
 node tests/e2e_mcp_http.mjs        # 8 (real Electron --mcp-http)
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
@@ -231,15 +239,15 @@ node tests/test-ocr.mjs            # 42
 node tests/test-filters.mjs        # 49 (plain Node, filter engine)
 node tests/e2e_filters.mjs         # 48 (Playwright Electron, filter gallery)
 node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
-node tests/e2e_best_photo.mjs      # 36 (Playwright Electron, best-photo UI)
+node tests/e2e_best_photo.mjs      # 43 (Playwright Electron, best-photo UI)
 node tests/test-platform.mjs       # 84 (P0 platform)
 node tests/test-runtime-state.mjs  # 35 (shared task / permission state)
-node tests/test-p1.mjs             # 43 (P1 intelligence)
+node tests/test-p1.mjs             # 61 (P1 intelligence)
 node tests/test-interop.mjs        # 89 (P2 metadata and privacy)
 node tests/test-mcp-p2.mjs         # 95 (MCP P2 integration)
 node tests/test-updater.mjs        # 99 (plain Node, mock HTTP)
 node tests/e2e_ui_updater.mjs      # 29 (Playwright Electron + mock Releases)
-node tests/test-tutorials.mjs      # 13 (plain Node, tutorial data / safety)
+node tests/test-tutorials.mjs      # 18 (plain Node, tutorial data / examples / assertions / safety)
 node tests/test-ai-reasoning.mjs   # 19 (plain Node, thinking depth / reasoning_effort)
 node tests/e2e_ui_workspace_tutorials.mjs  # 21 (Playwright Electron, workspace + tutorials)
 node tests/e2e_ui_modes.mjs        # 25 (Playwright Electron, minimal / full interface styles)

@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-28T16:00:06.204Z",
-  "passed": 36,
+  "at": "2026-12-28T16:48:53.658Z",
+  "passed": 43,
   "failed": 0,
-  "total": 36,
+  "total": 43,
   "checks": [
     {
       "name": "top bar has a 选最佳 entry with an accessible name",
@@ -52,7 +52,7 @@
     {
       "name": "summary reports 1 kept / 3 discarded and names the recommendation",
       "ok": true,
-      "detail": "推荐保留 #1「sharp.png」（86 分）；已勾选保留 1 张，不保留 3 张"
+      "detail": "推荐保留 #1「sharp.png」（86 分）；已勾选保留 1 张，不保留 3 张 · 检测到 1 组连拍/序列"
     },
     {
       "name": "AI ranking and export actions become enabled once photos are analysed",
@@ -62,7 +62,7 @@
     {
       "name": "ticking a checkbox updates the kept count and summary",
       "ok": true,
-      "detail": "{\"checked\":2,\"summary\":\"推荐保留 #1「sharp.png」（86 分）；已勾选保留 2 张，不保留 2 张\",\"blurKeepClass\":true}"
+      "detail": "{\"checked\":2,\"summary\":\"推荐保留 #1「sharp.png」（86 分）；已勾选保留 2 张，不保留 2 张 · 检测到 1 组连拍/序列\",\"blurKeepClass\":true}"
     },
     {
       "name": "AI 精排 calls Magpie /chat/completions with the model and 4 JPEG thumbnails",
@@ -77,7 +77,7 @@
     {
       "name": "status and summary show the combined local + AI ranking",
       "ok": true,
-      "detail": "{\"status\":\"已分析 4 张 · 本地评分 + AI 精排（fake-vision）\",\"summary\":\"推荐保留 #1「over.png」（82.5 分）；已勾选保留 2 张，不保留 2 张\"}"
+      "detail": "{\"status\":\"已分析 4 张 · 本地评分 + AI 精排（fake-vision）\",\"summary\":\"推荐保留 #1「over.png」（82.5 分）；已勾选保留 2 张，不保留 2 张 · 检测到 1 组连拍/序列\"}"
     },
     {
       "name": "manual keep choices survive the AI re-rank",
@@ -127,7 +127,7 @@
     {
       "name": "blind review reports agreement and calibration disagreements",
       "ok": true,
-      "detail": "盲评完成2 / 4 次判断一致（50%）用分歧样本调整题材预设或个人风格权重，不要直接降低安全阈值over.png · 模型 keep / 你 rejectblur.png · 模型 review / 你 keep应用反馈并返回评分放弃本次盲评"
+      "detail": "盲评完成4 / 4 次判断一致（100%）当前模型判断与盲评一致，可继续积累反馈没有需要校准的分歧样本。应用反馈并返回评分放弃本次盲评"
     },
     {
       "name": "blind feedback returns to the ranked grid without overwriting the original image",
@@ -137,7 +137,7 @@
     {
       "name": "skipped blind candidates are not recorded as an explicit keep or reject",
       "ok": true,
-      "detail": "{\"skipId\":\"bp_4\",\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"before\":{\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"photoId\":\"bp_4\",\"name\":\"corner.png\",\"preset\":\"event\",\"features\":{\"quality\":81.5,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":93.2,\"exposure\":96.7,\"noise\":99},\"decision\":\"reject\",\"at\":\"2026-12-28T16:00:02.406Z\"},\"after\":{\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"photoId\":\"bp_4\",\"name\":\"corner.png"
+      "detail": "{\"skipId\":\"bp_3\",\"key\":\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"before\":{\"key\":\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"photoId\":\"bp_3\",\"name\":\"over.png\",\"preset\":\"event\",\"features\":{\"quality\":67.9,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":93.2,\"exposure\":0,\"noise\":99},\"decision\":\"keep\",\"at\":\"2026-12-28T16:48:48.440Z\"},\"after\":{\"key\":\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"photoId\":\"bp_3\",\"name\":\"over.png\",\"preset\":\"event\""
     },
     {
       "name": "non-image files are ignored and the grid is unchanged",
@@ -148,6 +148,41 @@
       "name": "renderer analyze+rank helpers (used by photo_pick_best) rank the sharp photo first and keep paths",
       "ok": true,
       "detail": "{\"ok\":true,\"bestId\":\"p1\",\"paths\":[\"/x/sharp.png\",\"/x/blur.png\"],\"reasons\":[\"整体质量稳定\",\"没有明显运动模糊\",\"曝光接近目标\",\"噪点控制良好\"]}"
+    },
+    {
+      "name": "UI analysis exposes per-face closed-eye/expression hints with an explicit non-biometric disclaimer",
+      "ok": true,
+      "detail": "{\"addedForFix\":{\"ok\":true,\"added\":4},\"faceCard\":{\"faces\":1,\"summary\":\"逐脸提示 · 1 张\",\"note\":\"本机肤色连通域与明暗启发式提示，不是人脸识别模型；请结合原图人工确认。\",\"issues\":0}}"
+    },
+    {
+      "name": "exposure-bracket/HDR sequences are grouped, protected and kept together by default",
+      "ok": true,
+      "detail": "{\"protectedIds\":[\"bp_3\",\"bp_4\"],\"keptProtected\":[\"bracket-a.png\",\"bracket-b.png\"],\"groups\":[{\"kind\":\"exposure_bracket\",\"protected\":true,\"count\":2}],\"summary\":\"推荐保留 #1「face.png」（79.2 分）；已勾选保留 3 张，不保留 1 张 · 检测到 1 组连拍/序列（保护 1 组 HDR/包围/全景）\"}"
+    },
+    {
+      "name": "selection problems expose a tutorial link and only safe issues get a one-click fix",
+      "ok": true,
+      "detail": "{\"issues\":1,\"fix\":true,\"tutorial\":true,\"manual\":false}"
+    },
+    {
+      "name": "best-photo one-click repair runs on a copy and shows before/after scores and pixel changes",
+      "ok": true,
+      "detail": "{\"result\":{\"code\":\"exposure_dark\",\"diff\":{\"changedPixels\":43200,\"changedRatio\":1,\"meanDelta\":66},\"resolved\":true},\"original\":true,\"copy\":true}"
+    },
+    {
+      "name": "best-photo repaired image exports as a PNG delivery file",
+      "ok": true,
+      "detail": "{\"bestFixExport\":{\"ok\":true,\"filePath\":\"<tmp>\",\"name\":\"best-photo-fix.png\"},\"size\":2984}"
+    },
+    {
+      "name": "修图并交付 opens the kept photo, applies the safe fix on a copy and lands on the comparison result",
+      "ok": true,
+      "detail": "{\"button\":\"修图并交付首选…\",\"activeDoc\":\"dark · 修复副本\",\"docs\":8,\"code\":\"exposure_dark\"}"
+    },
+    {
+      "name": "an issue card opens the matching in-app tutorial with its example and assertions",
+      "ok": true,
+      "detail": "{\"bestHidden\":true,\"tutorialsOpen\":true,\"title\":\"曝光三要素：光圈、快门与 ISO 的平衡\",\"example\":\"assets/tutorials/exposure-triangle.svg\"}"
     },
     {
       "name": "no page errors during the best-photo UI flow",

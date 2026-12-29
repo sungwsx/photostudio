@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-28T16:05:16.368Z",
-  "passed": 54,
+  "at": "2026-12-28T16:51:15.386Z",
+  "passed": 55,
   "failed": 0,
-  "total": 54,
+  "total": 55,
   "checks": [
     {
       "name": "initialize reports serverInfo photostudio 1.4.0",
@@ -15,7 +15,7 @@
       "detail": "count=102"
     },
     {
-      "name": "all 92 tool schemas are object schemas and names are unique",
+      "name": "all 102 tool schemas are object schemas and names are unique",
       "ok": true,
       "detail": ""
     },
@@ -242,12 +242,12 @@
     {
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
-      "detail": "{\"ok\":true,\"task_id\":\"task_1_my7gxmx3\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/alpha_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":721},{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/beta.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/beta_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":639}],\"artifacts\":{\"directory\":"
+      "detail": "{\"ok\":true,\"task_id\":\"task_1_my7ikrkd\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/alpha_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":721},{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/beta.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/beta_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":639}],\"artifacts\":{\"directory\":"
     },
     {
       "name": "photo_pick_best ranks the sharp photo first with reasons and warnings",
       "ok": true,
-      "detail": "{\"ok\":true,\"count\":3,\"preset\":\"event\",\"preset_label\":\"活动\",\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":86,\"reasons\":[\"整体质量稳定\",\"没有明显运动模糊\",\"曝光接近目标\",\"噪点控制良好\"],\"recommendation\":\"keep\",\"protected\":false"
+      "detail": "{\"ok\":true,\"count\":3,\"preset\":\"event\",\"preset_label\":\"活动\",\"best\":{\"id\":\"p3\",\"path\":\"<repo>/tests/out/e2e-v11/pick-best/sharp.png\",\"name\":\"sharp.png\",\"total\":86,\"reasons\":[\"整体质量稳定\",\"没有明显运动模糊\",\"曝光接近目标\",\"噪点控制良好\"],\"recommendation\":\"keep\",\"protected\":false},\"summa"
     },
     {
       "name": "photo_pick_best flags the blurred and over-exposed photos",
@@ -263,6 +263,11 @@
       "name": "photo_pick_best rejects fewer than 2 paths",
       "ok": true,
       "detail": "{\"ok\":false,\"error\":\"photo_pick_best 需要至少 2 个本地图片路径（paths 数组）。\"}"
+    },
+    {
+      "name": "photo_pick_best reads JPEG EXIF and protects an exposure bracket even when ExposureBias is zero",
+      "ok": true,
+      "detail": "{\"groups\":[{\"id\":\"seq_1\",\"kind\":\"hdr\",\"protected\":true,\"ids\":[\"p1\",\"p2\"],\"exposureRangeStops\":3.97,\"advice\":\"保留整个 HDR 组，不要按单张得分淘汰\"}],\"ranking\":[[\"exif-a.jpg\",true,\"sequence_keep\"],[\"exif-b.jpg\",true,\"sequence_keep\"]]}"
     },
     {
       "name": "MCP stdout contained only JSON-RPC lines",
