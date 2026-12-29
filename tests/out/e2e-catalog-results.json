@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T15:59:38.286Z",
+  "at": "2026-12-29T13:38:03.483Z",
   "passed": 19,
   "failed": 0,
   "total": 19,
@@ -22,7 +22,7 @@
     {
       "name": "scan catalog lists 2 images with dimensions",
       "ok": true,
-      "detail": "{\"ok\":true,\"dir\":\"<repo>/tests/out/e2e-catalog/library\",\"count\":2,\"truncated\":false,\"total_bytes\":227,\"skipped\":2,\"items\":[{\"name\":\"one.png\",\"path\":\"<repo>/tests/"
+      "detail": "{\"ok\":true,\"dir\":\"<repo>/tests/out/e2e-catalog/library\",\"count\":2,\"truncated\":false,\"total_bytes\":227,\"skipped\":2,\"items\":[{\"name\":\"one.png\",\"path\":\"<repo>/tests/out/e2e-catalog/"
     },
     {
       "name": "scan catalog skips non-images and reports sizes",
@@ -62,7 +62,7 @@
     {
       "name": "photo_open_image records recent file",
       "ok": true,
-      "detail": "{\"ok\":true,\"action\":\"list\",\"count\":1,\"store\":\"<home> Support/PhotoStudio/recent-files.json\",\"items\":[{\"path\":\"<repo>/tests/out/e2e-catalog/library/one.png\",\"name\":\"on"
+      "detail": "{\"ok\":true,\"action\":\"list\",\"count\":1,\"store\":\"<home> Support/PhotoStudio/recent-files.json\",\"items\":[{\"path\":\"<repo>/tests/out/e2e-catalog/library/one.png\",\"name\":\"one.png\",\""
     },
     {
       "name": "open second image",

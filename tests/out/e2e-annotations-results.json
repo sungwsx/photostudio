@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T15:59:36.800Z",
+  "at": "2026-12-29T13:38:02.145Z",
   "passed": 24,
   "failed": 0,
   "total": 24,
@@ -72,7 +72,7 @@
     {
       "name": "write metadata sidecar",
       "ok": true,
-      "detail": "{\"ok\":true,\"imagePath\":\"<repo>/tests/out/e2e-annotations/annotated.png\",\"path\":\"<repo>/tests/out/e2e-a"
+      "detail": "{\"ok\":true,\"imagePath\":\"<repo>/tests/out/e2e-annotations/annotated.png\",\"path\":\"<repo>/tests/out/e2e-annotations/annot"
     },
     {
       "name": "privacy audit detects metadata risks",
@@ -102,7 +102,7 @@
     {
       "name": "metadata-stripped file exists and no metadata remains",
       "ok": true,
-      "detail": "{\"stripped\":{\"path\":\"<repo>/tests/out/e2e-annotations/fixture-privacy.png\",\"bytes\":3467,\"stripped\":[],\"sha256\":\"f33fa0d46e51056911bdefe3ce38429a55174859142041f7264879fc1d9f434f\"},\"src\":\"none\""
+      "detail": "{\"stripped\":{\"path\":\"<repo>/tests/out/e2e-annotations/fixture-privacy.png\",\"bytes\":3467,\"stripped\":[],\"sha256\":\"f33fa0d46e51056911bdefe3ce38429a55174859142041f7264879fc1d9f434f\"},\"src\":\"none\"}"
     },
     {
       "name": "after-audit has no metadata risks left",

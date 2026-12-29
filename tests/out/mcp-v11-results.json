@@ -1,13 +1,13 @@
 {
-  "at": "2026-12-28T16:51:15.386Z",
+  "at": "2026-12-29T13:36:35.969Z",
   "passed": 55,
   "failed": 0,
   "total": 55,
   "checks": [
     {
-      "name": "initialize reports serverInfo photostudio 1.4.0",
+      "name": "initialize reports serverInfo photostudio 1.5.0",
       "ok": true,
-      "detail": "{\"name\":\"photostudio\",\"version\":\"1.4.0\"}"
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.5.0\"}"
     },
     {
       "name": "tools/list exposes 102 tools including verification, P1/P2 and smart-text additions",
@@ -242,7 +242,7 @@
     {
       "name": "photo_batch_apply processes both inputs and writes 32×32 outputs",
       "ok": true,
-      "detail": "{\"ok\":true,\"task_id\":\"task_1_my7ikrkd\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/alpha_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":721},{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/beta.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/beta_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":639}],\"artifacts\":{\"directory\":"
+      "detail": "{\"ok\":true,\"task_id\":\"task_1_my8r2aff\",\"status\":\"succeeded\",\"total\":2,\"succeeded\":2,\"failed\":0,\"output_dir\":\"<repo>/tests/out/e2e-v11/batch-out\",\"results\":[{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/alpha.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/alpha_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":721},{\"input\":\"<repo>/tests/out/e2e-v11/batch-in/beta.png\",\"output\":\"<repo>/tests/out/e2e-v11/batch-out/beta_sq.png\",\"ok\":true,\"width\":32,\"height\":32,\"bytes\":639}],\"artifacts\":{\"directory\":"
     },
     {
       "name": "photo_pick_best ranks the sharp photo first with reasons and warnings",

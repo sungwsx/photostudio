@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T07:02:25.123Z",
+  "at": "2026-12-29T13:38:32.966Z",
   "passed": 31,
   "failed": 0,
   "total": 31,
@@ -42,12 +42,12 @@
     {
       "name": "AI made real document changes through Agents SDK tool calls",
       "ok": true,
-      "detail": "[{\"name\":\"背景\",\"type\":\"image\"},{\"name\":\"辉光\",\"type\":\"effect\"},{\"name\":\"AURORA\",\"type\":\"text\",\"text\":{\"text\":\"AURORA\",\"x\":475,\"y\":70,\"align\":\"center\",\"fontSize\":150}}]"
+      "detail": "[{\"name\":\"背景\",\"type\":\"image\"},{\"name\":\"辉光\",\"type\":\"effect\"},{\"name\":\"AURORA\",\"type\":\"text\",\"text\":{\"text\":\"AURORA\",\"x\":497,\"y\":70,\"align\":\"center\",\"fontSize\":140}}]"
     },
     {
       "name": "title is centred at document midpoint x=800",
       "ok": true,
-      "detail": "{\"center\":799.9750061035156,\"bounds\":{\"x\":475,\"y\":70,\"w\":649.9500122070312,\"h\":183}}"
+      "detail": "{\"center\":800.3099975585938,\"bounds\":{\"x\":497,\"y\":70,\"w\":606.6199951171875,\"h\":170.79999999999998}}"
     },
     {
       "name": "tool activity rendered in chat",
@@ -57,7 +57,7 @@
     {
       "name": "assistant final reply is present",
       "ok": true,
-      "detail": "已完成：\n\n- **亮度提高**：背景层（背景 / layer_2）整体提亮 +25，图片更明亮通透。\n- **标题**：在画面顶部居中新增白色粗体大字 **AURORA**（150px，Helvetica Neue Bold），位于图像上方（图层「AURORA」，位置 x 475–1125、y 70–253）。\n\n如需要，我还能给标题加一点轻微阴影或描边，让它在明亮背景上更清晰。"
+      "detail": "Done:\n\n- **Brightness +25**: applied a brightness/contrast adjustment (brightness 25, contrast 0) to the background layer 背景 (layer_2) — the glow layer 辉光 keeps its screen blend, so the whole nebula r"
     },
     {
       "name": "context chip follows the new active text layer",
@@ -82,7 +82,7 @@
     {
       "name": "Run settings shows step budget, context usage and model meta",
       "ok": true,
-      "detail": "{\"hidden\":false,\"steps\":\"8\",\"usage\":\"13.2k / 600k · 2%\",\"meta\":\"提供方 workbuddy · 1M 上下文 · 视觉 · 工具\",\"ownedBy\":\"workbuddy\",\"levels\":[\"low\",\"high\",\"max\"],\"depth\":{\"disabled\":false,\"value\":\"\",\"options\":[\"\",\"low\",\"high\",\"max\"]}}"
+      "detail": "{\"hidden\":false,\"steps\":\"8\",\"usage\":\"13.3k / 600k · 2%\",\"meta\":\"提供方 workbuddy · 1M 上下文 · 视觉 · 工具\",\"ownedBy\":\"workbuddy\",\"levels\":[\"low\",\"high\",\"max\"],\"depth\":{\"disabled\":false,\"value\":\"\",\"options\":[\"\",\"low\",\"high\",\"max\"]}}"
     },
     {
       "name": "thinking depth select lists the levels declared by the live gateway for the selected model",

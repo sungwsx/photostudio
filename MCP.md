@@ -1,6 +1,6 @@
 # PhotoStudio MCP server（stdio + loopback HTTP）
 
-2026-12-28 · 基于 1.3.1 的 Unreleased P0/P1/P2 开发版 · 给电脑上的外部 Agent（豆包 Agent 等）调用
+2026-12-29 · PhotoStudio v1.5.0 · 给电脑上的外部 Agent（豆包 Agent 等）调用
 
 ## 结论
 

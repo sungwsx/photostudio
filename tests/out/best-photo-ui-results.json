@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-28T16:48:53.658Z",
+  "at": "2026-12-29T13:37:11.751Z",
   "passed": 43,
   "failed": 0,
   "total": 43,
@@ -127,7 +127,7 @@
     {
       "name": "blind review reports agreement and calibration disagreements",
       "ok": true,
-      "detail": "盲评完成4 / 4 次判断一致（100%）当前模型判断与盲评一致，可继续积累反馈没有需要校准的分歧样本。应用反馈并返回评分放弃本次盲评"
+      "detail": "盲评完成2 / 4 次判断一致（50%）用分歧样本调整题材预设或个人风格权重，不要直接降低安全阈值corner.png · 模型 review / 你 keepsharp.png · 模型 keep / 你 reject应用反馈并返回评分放弃本次盲评"
     },
     {
       "name": "blind feedback returns to the ranked grid without overwriting the original image",
@@ -137,7 +137,7 @@
     {
       "name": "skipped blind candidates are not recorded as an explicit keep or reject",
       "ok": true,
-      "detail": "{\"skipId\":\"bp_3\",\"key\":\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"before\":{\"key\":\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"photoId\":\"bp_3\",\"name\":\"over.png\",\"preset\":\"event\",\"features\":{\"quality\":67.9,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":93.2,\"exposure\":0,\"noise\":99},\"decision\":\"keep\",\"at\":\"2026-12-28T16:48:48.440Z\"},\"after\":{\"key\":\"event|over.png|240x180|0000383030200303|68,70,85,70,93,0,99\",\"photoId\":\"bp_3\",\"name\":\"over.png\",\"preset\":\"event\""
+      "detail": "{\"skipId\":\"bp_2\",\"key\":\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"before\":{\"key\":\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"photoId\":\"bp_2\",\"name\":\"blur.png\",\"preset\":\"event\",\"features\":{\"quality\":62,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":61.8,\"exposure\":98.5,\"noise\":98.1},\"decision\":\"reject\",\"at\":\"2026-12-29T13:37:08.110Z\"},\"after\":{\"key\":\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"photoId\":\"bp_2\",\"name\":\"blur.png\",\"preset\""
     },
     {
       "name": "non-image files are ignored and the grid is unchanged",
@@ -157,7 +157,7 @@
     {
       "name": "exposure-bracket/HDR sequences are grouped, protected and kept together by default",
       "ok": true,
-      "detail": "{\"protectedIds\":[\"bp_3\",\"bp_4\"],\"keptProtected\":[\"bracket-a.png\",\"bracket-b.png\"],\"groups\":[{\"kind\":\"exposure_bracket\",\"protected\":true,\"count\":2}],\"summary\":\"推荐保留 #1「face.png」（79.2 分）；已勾选保留 3 张，不保留 1 张 · 检测到 1 组连拍/序列（保护 1 组 HDR/包围/全景）\"}"
+      "detail": "{\"protectedIds\":[\"bp_3\",\"bp_4\"],\"keptProtected\":[\"bracket-a.png\",\"bracket-b.png\"],\"groups\":[{\"kind\":\"exposure_bracket\",\"protected\":true,\"count\":2}],\"summary\":\"推荐保留 #1「face.png」（79.4 分）；已勾选保留 3 张，不保留 1 张 · 检测到 1 组连拍/序列（保护 1 组 HDR/包围/全景）\"}"
     },
     {
       "name": "selection problems expose a tutorial link and only safe issues get a one-click fix",

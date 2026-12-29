@@ -186,7 +186,7 @@
     {
       "name": "workflow exposes the last created layer to later steps",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"text\",\"tool\":\"photo_add_text\",\"name\":\"photo_add_text\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.595Z\",\"finishedAt\":\"2026-12-28T16:51:34.596Z\",\"args\":{\"text\":\"标题\"},\"result\":{\"ok\":true,\"layer_id\":\"layer-new\"},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"opacity\",\"tool\":\"photo_set_layer_properties\",\"name\":\"photo_set_layer_properties\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.596Z\",\"finishedAt\":\"2026-12-28T16:51:34.597Z\",\"args\":{\"layer_id\":\"l"
+      "detail": "[{\"index\":0,\"id\":\"text\",\"tool\":\"photo_add_text\",\"name\":\"photo_add_text\",\"status\":\"success\",\"startedAt\":\"2026-12-29T13:36:05.078Z\",\"finishedAt\":\"2026-12-29T13:36:05.079Z\",\"args\":{\"text\":\"标题\"},\"result\":{\"ok\":true,\"layer_id\":\"layer-new\"},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"opacity\",\"tool\":\"photo_set_layer_properties\",\"name\":\"photo_set_layer_properties\",\"status\":\"success\",\"startedAt\":\"2026-12-29T13:36:05.079Z\",\"finishedAt\":\"2026-12-29T13:36:05.079Z\",\"args\":{\"layer_id\":\"l"
     },
     {
       "name": "condition evaluator handles safe boolean expressions",
@@ -221,17 +221,17 @@
     {
       "name": "denied tools are blocked before execution",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.610Z\",\"finishedAt\":\"2026-12-28T16:51:34.610Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T16:51:34.610Z\",\"finishedAt\":\"2026-12-28T16:51:34.610Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-29T13:36:05.081Z\",\"finishedAt\":\"2026-12-29T13:36:05.081Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-29T13:36:05.081Z\",\"finishedAt\":\"2026-12-29T13:36:05.081Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
     },
     {
       "name": "approval denial stops the workflow with an explicit error",
       "ok": true,
-      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-28T16:51:34.611Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T16:51:34.620Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
+      "detail": "[{\"index\":0,\"id\":\"snap\",\"tool\":\"photo_snapshot\",\"name\":\"photo_snapshot\",\"status\":\"success\",\"startedAt\":\"2026-12-29T13:36:05.082Z\",\"finishedAt\":\"2026-12-29T13:36:05.082Z\",\"args\":{\"name\":\"before\"},\"result\":{\"ok\":true},\"assertions\":[],\"snapshotId\":null,\"error\":null},{\"index\":1,\"id\":\"export\",\"tool\":\"photo_export_image\",\"name\":\"photo_export_image\",\"status\":\"failed\",\"startedAt\":\"2026-12-29T13:36:05.082Z\",\"finishedAt\":\"2026-12-29T13:36:05.082Z\",\"args\":null,\"result\":null,\"assertions\":[],\"snapshotId\":nul"
     },
     {
       "name": "failed step triggers rollback and does not report success",
       "ok": true,
-      "detail": "{\"id\":\"run_6f5f2774\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-28T16:51:34.620Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-28T16:51:34.620Z\",\"finishedAt\":\"2026-12-28T16:51:34.620Z\",\"args\":{},\"result\":"
+      "detail": "{\"id\":\"run_23d4bc8b\",\"schema\":\"photostudio.workflow-run/v1\",\"recipeId\":null,\"recipeName\":\"失败回滚\",\"startedAt\":\"2026-12-29T13:36:05.082Z\",\"finishedAt\":\"2026-12-29T13:36:05.082Z\",\"status\":\"rolled_back\",\"dryRun\":false,\"validation\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"preflight\":{\"ok\":true,\"errors\":[],\"warnings\":[]},\"steps\":[{\"index\":0,\"id\":\"s1\",\"tool\":\"photo_edit\",\"name\":\"photo_edit\",\"status\":\"failed\",\"startedAt\":\"2026-12-29T13:36:05.082Z\",\"finishedAt\":\"2026-12-29T13:36:05.082Z\",\"args\":{},\"result\":"
     },
     {
       "name": "skill pack exports manifest, recipe, examples, templates and tutorial",
@@ -309,5 +309,5 @@
       "detail": "{\"sharpness\":60,\"composition\":70,\"noise\":80,\"exposureErrorStops\":-1,\"highlightClip\":0,\"shadowClip\":0.2,\"colorCast\":0,\"motionBlurProbability\":0}"
     }
   ],
-  "finishedAt": "2026-12-28T16:51:34.628Z"
+  "finishedAt": "2026-12-29T13:36:05.091Z"
 }

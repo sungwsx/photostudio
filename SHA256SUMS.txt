@@ -1,3 +1,3 @@
-e2464d48ee879f3dea83173c885ee42ecd52f0738d4896cb8ea403d2478a777f  PhotoStudio-1.4.0-mac-x64.dmg
-da394fdc6f82ce741ae01f701fe4451173bcac26c9876422eb48bca505ebcac5  PhotoStudio-1.4.0-mac-x64.zip
-c91a610fee2c8b052bd3552bf5bda702eec3fad370cec67acc93932b3eeff53f  PhotoStudio-1.4.0-win-x64.zip
+6d34e1d7beac75065ae7102bff4c421d22c582b74baa095093a545b3860d9935  PhotoStudio-1.5.0-mac-x64.dmg
+6e4f703af77fb00d9e8ef37224416fc4f8b760d77146aee05d11893753a83534  PhotoStudio-1.5.0-mac-x64.zip
+05d4781cd8158fa6dfca3ff301a05bdd06709c612e55bb76fec7193a3b0061ea  PhotoStudio-1.5.0-win-x64.zip

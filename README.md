@@ -37,7 +37,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **学—评—修。** 教程内可对当前画布做本地分析，给出清晰度 / 曝光 / 构图 / 噪点评分、问题原因与修正建议；安全的问题可在独立副本上一键修并查看前后对比，运动模糊、闭眼、构图与降噪会明确提示换帧或人工复核，练习配方仍可交给 AI 审阅。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
 
-## Unreleased：选片 2.0 深化与学—评—修闭环
+## v1.5.0 新增：选片 2.0 深化与学—评—修闭环
 
 - **选片 2.0 深化**：上传 JPEG 时在本机解析拍摄时间、快门、光圈、ISO 与曝光补偿；未提供外部人脸事实时，用纯离线肤色连通域与明暗启发式给出最多 5 张脸的闭眼 / 表情 / 质量提示，并明确标注「不是人脸识别模型」；显式传入的人脸事实始终优先。HDR / 包围曝光 / 全景组按 `sequenceId` 隔离并默认整组保留，不会因单张分数低而被淘汰。
 - **从评分到交付**：每张照片的问题可跳转到对应教程，只有可安全执行的问题才显示「一键修」；修复在扁平副本上进行，原图与原始文档像素保持不变，并输出前后评分、像素变化与 PNG 导出。保留照片可走「修图并交付首选…」，直接处理排名最高的保留照片并进入修复副本和对比面板。
@@ -172,7 +172,7 @@ cd app && npm run mcp
 | 文字 / 形状 | 独立可编辑文字图层（字体、字号、粗斜体、颜色、对齐）；矩形 / 椭圆形状层 |
 | 文件 | PNG / JPG / WebP 打开；PNG / JPG 导出；`.pstudio` 项目保存 / 另存 / 打开；拖拽打开 |
 | 历史 | 最多 40 步；点击跳转；撤销 / 重做；AI 轮次 checkpoint「撤销本轮」 |
-| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；按模型设定思考深度；50 个工具可用 |
+| 内置 AI | 上传图片 / 文本（最多 6 个）；红框换图；审批；上下文压缩；步数预算；按模型设定思考深度；51 个工具可用 |
 | 可验证编辑 | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`；断言失败可回滚；文档状态含 bbox / text_style |
 | 非破坏编辑 | 调整图层；从选区创建图层蒙版；图层组（显隐 / 折叠 / 分组） |
 | 选最佳照片 | 2–30 张同场景照片评分（清晰度 / 运动模糊 / 曝光 / 噪点 / 构图 / 人脸 / 连拍保护）、题材预设、记住取舍、盲评校准、连拍相似分组、AI 精排（本机 Magpie，离线降级）、保留勾选 / 另存副本 / 打开为文档 |
@@ -187,11 +187,11 @@ cd app && npm run mcp
 
 ### 下载安装包
 
-预编译包在 [GitHub Releases · v1.4.0](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0)（本仓库不提交二进制文件）：
+预编译包在 [GitHub Releases · v1.5.0](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0)（本仓库不提交二进制文件）：
 
-- macOS 13+（Intel x64）：`PhotoStudio-1.4.0-mac-x64.dmg` 或 `...zip`
-- Windows 10/11 x64：`PhotoStudio-1.4.0-win-x64.zip`
-- 旧版仍在 [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0)、[v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)、[v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
+- macOS 13+（Intel x64）：`PhotoStudio-1.5.0-mac-x64.dmg` 或 `...zip`
+- Windows 10/11 x64：`PhotoStudio-1.5.0-win-x64.zip`
+- 旧版仍在 [v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0)、[v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1)、[v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0)、[v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)、[v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
 > Windows 包仍是从 macOS 交叉构建的，但已新增 **Windows CI（`windows.yml`，`windows-latest`）与本机冒烟脚本 `scripts/windows-smoke.ps1`**；首次真机运行结果待补（见 [docs/VERIFICATION-WINDOWS.md](docs/VERIFICATION-WINDOWS.md)）。首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
 
@@ -225,8 +225,10 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
 | 应用内 selftest（1440 / 1040） | **406 / 406** · **411 / 411** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake（含思考深度）+ 更新对话框 + 极简界面 + 教程阅读器（分类 / 切换 / 搜索 / 离线来源 / Esc） |
+| 打包版 selftest（1.5.0） | **406 / 406** | packaged macOS app（1440×900） |
 | 打包版 selftest（1.4.0） | **406 / 406** | packaged macOS app（1440×900） |
 | 打包版 selftest（1.3.1） | **397 / 397** | packaged macOS app（1440×900） |
+| 打包版 MCP E2E（1.5.0） | **18 / 18** · **55 / 55** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | 打包版 MCP E2E（1.4.0） | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
 | 真实 Magpie AI E2E | **31 / 31** | 需要本机 Magpie（`127.0.0.1:3425`）；含思考深度档位与按模型持久化 |
@@ -256,7 +258,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **MCP P2 单测** | **95 / 95** | 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
 | **共享任务 / 权限单测** | **35 / 35** | 原子持久化、任务快照与控制命令、权限同步、损坏状态 fail-closed |
 
-完整 1.4.0 验证记录（测试矩阵、打包校验、发布资产哈希）：[docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md)；完整 1.3.1 验证记录：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
+完整 1.5.0 验证记录（测试矩阵、打包校验、发布资产哈希）：[docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md)；完整 1.4.0 验证记录：[docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md)；完整 1.3.1 验证记录：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
 
 ```bash
 # 从仓库根目录
@@ -309,7 +311,7 @@ app/                  Electron 应用
   js/engine.js        画布 / 图层 / 选区 / 调整 / 历史
   filters.js          25 款纯 JS 离线滤镜（UMD，可在 Node 里 require 单测）
   best-photo.js       选最佳照片评分引擎（纯 JS、离线、可单测）
-  js/app.js           UI 事件 + 50 个 AI 工具 + MCP bridge
+  js/app.js           UI 事件 + 51 个 AI 工具 + MCP bridge
   js/platform.js      P0 证据包、权限、工具发现与可观测任务核心
   js/agent-bridge.js  选区、候选与评论的双向 Agent 桥
   js/feature-enhancements.js 审阅与隐私工作台（候选 / 评论 / 隐私 / 任务 / 权限）
@@ -339,7 +341,7 @@ DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
 AI_DESIGN.md          设计笔记
 DESIGN.md
-docs/                 发布、维护说明、VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0
+docs/                 发布、维护说明、VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0 / 1.5.0
 scripts/              仓库检查脚本
 ```
 
@@ -385,6 +387,7 @@ scripts/              仓库检查脚本
 - [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
 - [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 落地总览与边界
 - [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — 模块与社区模板
+- [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md) — 1.5.0 验证记录（测试矩阵 + 打包 + 资产哈希）
 - [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md) — 1.4.0 验证记录（测试矩阵 + 打包 + 资产哈希）
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 自动更新修复验证证据
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 功能验证证据

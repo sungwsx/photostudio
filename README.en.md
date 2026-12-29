@@ -36,7 +36,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
 
-## Unreleased: selection 2.0 deep-dive and learn → assess → fix
+## v1.5.0 highlights: selection 2.0 deep-dive and learn → assess → fix
 
 - **Selection 2.0 deep-dive:** JPEG capture time, shutter, aperture, ISO and exposure compensation are parsed locally; when no external face facts are supplied, an offline skin-connected-component and luminance heuristic offers up to five per-face closed-eye / expression / quality hints and states clearly that it is not a face-recognition model. Explicit face facts always take precedence. HDR, exposure-bracket and panorama groups are isolated by `sequenceId` and protected as a set.
 - **From score to delivery:** issue cards open the matching tutorial; only safe problems expose one-click repair. Repairs run on a flattened copy so the original pixels stay untouched, and show before / after scores, changed pixels and a PNG export. “Fix and deliver…” opens the kept photo and lands on the same comparison flow.
@@ -143,7 +143,7 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
-| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget, per-model thinking depth; 50 tools available |
+| Built-in AI | image / text attachments (max 6), red-box replacement, approvals, context compaction, step budget, per-model thinking depth; 51 tools available |
 | Verified editing | `photo_snapshot` / `photo_inspect` / `photo_assert` / `photo_diff`; optional rollback; document state with bbox / text_style |
 | Non-destructive | adjustment layers; masks from selection; layer groups |
 | AI best photo | score 2–30 same-scene photos (sharpness / motion blur / exposure / noise / composition / face / sequence protection), subject presets, local style learning, blind calibration, burst-similarity groups, AI ranking (local Magpie, offline fallback), keep-checkboxes / save copies / open as document; `photo_pick_best` |
@@ -158,11 +158,11 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.4.0](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0) (this repo does not commit binaries):
+Prebuilt binaries live on [GitHub Releases · v1.5.0](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.4.0-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.4.0-win-x64.zip`
-- Previous: [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0), [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
+- macOS 13+ (Intel x64): `PhotoStudio-1.5.0-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.5.0-win-x64.zip`
+- Previous: [v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0), [v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1), [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0), [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
 
@@ -196,7 +196,9 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | Test | Result | What it covers |
 | --- | --- | --- |
 | In-app selftest (1440 / 1040) | **406 / 406** · **411 / 411** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
+| Packaged selftest (1.5.0) | **406 / 406** | packaged macOS app (1440×900) |
 | Packaged selftest (1.3.1) | **397 / 397** | packaged macOS app (1440×900) |
+| Packaged MCP E2E (1.5.0) | **18 / 18** · **55 / 55** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | Packaged MCP E2E (1.4.0) | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
 | Real Magpie AI E2E | **31 / 31** | needs local Magpie at `127.0.0.1:3425`; includes thinking-depth levels and per-model persistence |
@@ -260,7 +262,7 @@ node tests/e2e_ai_upload.mjs       # 16, needs Magpie
 cd app && npm run selftest && npm run selftest -- --size=1040x615
 ```
 
-Full 1.3.1 evidence: [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md). Historical feature evidence: [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
+Full 1.5.0 evidence: [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md); 1.4.0 evidence: [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md); 1.3.1 evidence: [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md). Historical feature evidence: [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 Test fixtures are fully synthetic: the sample board has fictional names, prices and numbers; the replacement print is a synthetic STARFALL cover. More details: [tests/README.md](tests/README.md).
 
@@ -276,7 +278,7 @@ app/                  Electron app
   js/engine.js        canvas / layers / selection / adjustments / history
   filters.js          25 pure-JS offline filters (UMD, require-able in Node for unit tests)
   best-photo.js       best-photo scoring engine (plain JS, offline, unit-testable)
-  js/app.js           UI events + 50 AI tools + MCP bridge
+  js/app.js           UI events + 51 AI tools + MCP bridge
   js/platform.js      P0 evidence bundles, permissions, tool discovery and observable tasks
   js/agent-bridge.js  bidirectional selection, candidate and comment bridge
   js/feature-enhancements.js review and privacy workbench (candidates / comments / privacy / tasks / permissions)
@@ -305,7 +307,7 @@ RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
 AI_DESIGN.md / DESIGN.md
-docs/                 publishing notes, VERIFICATION-1.1.md / 1.3.0 / 1.3.1
+docs/                 publishing notes, VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0 / 1.5.0
 scripts/              repo check scripts
 ```
 
@@ -349,6 +351,8 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 implementation overview and boundaries
 - [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — modules and community templates
+- [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md) — 1.5.0 evidence (test matrix, packaging, asset hashes)
+- [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md) — 1.4.0 evidence (test matrix, packaging, asset hashes)
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 updater-fix evidence
 - [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) — 1.3.0 feature evidence
 - [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md) — 1.1.0 evidence

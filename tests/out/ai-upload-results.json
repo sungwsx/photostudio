@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T07:04:38.721Z",
+  "at": "2026-12-29T13:38:46.722Z",
   "passed": 16,
   "failed": 0,
   "total": 16,
@@ -27,12 +27,12 @@
     {
       "name": "agent called replace_red_boxes_with_image successfully (find_red_boxes is optional)",
       "ok": true,
-      "detail": "[{\"tool\":\"find_red_boxes\",\"ok\":\"true\",\"status\":\"done\"},{\"tool\":\"replace_red_boxes_with_image\",\"ok\":\"true\",\"status\":\"done\"},{\"tool\":\"assert\",\"ok\":\"true\",\"status\":\"done\"}]"
+      "detail": "[{\"tool\":\"find_red_boxes\",\"ok\":\"true\",\"status\":\"done\"},{\"tool\":\"replace_red_boxes_with_image\",\"ok\":\"true\",\"status\":\"done\"}]"
     },
     {
       "name": "agent adds one replacement layer and records the AI history step",
       "ok": true,
-      "detail": "{\"layers\":[\"背景\",\"红框图片替换\"],\"hist\":[\"打开图片\",\"AI: 替换红框图片\"],\"histIndex\":1}"
+      "detail": "{\"layers\":[\"背景\",\"红框替换图片\"],\"hist\":[\"打开图片\",\"AI: 替换红框图片\"],\"histIndex\":1}"
     },
     {
       "name": "both red annotation borders are removed",
@@ -57,7 +57,7 @@
     {
       "name": "assistant replies in Chinese and mentions the replacement",
       "ok": true,
-      "detail": "两个红框内的图片都已替换为上传的 STARFALL 图片，并按 `cover` 方式填充，以适应各自的内框尺寸：左侧大图 69×69 像素，右侧小图 41×41 像素。红框外轮廓也已清除，并用采样的白色背景覆盖。替换后的内容位于新图层「红框图片替换」(`layer_6`) 上，原看板图层保持不变，可随时撤销。已校验当前画布没有残留红框。"
+      "detail": "两个红框里的图片都已替换为你上传的 STARFALL 图片，红框描边也一并去掉了：\n\n- 红框 1（大图位，内框 69×69，位置 72,259）\n- 红框 2（小图位，内框 41×41，位置 484,259）\n\n替换后的图片放在新建的“红框替换图片”图层（layer_6）上，并按 cover 方式填充。原有的背景层没有改动，这次编辑可以撤销。"
     },
     {
       "name": "session persists the uploaded attachment metadata",
@@ -67,7 +67,7 @@
     {
       "name": "status returns idle and context reflects the new layer",
       "ok": true,
-      "detail": "Magpie 127.0.0.1:3425 · 本地网关 | 样例看板 · 1333×604 · 红框图片替换 · 截图"
+      "detail": "Magpie 127.0.0.1:3425 · 本地网关 | 样例看板 · 1333×604 · 红框替换图片 · 截图"
     },
     {
       "name": "Undo this turn is offered after the replacement",

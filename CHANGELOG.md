@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [1.5.0] — 2026-12-29
+
+正式发布：[v1.5.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0)。
 
 ### Added
 
