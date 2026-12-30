@@ -2556,10 +2556,7 @@ function createMcpCore(options) {
               if (!checked.ok) throw new Error('步骤断言失败：' + JSON.stringify(checked.checks || []).slice(0, 500));
             }
           }
-          const recipeAssertions = [].concat(
-            Array.isArray(loaded.recipe && loaded.recipe.assert) ? loaded.recipe.assert : [],
-            Array.isArray(loaded.recipe && loaded.recipe.assertions) ? loaded.recipe.assertions : []
-          );
+          const recipeAssertions = Array.isArray(loaded.recipe && loaded.recipe.assertions) ? loaded.recipe.assertions : [];
           if (recipeAssertions.length) {
             const assertion = await runRecipeAssertions(recipeAssertions, {
               vars, steps: [], outputs: []

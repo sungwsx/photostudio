@@ -280,7 +280,7 @@ node tests/test-platform.mjs       # 84（P0 平台）
 node tests/test-runtime-state.mjs  # 35（共享任务 / 权限状态）
 node tests/test-p1.mjs             # 61（P1 智能模块）
 node tests/test-interop.mjs        # 89（P2 元数据与隐私）
-node tests/test-mcp-p2.mjs         # 95（MCP P2 集成）
+node tests/test-mcp-p2.mjs         # 98（MCP P2 集成）
 node tests/test-ocr.mjs            # 42
 node tests/test-psd.mjs            # 134
 node tests/test-updater.mjs        # 99（纯 Node，mock HTTP）

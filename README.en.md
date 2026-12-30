@@ -251,7 +251,7 @@ node tests/test-autosave.mjs       # 16 (plain Node, autosave storage and safety
 node tests/e2e_ui_autosave.mjs     # 21 (Playwright Electron, recovery and close guards)
 node tests/test-p1.mjs             # 61 (P1 intelligence)
 node tests/test-interop.mjs        # 89 (P2 metadata and privacy)
-node tests/test-mcp-p2.mjs         # 95 (MCP P2 integration)
+node tests/test-mcp-p2.mjs         # 98 (MCP P2 integration)
 node tests/test-updater.mjs        # 99 (plain Node, mock HTTP)
 node tests/e2e_ui_updater.mjs      # 29 (Playwright Electron + mock Releases)
 node tests/test-tutorials.mjs      # 18 (plain Node, tutorial data / examples / assertions / safety)

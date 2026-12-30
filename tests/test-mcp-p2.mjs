@@ -210,6 +210,29 @@ async function main() {
   checkEq('通用断言失败触发 rollback', failedRun.rolled_back, true);
   check('rollback 确实调用 photo_restore_snapshot', state.restored);
 
+  const aliasRecipe = {
+    name: 'assert alias workflow',
+    schema_version: 2,
+    steps: [{ id: 'text', tool: 'photo_add_text', args: { text: 'hello' } }],
+    assert: [{ type: 'equals', path: 'steps.0.ok', expected: true }],
+    permissions: { overwrite: false, network: false },
+    report: false
+  };
+  const aliasValidated = await core.callTool('photo_validate_recipe', { recipe: aliasRecipe });
+  check('photo_validate_recipe 接受 assert 别名并归一化为 assertions',
+    aliasValidated.ok === true && Array.isArray(aliasValidated.recipe.assertions) && aliasValidated.recipe.assertions.length === 1,
+    JSON.stringify(aliasValidated));
+  const aliasApplied = await core.callTool('photo_apply_recipe', { recipe: aliasRecipe });
+  check('photo_apply_recipe 支持 assert 别名', aliasApplied.ok === true && aliasApplied.assertions && aliasApplied.assertions.failed === 0,
+    JSON.stringify(aliasApplied));
+  state.restored = false;
+  const aliasFailedRun = await core.callTool('photo_apply_recipe', {
+    recipe: { ...aliasRecipe, assert: [{ type: 'equals', path: 'steps.0.ok', expected: false }] }
+  });
+  check('assert 别名失败会令配方失败并 rollback',
+    aliasFailedRun.ok === false && aliasFailedRun.rolled_back === true && state.restored === true,
+    JSON.stringify(aliasFailedRun));
+
   const existingOut = path.join(tmp, 'existing.png');
   fs.writeFileSync(existingOut, pngBytes);
   const exportCallBefore = state.calls.filter((call) => call.name === 'photo_export_image').length;

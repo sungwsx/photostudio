@@ -28,6 +28,26 @@ PhotoStudio 1.1.0 的 `.psrecipe` / `.json` 配方把一串编辑步骤保存下
   `fit` 为 `cover` / `contain` / `stretch`。没有 `outputs` 时每个输入只导出一次。
 - `vars`：自定义变量。内置变量：`{{stem}}`（输入文件名不含扩展名）、`{{filename}}`、`{{index}}`、`{{output_index}}`、`{{suffix}}`（来自 outputs）、`{{doc_width}}` / `{{doc_height}}`、`{{last_layer_id}}`（上一个返回 layer_id 的步骤）。
 
+## 断言与报告（配方 2.0 字段）
+
+配方可加以下可选字段（`photo_apply_recipe`、`photo_batch_apply` 与 `--batch` 都支持）：
+
+```json
+{
+  "name": "verified-resize",
+  "steps": [ { "tool": "photo_resize_document", "args": { "width": 1080, "height": 1080, "fit": "cover" } } ],
+  "outputs": [ { "suffix": "" } ],
+  "assertions": [ { "type": "size", "width": 1080, "height": 1080 } ],
+  "on_fail": "rollback",
+  "report": true
+}
+```
+
+- `assertions[]`（也接受别名 `assert`，数组或单个对象）：执行完 steps（批量时在按 outputs 缩放之后）运行 `photo_assert` 检查；`type` 与参数同 `photo_assert`（`size` / `pixel` / `region_color` / `no_red_boxes` / `layer_exists` / `layer_count` / `text_contains` / `history_contains`），也可写通用断言（`equals` / `exists` / `contains` / `min` / `max` / `regex` 等，用 `path` 读取 `steps.N.ok`、`outputs` 等上下文）。支持 `{{var}}` 变量替换。
+- `on_fail`：`rollback`（默认；步骤或断言失败自动 `photo_restore_snapshot` 回滚到执行前）/ `stop`（保留已执行步骤）/ `continue`。步骤级也可写 `on_fail`。
+- `report`：默认开启；批量处理在输出目录生成 `batch-report.json` + `batch-report.html`（逐项输入 / 输出 / 状态 / 尺寸 / 修改前后素材）与 `batch-report-assets/`；`report: false` 关闭。已结束的批量任务可用 `photo_batch_report { task_id, directory }` 把报告另写到指定目录。
+- 每次 `photo_apply_recipe` 返回 `assertions`（逐条断言结果）、`report`（`photo_edit_report` 生成的修改证据包）与 `rolled_back`；证据包可用 `photo_export_report` 导出 `report.json` / 自包含 `report.html` / `before.png` / `after.png` / `diff.png`。
+
 ## 命令行批处理
 
 ```bash
@@ -60,11 +80,9 @@ cd app && npm start -- --batch recipes/watermark.json --in ~/Pictures/in --out ~
 | `privacy-redact` | 截图隐私打码 | 本地 OCR 找手机号 / 身份证 / 邮箱 / 长数字并像素化 |
 | `screenshot-title-bar` | 截图标题栏 | 顶部深色标题栏 + 标题文字（`vars.title`） |
 
-另有 11 个社区模板（截图改数字、电商白底 / 主图、证件照、隐私打码、社交卡片、扫描件清理、水印、播客封面、海报标题条等），完整列表与变量见 [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md)。
+其余 11 个社区模板（`community-*`：截图改数字、电商白底 / 主图、证件照、隐私打码、社交卡片、扫描件清理、水印、播客封面、海报标题条等）见 [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md)。
 
 在应用里打开 **文件 → 场景模板与批处理…**，可以看说明并把“编辑步骤”应用到当前文档；多尺寸输出用批处理。应用内执行会先校验配方，按需审批、保存修改前快照，失败时回滚并生成运行回执；不会直接循环执行未校验步骤。
-
-其余 11 个社区模板（`community-*`：电商白底图、证件照、隐私脱敏、播客方图、海报标题条等）见 [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md)。
 
 `smart-replace-text` 示例（批量改展板 / 海报上的同一行字）：
 
@@ -73,8 +91,6 @@ cd app && npm start -- --batch recipes/watermark.json --in ~/Pictures/in --out ~
 ```
 
 步骤为 `photo_replace_text { match: "{{match}}", text: "{{text}}", auto_style: true, keep_layout: true, verify: true }`：`match` 是 OCR 行里的旧文字片段，`text` 是新文字；找不到旧文字或校验失败会返回 `ok:false`（单张失败不影响批处理其它图片）。
-
-在应用里打开 **文件 → 场景模板与批处理…**，可以看说明并把“编辑步骤”应用到当前文档；多尺寸输出用批处理。
 
 ## MCP 用法
 

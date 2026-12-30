@@ -90,7 +90,7 @@
         return next;
       }) : [],
       outputs: Array.isArray(src.outputs) ? src.outputs : [],
-      assertions: Array.isArray(src.assertions) ? src.assertions : [],
+      assertions: Array.isArray(src.assertions) ? src.assertions : (Array.isArray(src.assert) ? src.assert : (isObject(src.assert) ? [src.assert] : [])),
       report: src.report == null ? { enabled: true, includeHtml: true, includeJson: true } : (src.report === false ? { enabled: false } : (isObject(src.report) ? Object.assign({ enabled: true }, src.report) : { enabled: true })),
       on_fail: ON_FAIL.has(src.on_fail) ? src.on_fail : 'rollback'
     });
@@ -155,6 +155,7 @@
       if (output.format != null && !['png', 'jpeg', 'jpg', 'webp', 'tiff'].includes(String(output.format).toLowerCase())) errors.push(prefix + '.format 不受支持。');
     });
     if (recipe.permissions.maxFiles != null && recipe.steps.length > recipe.permissions.maxFiles) errors.push('steps 数量超过 permissions.maxFiles。');
+    if (recipe.assert != null && !Array.isArray(recipe.assert) && !isObject(recipe.assert)) errors.push('assert 必须是数组或对象。');
     const refs = collectVariableRefs({ steps: recipe.steps, outputs: recipe.outputs, assertions: recipe.assertions }, new Set());
     const allowedRuntime = new Set(opts.runtimeVariables || []);
     for (const ref of refs) {

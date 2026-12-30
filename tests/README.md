@@ -88,7 +88,7 @@ OCR 中文 fixture：`fixtures/ocr_sample_zh.png`（1000×420，自造文字“�
 | `node tests/test-runtime-state.mjs` | **35 / 35** | 共享任务 / 权限状态原子持久化、任务控制命令、权限同步、损坏状态 fail-closed |
 | `node tests/test-p1.mjs` | **61 / 61** | 选片 2.0、JPEG EXIF、离线逐脸提示、HDR 组保护、相似阈值、盲评、个人风格、选区桥、配方 2.0、技能包、学习闭环、断言去重、一键修安全边界与自适应曝光 |
 | `node tests/test-interop.mjs` | **89 / 89** | JPEG / PNG EXIF、GPS、XMP、IPTC 容器扫描，剥离、sidecar 硬链接防护与元数据往返 |
-| `node tests/test-mcp-p2.mjs` | **95 / 95** | MCP 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
+| `node tests/test-mcp-p2.mjs` | **98 / 98** | MCP 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
 
 实现总览与边界见 [../docs/P0-P1-P2-IMPLEMENTATION.md](../docs/P0-P1-P2-IMPLEMENTATION.md)。
 

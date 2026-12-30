@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-29T13:36:07.640Z",
-  "passed": 95,
+  "at": "2026-12-30T11:56:16.499Z",
+  "passed": 98,
   "failed": 0,
-  "total": 95,
+  "total": 98,
   "checks": [
     {
       "name": "photo_validate_recipe 接受 v2 配方",
@@ -51,6 +51,21 @@
     },
     {
       "name": "rollback 确实调用 photo_restore_snapshot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_validate_recipe 接受 assert 别名并归一化为 assertions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "photo_apply_recipe 支持 assert 别名",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "assert 别名失败会令配方失败并 rollback",
       "ok": true,
       "detail": ""
     },
