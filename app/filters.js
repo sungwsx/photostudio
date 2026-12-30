@@ -12,7 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
 
   const CATEGORIES = [
     { id: 'classic', name: '经典' },
@@ -607,29 +607,258 @@
     { id: 'negative', name: '负片', en: 'Negative', category: 'fx', defaultIntensity: 100, description: 'RGB 反相，底片效果。', fn: fxNegative }
   ];
 
+  /* ------------------------------------------------------------------ */
+  /* Imported .cube LUTs (1D / 3D) — offline, deterministic              */
+  /* ------------------------------------------------------------------ */
+
+  const LUTS = new Map();
+  const MAX_LUT_TEXT = 16 * 1024 * 1024;
+  const MAX_LUT_3D_SIZE = 129;
+  const MAX_LUT_1D_SIZE = 65536;
+
+  function lutShortHash(value) {
+    const s = String(value == null ? '' : value);
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36).slice(0, 6);
+  }
+
+  // Stable slug for a LUT id ("lut:<slug>"). ASCII letters/digits survive; other names get a short hash.
+  function lutSlug(value) {
+    const raw = String(value == null ? '' : value).trim().replace(/\.cube$/i, '');
+    let slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    if (!slug) slug = 'lut-' + lutShortHash(raw || 'cube');
+    return slug;
+  }
+
+  // Parses the Adobe .cube text format (TITLE, LUT_3D_SIZE / LUT_1D_SIZE, DOMAIN_MIN / DOMAIN_MAX,
+  // LUT_3D_INPUT_RANGE / LUT_1D_INPUT_RANGE, # comments). Data rows are "r g b" floats.
+  // 3D ordering follows the spec: red changes fastest, then green, then blue.
+  function parseCube(text) {
+    if (typeof text !== 'string') throw new Error('.cube LUT 必须是文本内容。');
+    if (text.length > MAX_LUT_TEXT) throw new Error('.cube LUT 文件过大（上限 16 MB）。');
+    if (!text.trim()) throw new Error('.cube LUT 文件为空。');
+    const lines = text.split(/\r\n|\n|\r/);
+    let title = '';
+    let type = null;
+    let size = 0;
+    let domainMin = [0, 0, 0];
+    let domainMax = [1, 1, 1];
+    const values = [];
+    let contentLines = 0;
+    const num = (tok) => {
+      const n = Number(tok);
+      if (!Number.isFinite(n)) throw new Error('无效的数字：' + JSON.stringify(tok));
+      return n;
+    };
+    for (let li = 0; li < lines.length; li++) {
+      let line = lines[li];
+      const hash = line.indexOf('#');
+      if (hash >= 0) line = line.slice(0, hash);
+      line = line.trim();
+      if (!line) continue;
+      contentLines++;
+      const parts = line.split(/\s+/);
+      const key = parts[0].toUpperCase();
+      if (key === 'TITLE') {
+        let rest = line.slice(parts[0].length).trim();
+        if (rest.length >= 2 && rest[0] === '"' && rest[rest.length - 1] === '"') rest = rest.slice(1, -1);
+        title = rest.slice(0, 120);
+      } else if (key === 'LUT_3D_SIZE' || key === 'LUT_1D_SIZE') {
+        if (type) throw new Error('LUT 只能声明一次 LUT_3D_SIZE 或 LUT_1D_SIZE。');
+        const want = key === 'LUT_3D_SIZE' ? '3d' : '1d';
+        const max = want === '3d' ? MAX_LUT_3D_SIZE : MAX_LUT_1D_SIZE;
+        const n = Number(parts[1]);
+        if (!Number.isInteger(n) || n < 2 || n > max) throw new Error(key + ' 必须是 2..' + max + ' 的整数（收到 ' + (parts[1] || '空') + '）。');
+        type = want;
+        size = n;
+      } else if (key === 'DOMAIN_MIN' || key === 'DOMAIN_MAX') {
+        if (parts.length < 4) throw new Error(key + ' 需要 3 个数字。');
+        const v = [num(parts[1]), num(parts[2]), num(parts[3])];
+        if (key === 'DOMAIN_MIN') domainMin = v; else domainMax = v;
+      } else if (key === 'LUT_3D_INPUT_RANGE' || key === 'LUT_1D_INPUT_RANGE') {
+        if (parts.length < 3) throw new Error(key + ' 需要 2 个数字。');
+        const lo = num(parts[1]);
+        const hi = num(parts[2]);
+        if (!(hi > lo)) throw new Error(key + ' 上限必须大于下限。');
+        domainMin = [lo, lo, lo];
+        domainMax = [hi, hi, hi];
+      } else if (/^[+-]?(\d|\.\d)/.test(parts[0])) {
+        if (parts.length !== 3) throw new Error('第 ' + (li + 1) + ' 行应为 3 个数字（RGB）。');
+        values.push(num(parts[0]), num(parts[1]), num(parts[2]));
+      } else {
+        throw new Error('无法识别的 .cube 指令：' + parts[0]);
+      }
+    }
+    if (!contentLines) throw new Error('.cube LUT 文件为空。');
+    if (!type) throw new Error('缺少 LUT_3D_SIZE 或 LUT_1D_SIZE。');
+    for (let c = 0; c < 3; c++) {
+      if (!(domainMax[c] > domainMin[c])) throw new Error('DOMAIN_MAX 必须大于 DOMAIN_MIN。');
+    }
+    const rows = type === '3d' ? size * size * size : size;
+    if (values.length !== rows * 3) {
+      throw new Error('LUT 数据行数不匹配：需要 ' + rows + ' 行，实际 ' + (values.length / 3) + ' 行。');
+    }
+    const data = new Float32Array(values.length);
+    for (let i = 0; i < values.length; i++) data[i] = values[i];
+    return { title, type, size, domainMin, domainMax, data };
+  }
+
+  function applyLutRaw(src, w, h, lut) {
+    const out = new Uint8ClampedArray(src.length);
+    const { type, size, data } = lut;
+    const dmin = lut.domainMin;
+    const span = [lut.domainMax[0] - dmin[0], lut.domainMax[1] - dmin[1], lut.domainMax[2] - dmin[2]];
+    const n = size;
+    const last = n - 1;
+    const toOut = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
+    if (type === '3d') {
+      for (let i = 0; i < src.length; i += 4) {
+        const a = src[i + 3];
+        if (a === 0) continue;
+        let r = (src[i] / 255 - dmin[0]) / span[0];
+        let g = (src[i + 1] / 255 - dmin[1]) / span[1];
+        let b = (src[i + 2] / 255 - dmin[2]) / span[2];
+        r = r < 0 ? 0 : r > 1 ? 1 : r;
+        g = g < 0 ? 0 : g > 1 ? 1 : g;
+        b = b < 0 ? 0 : b > 1 ? 1 : b;
+        const fr = r * last, fg = g * last, fb = b * last;
+        const ir0 = Math.floor(fr), ig0 = Math.floor(fg), ib0 = Math.floor(fb);
+        const ir1 = ir0 >= last ? last : ir0 + 1;
+        const ig1 = ig0 >= last ? last : ig0 + 1;
+        const ib1 = ib0 >= last ? last : ib0 + 1;
+        const tr = fr - ir0, tg = fg - ig0, tb = fb - ib0;
+        const row00 = (ib0 * n + ig0) * n;
+        const row10 = (ib0 * n + ig1) * n;
+        const row01 = (ib1 * n + ig0) * n;
+        const row11 = (ib1 * n + ig1) * n;
+        for (let c = 0; c < 3; c++) {
+          const c000 = data[(row00 + ir0) * 3 + c];
+          const c100 = data[(row00 + ir1) * 3 + c];
+          const c010 = data[(row10 + ir0) * 3 + c];
+          const c110 = data[(row10 + ir1) * 3 + c];
+          const c001 = data[(row01 + ir0) * 3 + c];
+          const c101 = data[(row01 + ir1) * 3 + c];
+          const c011 = data[(row11 + ir0) * 3 + c];
+          const c111 = data[(row11 + ir1) * 3 + c];
+          const c00 = c000 + (c100 - c000) * tr;
+          const c10 = c010 + (c110 - c010) * tr;
+          const c01 = c001 + (c101 - c001) * tr;
+          const c11 = c011 + (c111 - c011) * tr;
+          const c0 = c00 + (c10 - c00) * tg;
+          const c1 = c01 + (c11 - c01) * tg;
+          out[i + c] = toOut(c0 + (c1 - c0) * tb);
+        }
+        out[i + 3] = a;
+      }
+    } else {
+      for (let i = 0; i < src.length; i += 4) {
+        const a = src[i + 3];
+        if (a === 0) continue;
+        for (let c = 0; c < 3; c++) {
+          let t = (src[i + c] / 255 - dmin[c]) / span[c];
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const f = t * last;
+          const i0 = Math.floor(f);
+          const i1 = i0 >= last ? last : i0 + 1;
+          const w1 = f - i0;
+          const v = data[i0 * 3 + c] + (data[i1 * 3 + c] - data[i0 * 3 + c]) * w1;
+          out[i + c] = toOut(v);
+        }
+        out[i + 3] = a;
+      }
+    }
+    return out;
+  }
+
+  // Registers (or replaces) an imported LUT from raw .cube text. Returns its public info.
+  function registerLut(input) {
+    if (!input || typeof input !== 'object') throw new Error('registerLut 需要 { id?, name?, cube }。');
+    const cubeText = input.cube != null ? input.cube : input.text;
+    const parsed = parseCube(cubeText);
+    const displayName = String(input.name || parsed.title || '').trim().slice(0, 60) || '导入的 LUT';
+    const id = 'lut:' + lutSlug(String(input.id || displayName).replace(/^lut:/i, ''));
+    const def = {
+      id,
+      name: displayName,
+      en: String(input.en || 'LUT').trim().slice(0, 60) || 'LUT',
+      category: 'lut',
+      defaultIntensity: 100,
+      description: String(input.description || '').trim().slice(0, 240) ||
+        ('导入的 .cube LUT（' + (parsed.type === '3d' ? parsed.size + '³ 3D' : parsed.size + ' 点 1D') + ' · 离线本地）'),
+      heavy: true,
+      imported: true,
+      lut: parsed,
+      fn: function (src, w, h, d) { return applyLutRaw(src, w, h, d.lut); }
+    };
+    LUTS.set(id, def);
+    return publicInfo(def);
+  }
+
+  function resolveLutId(query) {
+    if (query == null) return null;
+    const raw = String(query).trim().toLowerCase();
+    if (!raw) return null;
+    if (LUTS.has(raw)) return raw;
+    if (raw.startsWith('lut:')) {
+      const id = 'lut:' + lutSlug(raw.slice(4));
+      if (LUTS.has(id)) return id;
+    }
+    const slugId = 'lut:' + lutSlug(raw);
+    for (const def of LUTS.values()) {
+      if (def.id === slugId || def.name.toLowerCase() === raw || def.en.toLowerCase() === raw) return def.id;
+    }
+    return null;
+  }
+
+  function unregisterLut(query) {
+    const id = resolveLutId(query);
+    if (!id) return null;
+    const def = LUTS.get(id);
+    LUTS.delete(id);
+    return publicInfo(def);
+  }
+
+  function listLuts() {
+    return Array.from(LUTS.values()).map(publicInfo);
+  }
+
+  function clearLuts() {
+    LUTS.clear();
+  }
+
   const BY_ID = new Map(FILTERS.map((f) => [f.id, f]));
   const CATEGORY_NAME = new Map(CATEGORIES.map((c) => [c.id, c.name]));
 
   function publicInfo(def) {
-    return {
+    const info = {
       id: def.id, name: def.name, en: def.en, category: def.category,
-      category_name: CATEGORY_NAME.get(def.category) || def.category,
+      category_name: CATEGORY_NAME.get(def.category) || (def.category === 'lut' ? 'LUT' : def.category),
       description: def.description, default_intensity: def.defaultIntensity,
       heavy: Boolean(def.heavy)
     };
+    if (def.imported) {
+      info.imported = true;
+      info.lut = { type: def.lut.type, size: def.lut.size, title: def.lut.title || '' };
+    }
+    return info;
   }
 
   function list() {
-    return FILTERS.map(publicInfo);
+    return FILTERS.map(publicInfo).concat(Array.from(LUTS.values()).map(publicInfo));
   }
 
   function get(id) {
-    const def = BY_ID.get(String(id == null ? '' : id).trim().toLowerCase());
-    return def ? publicInfo(def) : null;
+    const raw = String(id == null ? '' : id).trim().toLowerCase();
+    const def = BY_ID.get(raw) || LUTS.get(raw);
+    if (def) return publicInfo(def);
+    const lutId = resolveLutId(id);
+    return lutId ? publicInfo(LUTS.get(lutId)) : null;
   }
 
-  // Accepts an id ("teal-orange"), English name ("Teal & Orange"), Chinese name ("青橙")
-  // or a loose spelling ("teal orange", "TEAL_ORANGE"). Returns the canonical id or null.
+  // Accepts an id ("teal-orange"), English name ("Teal & Orange"), Chinese name ("青橙"),
+  // a loose spelling ("teal orange", "TEAL_ORANGE"), or an imported LUT id/name.
+  // Returns the canonical id or null.
   function resolve(query) {
     if (query == null) return null;
     const raw = String(query).trim().toLowerCase();
@@ -641,7 +870,7 @@
       if (def.name.toLowerCase() === raw) return def.id;
       if (norm(def.en) === key || norm(def.id) === key) return def.id;
     }
-    return null;
+    return resolveLutId(query);
   }
 
   /* ------------------------------------------------------------------ */
@@ -655,8 +884,9 @@
     if (!imageData || !imageData.data || !imageData.width || !imageData.height) {
       throw new Error('applyToImageData 需要 {data, width, height} 图像数据。');
     }
-    const def = BY_ID.get(String(id == null ? '' : id).trim().toLowerCase());
-    if (!def) throw new Error('未知滤镜：' + JSON.stringify(id) + '。可用：' + FILTERS.map((f) => f.id).join(', '));
+    const rawId = String(id == null ? '' : id).trim().toLowerCase();
+    const def = BY_ID.get(rawId) || LUTS.get(rawId);
+    if (!def) throw new Error('未知滤镜：' + JSON.stringify(id) + '。可用：' + FILTERS.concat(Array.from(LUTS.values())).map((f) => f.id).join(', '));
     const w = imageData.width | 0, h = imageData.height | 0;
     const src = imageData.data;
     if (src.length < w * h * 4) throw new Error('图像数据长度与宽高不匹配。');
@@ -701,6 +931,16 @@
     get,
     resolve,
     applyToImageData,
-    applyToCanvas
+    applyToCanvas,
+    // Imported .cube LUTs (1D/3D). Not part of the built-in FILTERS/CATEGORIES lists.
+    LUT_CATEGORY: { id: 'lut', name: 'LUT' },
+    MAX_LUT_TEXT,
+    lutSlug,
+    parseCube,
+    registerLut,
+    unregisterLut,
+    listLuts,
+    clearLuts,
+    resolveLutId
   };
 });

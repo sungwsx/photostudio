@@ -5,7 +5,9 @@
  * 覆盖：注册表完整性（分类 / 元数据 / list / get / resolve）、25 个滤镜逐一验证
  *       「100 强度真实改变像素」「0 强度 = 原图逐字节相等」「50 强度介于两者之间」
  *       「确定性（同进程重复 + 独立子进程）」「alpha 保留」「不修改输入」「强度越界钳制」
- *       「未知 id / 非法强度报错」、极小图边界（1×1、3×2）、若干滤镜的数学性质。
+ *       「未知 id / 非法强度报错」、极小图边界（1×1、3×2）、若干滤镜的数学性质、
+ *       `.cube` LUT 解析（1D/3D、DOMAIN、错误输入）、注册/解析/应用（三线性插值、
+ *       强度混合、alpha、确定性）、移除/清空。
  * 产物：tests/out/filters/（input.png、<filter>.png、results.json）。
  */
 import fs from 'node:fs';
@@ -337,6 +339,113 @@ for (const f of all) {
 }
 check('all 25 filter outputs were written to tests/out/filters/*.png and decode back', pngOk, pngDetail);
 check('input.png decodes to the synthetic source', (() => { const dec = PNG.sync.read(fs.readFileSync(path.join(outDir, 'input.png'))); return dec.width === 96 && dec.height === 64 && dec.data[0] === base.data[0] && dec.data[1] === base.data[1] && dec.data[2] === base.data[2]; })());
+
+/* ------------------------------------------------------------------ */
+/* 8. Imported .cube LUTs (1D / 3D)                                    */
+/* ------------------------------------------------------------------ */
+
+section('.cube LUT parsing / registry / application');
+function cube3d(n, fn, header = '') {
+  let s = header + 'LUT_3D_SIZE ' + n + '\n';
+  for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) {
+    const v = fn(r / (n - 1), g / (n - 1), b / (n - 1));
+    s += v[0] + ' ' + v[1] + ' ' + v[2] + '\n';
+  }
+  return s;
+}
+function cube1d(rows, header = '') {
+  return header + rows.map((v) => v.join(' ')).join('\n') + '\n';
+}
+const throwsRe = (fn, re) => { try { fn(); return false; } catch (e) { return re.test(e.message); } };
+
+const id3 = cube3d(3, (r, g, b) => [r, g, b], '# identity 3D\nTITLE "Identity 3"\n');
+const p3 = F.parseCube(id3);
+check('parseCube reads a 3D LUT (TITLE, size, defaults)', p3.type === '3d' && p3.size === 3 && p3.title === 'Identity 3' && p3.data.length === 27 * 3 && p3.domainMin.join() === '0,0,0' && p3.domainMax.join() === '1,1,1');
+const p1 = F.parseCube('TITLE "Swap 1D"\nLUT_1D_SIZE 4\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n0 0 0\n0.25 0.5 0.75\n0.5 0.5 0.5\n1 1 1\n');
+check('parseCube reads a 1D LUT with DOMAIN lines', p1.type === '1d' && p1.size === 4 && p1.data.length === 12 && p1.title === 'Swap 1D');
+const pRange = F.parseCube('LUT_3D_INPUT_RANGE 0 0.5\n' + cube3d(2, (r, g, b) => [r, g, b]));
+check('LUT_3D_INPUT_RANGE sets DOMAIN_MIN/MAX', pRange.domainMin.join() === '0,0,0' && pRange.domainMax.join() === '0.5,0.5,0.5');
+
+check('parseCube rejects empty text', throwsRe(() => F.parseCube('   \n# only a comment\n'), /为空/));
+check('parseCube rejects a missing size', throwsRe(() => F.parseCube('0 0 0\n1 1 1\n'), /缺少 LUT_3D_SIZE/));
+check('parseCube rejects invalid sizes', throwsRe(() => F.parseCube('LUT_3D_SIZE 1\n0 0 0\n'), /2\.\.129/) && throwsRe(() => F.parseCube('LUT_3D_SIZE 200\n0 0 0\n'), /2\.\.129/) && throwsRe(() => F.parseCube('LUT_1D_SIZE 1\n0 0 0\n'), /2\.\.65536/));
+check('parseCube rejects duplicate size declarations', throwsRe(() => F.parseCube('LUT_3D_SIZE 2\n' + cube3d(2, (r, g, b) => [r, g, b])), /只能声明一次/));
+check('parseCube rejects a wrong data row count', throwsRe(() => F.parseCube('LUT_3D_SIZE 2\n0 0 0\n1 1 1\n'), /行数不匹配：需要 8 行，实际 2 行/));
+check('parseCube rejects non-numeric and short data rows', throwsRe(() => F.parseCube('LUT_1D_SIZE 2\n0 0 abc\n1 1 1\n'), /无效的数字/) && throwsRe(() => F.parseCube('LUT_1D_SIZE 2\n0 0\n1 1 1\n'), /3 个数字/));
+check('parseCube rejects unknown directives and bad domains', throwsRe(() => F.parseCube('LUT_1D_SIZE 2\nFOO 1\n0 0 0\n1 1 1\n'), /无法识别的/) && throwsRe(() => F.parseCube('LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 0 0 0\n0 0 0\n1 1 1\n'), /DOMAIN_MAX/) && throwsRe(() => F.parseCube('LUT_1D_SIZE 2\nLUT_1D_INPUT_RANGE 1 0\n0 0 0\n1 1 1\n'), /上限必须大于下限/));
+
+const idInfo = F.registerLut({ name: 'Identity 3D', cube: id3 });
+check('registerLut returns public metadata without pixel data', idInfo.id === 'lut:identity-3d' && idInfo.imported === true && idInfo.category === 'lut' && idInfo.category_name === 'LUT' && idInfo.heavy === true && idInfo.default_intensity === 100 && idInfo.lut.type === '3d' && idInfo.lut.size === 3 && idInfo.lut.title === 'Identity 3' && !('data' in idInfo) && !('fn' in idInfo) && !('lut' in idInfo && idInfo.lut.data), JSON.stringify(idInfo));
+check('list() includes imported LUTs while FILTERS/CATEGORIES stay built-in', F.list().length === all.length + 1 && F.FILTERS.length === all.length && F.CATEGORIES.length === 5 && F.listLuts().length === 1 && F.list().some((f) => f.id === 'lut:identity-3d'));
+check('get()/resolve() find imported LUTs by id, slug and name', F.get('lut:identity-3d').name === 'Identity 3D' && F.get('lut:identity-3d').imported === true && F.get('Identity 3D').id === 'lut:identity-3d' && F.resolve('lut:identity-3d') === 'lut:identity-3d' && F.resolve('Identity 3D') === 'lut:identity-3d' && F.resolve('LUT:Identity-3D') === 'lut:identity-3d' && F.resolveLutId('identity 3d') === 'lut:identity-3d' && F.resolveLutId('nope') === null);
+
+const id3Out = F.applyToImageData(base, 'lut:identity-3d', 100);
+check('3D identity LUT (size 3) reproduces the source exactly', bytesEqual(id3Out.data, base.data) && id3Out.data !== base.data);
+const id2 = F.registerLut({ name: 'Identity 2D', cube: cube3d(2, (r, g, b) => [r, g, b]) });
+check('3D identity LUT (size 2) reproduces the source exactly', bytesEqual(F.applyToImageData(base, id2.id, 100).data, base.data));
+
+const swap = F.registerLut({ name: 'Channel Swap', cube: cube3d(2, (r, g, b) => [b, r, g]) });
+const swapOut = F.applyToImageData(base, swap.id, 100);
+check('3D LUT maps channels as specified (r,g,b → b,r,g)', (() => { for (let i = 0; i < base.data.length; i += 4) { if (base.data[i + 3] === 0) continue; if (swapOut.data[i] !== base.data[i + 2] || swapOut.data[i + 1] !== base.data[i] || swapOut.data[i + 2] !== base.data[i + 1]) return false; } return true; })());
+
+const red = F.registerLut({ name: 'Solid Red', cube: cube3d(2, () => [1, 0, 0]) });
+const redOut = F.applyToImageData(base, red.id, 100);
+check('constant LUT paints every opaque pixel (alpha preserved)', (() => { for (let i = 0; i < redOut.data.length; i += 4) { if (base.data[i + 3] === 0) continue; if (redOut.data[i] !== 255 || redOut.data[i + 1] !== 0 || redOut.data[i + 2] !== 0 || redOut.data[i + 3] !== base.data[i + 3]) return false; } return true; })());
+
+const clampLut = F.registerLut({ name: 'Clamp Test', cube: cube3d(2, () => [-1, 2, 0.5]) });
+const clampPx = px(F.applyToImageData(solid(10, 20, 30), clampLut.id, 100), 2, 2);
+check('LUT outputs are clamped to 0..1 (→ 0..255)', clampPx[0] === 0 && clampPx[1] === 255 && clampPx[2] === 128 && clampPx[3] === 255, JSON.stringify(clampPx));
+
+// 3D trilinear interpolation: a non-linear function sampled at size 2 still interpolates smoothly.
+const lin = F.registerLut({ name: 'Scale Half', cube: cube3d(2, (r, g, b) => [r * 0.5, g * 0.5, b * 0.5]) });
+const linPx = px(F.applyToImageData(solid(200, 100, 50), lin.id, 100), 1, 1);
+check('3D LUT interpolation scales channels (200,100,50 → 100,50,25)', linPx[0] === 100 && linPx[1] === 50 && linPx[2] === 25, JSON.stringify(linPx));
+
+const inv1d = F.registerLut({ name: 'Invert 1D', cube: cube1d([[1, 1, 1], [0, 0, 0]], 'LUT_1D_SIZE 2\n') });
+const invOut = F.applyToImageData(base, inv1d.id, 100);
+check('1D LUT inverts RGB exactly (255 - v) and keeps alpha', (() => { for (let i = 0; i < base.data.length; i += 4) { if (invOut.data[i + 3] !== base.data[i + 3]) return false; if (base.data[i + 3] === 0) continue; if (invOut.data[i] !== 255 - base.data[i] || invOut.data[i + 1] !== 255 - base.data[i + 1] || invOut.data[i + 2] !== 255 - base.data[i + 2]) return false; } return true; })());
+const mid1d = F.registerLut({ name: 'Mid 1D', cube: cube1d([[0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1]], 'LUT_1D_SIZE 3\n') });
+const midPx = px(F.applyToImageData(solid(64, 128, 192), mid1d.id, 100), 1, 1);
+check('1D LUT linearly interpolates between entries', midPx[0] === 64 && midPx[1] === 128 && midPx[2] === 192, JSON.stringify(midPx));
+
+const dom = F.registerLut({ name: 'Domain Half', cube: 'DOMAIN_MIN 0 0 0\nDOMAIN_MAX 0.5 0.5 0.5\n' + cube3d(2, (r, g, b) => [r, g, b]) });
+const domPx = px(F.applyToImageData(solid(64, 255, 128), dom.id, 100), 1, 1);
+check('DOMAIN_MIN/MAX remap and clamp input values', domPx[0] === 128 && domPx[1] === 255 && domPx[2] === 255, JSON.stringify(domPx));
+
+// intensity blending + alpha + immutability + determinism
+const srcSnap = new Uint8ClampedArray(base.data);
+const swapHalf = F.applyToImageData(base, swap.id, 50);
+const swapFull = F.applyToImageData(base, swap.id, 100);
+let lutMidOk = true;
+for (let i = 0; i < base.data.length; i += 4) {
+  if (base.data[i + 3] === 0) continue;
+  for (let k = 0; k < 3; k++) {
+    const s = base.data[i + k], h = swapHalf.data[i + k], e = swapFull.data[i + k];
+    if (h < Math.min(s, e) - 1 || h > Math.max(s, e) + 1) lutMidOk = false;
+  }
+}
+check('LUT intensity 50 blends between source and full effect', lutMidOk && !bytesEqual(swapHalf.data, base.data) && !bytesEqual(swapHalf.data, swapFull.data));
+check('LUT intensity 0 returns an exact copy', bytesEqual(F.applyToImageData(base, swap.id, 0).data, base.data));
+check('LUT application is deterministic and never mutates the input', bytesEqual(F.applyToImageData(base, swap.id, 100).data, swapFull.data) && bytesEqual(base.data, srcSnap));
+
+// tiny image + unknown LUT errors
+const tinyLut = F.applyToImageData({ data: new Uint8ClampedArray([10, 20, 30, 255]), width: 1, height: 1 }, swap.id, 100);
+check('LUT works on a 1×1 image', tinyLut.data[0] === 30 && tinyLut.data[1] === 10 && tinyLut.data[2] === 20 && tinyLut.data[3] === 255);
+check('unknown LUT id throws and lists imported LUT ids', throwsRe(() => F.applyToImageData(base, 'lut:missing', 100), /未知滤镜.*lut:identity-3d/));
+
+// naming / slug / replacement / removal
+const cn = F.registerLut({ name: '暖色电影', cube: cube3d(2, (r, g, b) => [r, g, b]) });
+check('non-ASCII LUT names get a stable hashed id and resolve by name', /^lut:lut-[a-z0-9]{1,6}$/.test(cn.id) && F.resolve('暖色电影') === cn.id && F.get(cn.id).name === '暖色电影' && F.get(cn.id).en === 'LUT', JSON.stringify(cn));
+const titled = F.registerLut({ cube: cube3d(2, (r, g, b) => [r, g, b], 'TITLE "From Title"\n') });
+check('registerLut falls back to TITLE when no name is given', titled.name === 'From Title' && titled.id === 'lut:from-title');
+const countBefore = F.listLuts().length;
+F.registerLut({ name: 'Channel Swap', cube: cube3d(2, (r, g, b) => [r, r, r]) });
+check('registerLut replaces an existing LUT with the same name', F.listLuts().length === countBefore && px(F.applyToImageData(solid(10, 20, 30), 'lut:channel-swap', 100), 1, 1)[2] === 10);
+const removed = F.unregisterLut('Channel Swap');
+check('unregisterLut removes by name and returns its metadata', removed && removed.id === 'lut:channel-swap' && F.get('lut:channel-swap') === null && F.resolve('Channel Swap') === null && !F.list().some((f) => f.id === 'lut:channel-swap'));
+check('unregisterLut on an unknown LUT returns null', F.unregisterLut('nope') === null && F.unregisterLut(null) === null);
+F.clearLuts();
+check('clearLuts empties the imported library only', F.listLuts().length === 0 && F.list().length === all.length && F.get('vintage').name === '复古');
 
 /* ------------------------------------------------------------------ */
 /* Summary                                                             */

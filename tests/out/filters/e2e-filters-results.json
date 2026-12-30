@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-29T13:37:04.258Z",
-  "passed": 48,
+  "at": "2026-12-30T11:31:34.291Z",
+  "passed": 68,
   "failed": 0,
-  "total": 48,
+  "total": 68,
   "checks": [
     {
       "name": "filters module + UI are loaded with the app",
@@ -228,6 +228,106 @@
       "name": "MCP photo_apply_filter reports unknown filters cleanly",
       "ok": true,
       "detail": "{\"ok\":false,\"error\":\"未知滤镜 \\\"nope\\\"。可用：vintage（复古）、sepia（棕褐）、noir（黑白）、fade（褪色）、film（胶片）、lomo（LOMO）、polaroid（拍立得）、warm（暖阳）、cool（冷调）、vivid（鲜艳）、teal-orange（青橙）、cybe"
+    },
+    {
+      "name": "fresh profile starts with an empty LUT library (25 filters, sync IPC works)",
+      "ok": true,
+      "detail": "{\"luts\":0,\"total\":25,\"syncOk\":true}"
+    },
+    {
+      "name": "invalid .cube LUT is rejected with a clear error and not saved",
+      "ok": true,
+      "detail": "{\"ok\":false,\"error\":\"无效的 .cube LUT：LUT 数据行数不匹配：需要 8 行，实际 2 行。\"}"
+    },
+    {
+      "name": "importLut saves a .cube file into the local library and registers it",
+      "ok": true,
+      "detail": "{\"ok\":true,\"lut\":{\"id\":\"lut:e2e-warm\",\"name\":\"e2e-warm\",\"file\":\"e2e-warm.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2,\"text\":\"TITLE \\\"E2E Warm\\\"\\nLUT_3D_SIZE 2\\n0.08 0 0\\n0.98 0 0\\n0.08 0.9 0\\n0.98 0.9 0\\n0.08 0 0.7\\n0.98 0 0.7\\n0.08 0.9 0.7\\n0.98 0.9 0.7\\n\"}}"
+    },
+    {
+      "name": "gallery shows 26 cards, a LUT tab and the import button once a LUT is imported",
+      "ok": true,
+      "detail": "{\"cards\":26,\"cats\":[\"全部\",\"经典\",\"胶片\",\"色彩\",\"艺术\",\"特效\",\"LUT\"],\"importBtn\":{\"text\":\"导入 .cube LUT…\",\"visible\":true,\"isCat\":false},\"lutCard\":true,\"lutThumb\":true,\"removeHidden\":true}"
+    },
+    {
+      "name": "LUT category shows only imported LUTs",
+      "ok": true,
+      "detail": "[\"lut:e2e-warm\"]"
+    },
+    {
+      "name": "selecting an imported LUT shows metadata, remove button, dialog preview and live preview",
+      "ok": true,
+      "detail": "{\"selected\":\"lut:e2e-warm\",\"name\":\"e2e-warm · LUT\",\"desc\":\"导入的 .cube LUT（2³ 3D · 离线本地）（LUT · 默认强度 100%）\",\"intensity\":\"100\",\"removeHidden\":false,\"applyDisabled\":false,\"preview\":{\"type\":\"filter\",\"params\":{\"filter\":\"lut:e2e-warm\",\"intensity\":100}},\"layerHash\":2290713138}"
+    },
+    {
+      "name": "applying an imported LUT as layer creates a filter adjustment layer referencing lut:e2e-warm",
+      "ok": true,
+      "detail": "{\"count\":3,\"index\":2,\"id\":\"layer_6\",\"name\":\"滤镜 · e2e-warm\",\"adjustment\":{\"type\":\"filter\",\"params\":{\"filter\":\"lut:e2e-warm\",\"intensity\":100}},\"activeId\":\"layer_6\",\"compose\":2126910387,\"history\":\"滤镜 · e2e-warm\"}"
+    },
+    {
+      "name": "hiding the LUT filter layer restores the unfiltered composite",
+      "ok": true,
+      "detail": "2094844919 vs 2094844919"
+    },
+    {
+      "name": "编辑调整… opens the LUT filter layer in edit mode",
+      "ok": true,
+      "detail": "{\"selected\":\"lut:e2e-warm\",\"intensity\":\"100\",\"name\":\"e2e-warm · LUT\",\"removeHidden\":false,\"asLayerHidden\":true}"
+    },
+    {
+      "name": "editing the LUT layer intensity updates params and history",
+      "ok": true,
+      "detail": "{\"params\":{\"filter\":\"lut:e2e-warm\",\"intensity\":60},\"history\":\"编辑滤镜图层\",\"compose\":1413439767}"
+    },
+    {
+      "name": "undoing the LUT layer edit and creation returns to the baseline",
+      "ok": true,
+      "detail": "{\"count\":2,\"compose\":2094844919,\"hashes\":[880883434,2290713138]}"
+    },
+    {
+      "name": "AI list_filters includes imported LUTs with metadata",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":26,\"categories\":[{\"id\":\"classic\",\"name\":\"经典\"},{\"id\":\"film\",\"name\":\"胶片\"},{\"id\":\"color\",\"name\":\"色彩\"},{\"id\":\"artistic\",\"name\":\"艺术\"},{\"id\":\"fx\",\"name\":\"特效\"}],\"filters\":[{\"id\":\"vintage\",\"name\":\"复古\",\"en\":\"Vintage\",\"category\":\"classic\",\"category_na"
+    },
+    {
+      "name": "AI apply_filter applies an imported LUT by name",
+      "ok": true,
+      "detail": "{\"ok\":true,\"filter\":\"lut:e2e-warm\",\"name\":\"e2e-warm\",\"intensity\":100,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · e2e-warm\",\"notes\":[]}"
+    },
+    {
+      "name": "AI apply_filter with lut_path imports the .cube file and applies it",
+      "ok": true,
+      "detail": "{\"ok\":true,\"filter\":\"lut:invert-e2e\",\"name\":\"invert-e2e\",\"intensity\":100,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · invert-e2e\",\"notes\":[],\"lut_path\":\"<tmp>\",\"lut_id\":\"lut:invert-e2e\",\"imported\":true}"
+    },
+    {
+      "name": "MCP photo_list_filters lists imported LUTs (count 27)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":27,\"categories\":[{\"id\":\"classic\",\"name\":\"经典\"},{\"id\":\"film\",\"name\":\"胶片\"},{\"id\":\"color\",\"name\":\"色彩\"},{\"id\":\"artistic\",\"name\":\"艺术\"},{\"id\":\"fx\",\""
+    },
+    {
+      "name": "MCP photo_apply_filter applies an imported LUT by id",
+      "ok": true,
+      "detail": "{\"ok\":true,\"filter\":\"lut:invert-e2e\",\"name\":\"invert-e2e\",\"intensity\":100,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · invert-e2e\",\"notes\":[]}"
+    },
+    {
+      "name": "MCP photo_apply_filter with lut_path imports and applies a 3D LUT",
+      "ok": true,
+      "detail": "{\"ok\":true,\"filter\":\"lut:swap-e2e\",\"name\":\"swap-e2e\",\"intensity\":100,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · swap-e2e\",\"notes\":[],\"lut_path\":\"<tmp>\",\"lut_id\":\"lut:swap-e2e\",\"importe"
+    },
+    {
+      "name": "LUT library persists on disk with names and reloads through refreshLibrary",
+      "ok": true,
+      "detail": "{\"syncOk\":true,\"syncIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"syncHasText\":true,\"asyncIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"afterIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"warmName\":\"e2e-warm\",\"count\":3}"
+    },
+    {
+      "name": "removing the selected LUT deletes it from the library and refreshes the gallery",
+      "ok": true,
+      "detail": "{\"luts\":[\"lut:invert-e2e\",\"lut:swap-e2e\"],\"cards\":2,\"cats\":[\"全部\",\"经典\",\"胶片\",\"色彩\",\"艺术\",\"特效\",\"LUT\"],\"selected\":null,\"name\":\"未选择滤镜\",\"removeHidden\":true,\"preview\":null}"
+    },
+    {
+      "name": "removing the last LUT restores the 25-filter gallery and hides the LUT tab",
+      "ok": true,
+      "detail": "{\"luts\":0,\"cards\":25,\"cats\":[\"全部\",\"经典\",\"胶片\",\"色彩\",\"艺术\",\"特效\"],\"category\":\"all\",\"selected\":null,\"removeHidden\":true,\"preview\":null}"
     },
     {
       "name": "document is back to the 2-layer baseline with no modal open",

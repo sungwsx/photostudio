@@ -41,6 +41,39 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* ------------------------------------------------------------------ */
+  /* Imported .cube LUT library (userData/luts via preload IPC)          */
+  /* ------------------------------------------------------------------ */
+
+  function applyLibrary(luts) {
+    if (!Array.isArray(luts)) return;
+    F.clearLuts();
+    for (const lut of luts) {
+      try { F.registerLut({ id: lut.id, name: lut.name, cube: lut.text }); } catch (_) { /* skip malformed */ }
+    }
+  }
+
+  // Loaded synchronously at startup so filter adjustment layers that reference "lut:<slug>"
+  // render correctly on the very first paint.
+  function loadLibrarySync() {
+    try {
+      const bridge = window.photoStudio;
+      if (!bridge || typeof bridge.lutsListSync !== 'function') return;
+      const res = bridge.lutsListSync();
+      if (res && res.ok) applyLibrary(res.luts);
+    } catch (_) { /* library unavailable (e.g. plain browser) */ }
+  }
+
+  async function refreshLibrary() {
+    try {
+      const bridge = window.photoStudio;
+      if (!bridge || typeof bridge.lutsList !== 'function') return false;
+      const res = await bridge.lutsList();
+      if (res && res.ok) { applyLibrary(res.luts); return true; }
+    } catch (_) { /* ignore */ }
+    return false;
+  }
+
   function currentDoc() {
     const doc = D.activeDoc();
     return doc || null;
@@ -86,10 +119,11 @@
 
   function renderCategories() {
     const cats = [{ id: 'all', name: '全部' }].concat(F.CATEGORIES.map((c) => ({ id: c.id, name: c.name })));
+    if (F.listLuts().length) cats.push({ id: 'lut', name: 'LUT' });
     els.cats.innerHTML = cats.map((c) => {
       const active = ui.category === c.id;
       return `<button type="button" class="filter-cat${active ? ' active' : ''}" role="tab" aria-selected="${active}" data-filter-cat="${esc(c.id)}">${esc(c.name)}</button>`;
-    }).join('');
+    }).join('') + `<button type="button" class="filters-import-btn" id="filters-import-lut" data-testid="filters-import-lut" title="导入 .cube LUT（1D/3D，离线保存在本机）">导入 .cube LUT…</button>`;
   }
 
   function renderGrid() {
@@ -174,12 +208,13 @@
     els.intensityVal.textContent = ui.intensity + '%';
     els.apply.disabled = !def;
     if (def) {
-      els.name.textContent = def.name + ' · ' + def.en;
+      els.name.textContent = def.imported ? def.name + ' · LUT' : def.name + ' · ' + def.en;
       els.desc.textContent = def.description + '（' + def.category_name + ' · 默认强度 ' + def.default_intensity + '%）';
     } else {
       els.name.textContent = '未选择滤镜';
       els.desc.textContent = '从左侧选择一个滤镜，右侧预览会实时显示效果。';
     }
+    if (els.removeLut) els.removeLut.hidden = !(def && def.imported);
     const scopeRadios = document.querySelectorAll('input[name="filters-scope"]');
     scopeRadios.forEach((r) => {
       r.checked = r.value === (edit ? 'layer' : ui.scope);
@@ -214,12 +249,13 @@
   /* Open / cancel / apply                                               */
   /* ------------------------------------------------------------------ */
 
-  function open(opts) {
+  async function open(opts) {
     opts = opts || {};
     const doc = currentDoc();
     if (!doc) { D.showToast('请先打开文档。', 'warn'); return false; }
     if (!doc.layers || !doc.layers.length) { D.showToast('文档没有可应用滤镜的图层。', 'warn'); return false; }
     if (D.state.modal && D.state.modal !== 'dialog-filters') D.closeModal();
+    await refreshLibrary();
     let editLayer = null;
     if (opts.editLayerId) {
       const layer = doc.layers.find((l) => l.id === opts.editLayerId);
@@ -335,6 +371,86 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* LUT import / remove                                                 */
+  /* ------------------------------------------------------------------ */
+
+  // payload: { dialog: true } | { path } | { name, text }. Saves into the local LUT library
+  // (userData/luts) via main.js, then registers it in the in-page filter registry.
+  async function importLut(payload) {
+    const bridge = window.photoStudio;
+    if (!bridge || typeof bridge.lutsImport !== 'function') {
+      return { ok: false, error: '当前环境不支持导入 .cube LUT。' };
+    }
+    let res;
+    try { res = await bridge.lutsImport(payload || {}); } catch (err) {
+      res = { ok: false, error: '导入 LUT 失败：' + (err && err.message ? err.message : String(err)) };
+    }
+    if (!res || res.canceled) return res || { canceled: true };
+    if (!res.ok) {
+      D.showToast(res.error || '导入 LUT 失败。', 'warn');
+      return res;
+    }
+    let info;
+    try {
+      info = F.registerLut({ id: res.lut.id, name: res.lut.name, cube: res.lut.text });
+      res.lut.id = info.id;
+    } catch (err) {
+      const msg = '无效的 .cube LUT：' + (err && err.message ? err.message : String(err));
+      D.showToast(msg, 'warn');
+      return { ok: false, error: msg };
+    }
+    const doc = currentDoc();
+    if (ui.open && doc) {
+      ui.category = 'lut';
+      ui.thumbs = buildThumbs(doc);
+      renderCategories();
+      renderGrid();
+      selectFilter(info.id);
+    }
+    D.showToast('已导入 LUT「' + info.name + '」 · 保存在本机滤镜库');
+    return res;
+  }
+
+  async function importFromDialog() {
+    return importLut({ dialog: true });
+  }
+
+  async function removeSelectedLut() {
+    const def = ui.filterId ? F.get(ui.filterId) : null;
+    if (!def || !def.imported) return { ok: false, error: '当前选中的不是导入的 LUT。' };
+    const id = def.id;
+    const bridge = window.photoStudio;
+    let res = { ok: true };
+    if (bridge && typeof bridge.lutsRemove === 'function') {
+      try { res = await bridge.lutsRemove({ id }); } catch (err) {
+        res = { ok: false, error: '移除 LUT 失败：' + (err && err.message ? err.message : String(err)) };
+      }
+    }
+    if (!res || !res.ok) {
+      D.showToast((res && res.error) || '移除 LUT 失败。', 'warn');
+      return res || { ok: false };
+    }
+    F.unregisterLut(id);
+    ui.filterId = null;
+    ui.pendingLive = false;
+    const doc = currentDoc();
+    if (doc && doc.adjustPreview && doc.adjustPreview.type === 'filter') {
+      doc.adjustPreview = null;
+      D.renderCanvas();
+    }
+    if (ui.open && doc) {
+      if (ui.category === 'lut' && !F.listLuts().length) ui.category = 'all';
+      ui.thumbs = buildThumbs(doc);
+      renderCategories();
+      renderGrid();
+      syncControls();
+      drawPreview();
+    }
+    D.showToast('已从滤镜库移除 LUT「' + def.name + '」（已应用到像素的滤镜不受影响）');
+    return res;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* AI tool / MCP handlers (called from app.js)                         */
   /* ------------------------------------------------------------------ */
 
@@ -343,13 +459,32 @@
       ok: true,
       count: F.list().length,
       categories: F.CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
-      filters: F.list()
+      filters: F.list(),
+      luts: F.listLuts()
     };
   }
 
   function applyTool(doc, args) {
     args = args || {};
     if (!doc) return { ok: false, error: '没有打开的文档。' };
+    // lut_path: import a .cube file into the local library, then apply it (async).
+    if (typeof args.lut_path === 'string' && args.lut_path.trim()) {
+      const lutPath = args.lut_path.trim();
+      const bridge = window.photoStudio;
+      if (!bridge || typeof bridge.lutsImport !== 'function') {
+        return { ok: false, error: '当前环境不支持导入 .cube LUT（lut_path）。' };
+      }
+      return Promise.resolve(bridge.lutsImport({ path: lutPath })).then((res) => {
+        if (!res || !res.ok) return { ok: false, error: (res && res.error) || ('导入 LUT 失败：' + lutPath) };
+        let info;
+        try { info = F.registerLut({ id: res.lut.id, name: res.lut.name, cube: res.lut.text }); } catch (err) {
+          return { ok: false, error: '无效的 .cube LUT：' + (err && err.message ? err.message : String(err)) };
+        }
+        const out = applyTool(doc, Object.assign({}, args, { filter: info.id, lut_path: undefined }));
+        if (out && out.ok) { out.lut_path = lutPath; out.lut_id = info.id; out.imported = true; }
+        return out;
+      }).catch((err) => ({ ok: false, error: '导入 LUT 失败：' + (err && err.message ? err.message : String(err)) }));
+    }
     const q = args.filter != null ? args.filter : (args.id != null ? args.id : args.name);
     if (q === undefined || q === null || q === '') {
       return { ok: false, error: '缺少 filter 参数（滤镜 id 或中文名，例如 "vintage" / "复古"）。可用：' + F.list().map((f) => f.id).join(', ') + '。' };
@@ -435,14 +570,20 @@
     els.asLayer = $('filters-as-layer');
     els.asLayerRow = $('filters-as-layer-row');
     els.note = $('filters-note');
+    els.removeLut = $('filters-remove-lut');
 
     els.cats.addEventListener('click', (e) => {
+      if (e.target.closest('#filters-import-lut')) {
+        if (ui.open) importFromDialog();
+        return;
+      }
       const btn = e.target.closest('[data-filter-cat]');
       if (!btn || !ui.open) return;
       ui.category = btn.dataset.filterCat;
       renderCategories();
       renderGrid();
     });
+    if (els.removeLut) els.removeLut.addEventListener('click', () => { if (ui.open) removeSelectedLut(); });
     els.grid.addEventListener('click', (e) => {
       const card = e.target.closest('[data-filter-id]');
       if (!card || !ui.open) return;
@@ -491,6 +632,8 @@
     return true;
   }
 
+  loadLibrarySync();
+
   if (bind()) {
     window.PhotoStudioFiltersUI = {
       open,
@@ -499,6 +642,9 @@
       selectFilter,
       listTool,
       applyTool,
+      importLut,
+      removeSelectedLut,
+      refreshLibrary,
       isOpen: () => ui.open,
       state: ui,
       els

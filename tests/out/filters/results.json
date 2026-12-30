@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "passed": 49,
+  "passed": 82,
   "failed": 0,
-  "total": 49,
+  "total": 82,
   "filters": [
     {
       "id": "vintage",
@@ -573,6 +573,171 @@
     },
     {
       "name": "input.png decodes to the synthetic source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube reads a 3D LUT (TITLE, size, defaults)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube reads a 1D LUT with DOMAIN lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LUT_3D_INPUT_RANGE sets DOMAIN_MIN/MAX",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects empty text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects a missing size",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects invalid sizes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects duplicate size declarations",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects a wrong data row count",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects non-numeric and short data rows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parseCube rejects unknown directives and bad domains",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registerLut returns public metadata without pixel data",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "list() includes imported LUTs while FILTERS/CATEGORIES stay built-in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "get()/resolve() find imported LUTs by id, slug and name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3D identity LUT (size 3) reproduces the source exactly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3D identity LUT (size 2) reproduces the source exactly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3D LUT maps channels as specified (r,g,b → b,r,g)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "constant LUT paints every opaque pixel (alpha preserved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LUT outputs are clamped to 0..1 (→ 0..255)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3D LUT interpolation scales channels (200,100,50 → 100,50,25)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1D LUT inverts RGB exactly (255 - v) and keeps alpha",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1D LUT linearly interpolates between entries",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "DOMAIN_MIN/MAX remap and clamp input values",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LUT intensity 50 blends between source and full effect",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LUT intensity 0 returns an exact copy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LUT application is deterministic and never mutates the input",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LUT works on a 1×1 image",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown LUT id throws and lists imported LUT ids",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "non-ASCII LUT names get a stable hashed id and resolve by name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registerLut falls back to TITLE when no name is given",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registerLut replaces an existing LUT with the same name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unregisterLut removes by name and returns its metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unregisterLut on an unknown LUT returns null",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clearLuts empties the imported library only",
       "ok": true,
       "detail": ""
     }

@@ -25,7 +25,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **本地智能。** 离线 OCR（chi_sim + eng）识别 / 原位改字 / 隐私打码；本地主体选择、移除 / 替换背景；PSD 导入导出。全部在本机完成。
 - **非破坏编辑。** 调整图层、图层蒙版、图层组；改完随时隐藏、调不透明度或再编辑。
 - **AI 选最佳照片 2.0。** 一次选 2–30 张同场景照片，支持活动 / 人像 / 风光 / 鸟兽 / 商品题材；本机分析清晰度、运动模糊、EXIF 曝光、噪点、构图、逐脸闭眼 / 表情提示与连拍 / HDR / 包围序列保护；可「记住我的取舍」、做逐张隐藏评分的「盲评校准」，也可点「AI 精排」让本机 Magpie 视觉模型复评（离线自动降级）。问题卡片可直接查看对应教程、在独立副本上执行安全的一键修并比较前后像素，或进入「修图并交付」导出修复图。
-- **25 款离线滤镜。** 滤镜 → 滤镜库…：缩略图实时预览、强度滑杆、应用到当前 / 所有图层，或存成非破坏滤镜调整图层；`photo_list_filters` / `photo_apply_filter`。
+- **25 款离线滤镜 + `.cube` LUT。** 滤镜 → 滤镜库…：缩略图实时预览、强度滑杆、应用到当前 / 所有图层，或存成非破坏滤镜调整图层；可导入 `.cube` LUT（1D / 3D，三线性插值，离线保存在本机 `userData/luts`，可随时移除，也能直接用作滤镜调整图层）；`photo_list_filters` / `photo_apply_filter`（支持已导入 LUT 与 `lut_path`）。
 - **自动更新。** 打包版启动约 8 秒后静默检查 GitHub Releases（`sungwsx/photostudio`）；发现可安装新版本后通过系统代理在后台自动下载，`SHA256SUMS.txt` 校验通过才弹窗询问是否重启安装。也可「帮助 → 检查更新…」手动检查；macOS 退出后替换 `.app` 并重启、Windows 退出后解压替换并重启；支持「跳过此版本」。
 - **配方与批处理。** 18 个场景模板（6 个内置 + 11 个社区 + 智能改字）+ `.psrecipe` 配方 2.0 + `--batch` CLI：AI 写一次配方，100 张图批量出；应用内执行模板会校验、审批、快照、失败回滚并生成回执。
 - **可验证与可控。** 修改证据包可下载 HTML / JSON / 前后图 / 差异图并一键回滚；权限支持草稿 / 需批准 / 受控目录 / 暂停；任务中心可查看进度并暂停、继续、取消或重试批量任务。
@@ -168,7 +168,7 @@ cd app && npm run mcp
 | 选区 | 矩形 / 椭圆 / 套索；新建 / 添加 / 减去 / 交叉；羽化；抗锯齿；反选；清除选中像素；裁剪到选区 |
 | 工具 | 移动、选框、套索、裁剪、吸管、画笔、橡皮擦、油漆桶、文字、矩形/椭圆、抓手、缩放 |
 | 调整 | 亮度/对比度、色相/饱和度、反相、黑白、高斯模糊、锐化；当前图层 / 所有图层 |
-| 滤镜库 | 25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）；强度 0–100；缩略图 + 实时预览；当前图层 / 所有图层 / 滤镜调整图层 |
+| 滤镜库 | 25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）；强度 0–100；缩略图 + 实时预览；当前图层 / 所有图层 / 滤镜调整图层；导入 `.cube` LUT（1D / 3D，本机滤镜库，可移除） |
 | 文字 / 形状 | 独立可编辑文字图层（字体、字号、粗斜体、颜色、对齐）；矩形 / 椭圆形状层 |
 | 文件 | PNG / JPG / WebP 打开；PNG / JPG 导出；`.pstudio` 项目保存 / 另存 / 打开；拖拽打开 |
 | 历史 | 最多 40 步；点击跳转；撤销 / 重做；AI 轮次 checkpoint「撤销本轮」 |
@@ -243,8 +243,8 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **OCR 单测** | **42 / 42** | tesseract.js 真实识别中文 / 英文 fixture；坏图 / 超时 / 恢复 |
 | **PSD 单测** | **134 / 134** | ag-psd 往返：图层、混合模式、alpha、保真结构、组与蒙版、异常输入 |
 | **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
-| **滤镜库单测** | **49 / 49** | `app/filters.js` 纯 Node：25 款滤镜、强度混合、确定性、alpha 保持、异常输入 |
-| **滤镜库 UI E2E** | **48 / 48** | 真实 Electron：滤镜库对话框、卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前 / 所有图层 + 撤销、滤镜调整图层 + 编辑、AI + MCP 工具 |
+| **滤镜库单测** | **82 / 82** | `app/filters.js` 纯 Node：25 款滤镜、强度混合、确定性、alpha 保持、异常输入；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除 |
+| **滤镜库 UI E2E** | **68 / 68** | 真实 Electron：滤镜库对话框、卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前 / 所有图层 + 撤销、滤镜调整图层 + 编辑、AI + MCP 工具；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path` |
 | **选最佳照片单测** | **44 / 44** | `app/best-photo.js` 纯 Node：清晰 / 模糊、曝光、噪点、色彩、对比、构图、dHash 去重、AI 融合、30 张批量、异常输入 |
 | **选最佳照片 UI E2E** | **43 / 43** | 真实 Electron：多选上传、评分卡片、题材预设、记住取舍、盲评校准、逐脸提示、HDR 组保护、问题到教程、一键修与前后对比、交付导出、AI 精排（假 Magpie）、离线降级、打开为文档、另存副本 |
 | **自动更新单测** | **99 / 99** | 纯 Node + mock HTTP：semver、资产选择、校验和、代理感知 fetch、Electron net.request 适配器（重定向 / 流式响应 / 响应体超时 / 取消）、并发检查 / 下载合并与 check/download 竞争、最多 3 次指数退避、HTTPS 重定向拒绝、自动下载、安装幂等、spawn 超时、安装准备失败恢复、跳过期间在途下载丢弃、跳过版本、暂存安装 / 助手脚本 |
@@ -269,8 +269,8 @@ node tests/e2e_mcp_http.mjs        # 8（真实 Electron --mcp-http）
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14（Playwright Electron）
 node tests/test-mcp-http.mjs       # 13（纯 Node）
-node tests/test-filters.mjs        # 49（纯 Node，滤镜引擎）
-node tests/e2e_filters.mjs         # 48（Playwright Electron，滤镜库 UI）
+node tests/test-filters.mjs        # 82（纯 Node，滤镜引擎 + .cube LUT）
+node tests/e2e_filters.mjs         # 68（Playwright Electron，滤镜库 UI + LUT）
 node tests/test-best-photo.mjs     # 44（纯 Node，评分引擎）
 node tests/e2e_best_photo.mjs      # 43（Playwright Electron，选最佳照片 UI）
 node tests/test-platform.mjs       # 84（P0 平台）
@@ -309,7 +309,7 @@ app/                  Electron 应用
   index.html          UI（全中文）
   styles.css
   js/engine.js        画布 / 图层 / 选区 / 调整 / 历史
-  filters.js          25 款纯 JS 离线滤镜（UMD，可在 Node 里 require 单测）
+  filters.js          25 款纯 JS 离线滤镜 + .cube LUT 解析 / 三线性插值（UMD，可在 Node 里 require 单测）
   best-photo.js       选最佳照片评分引擎（纯 JS、离线、可单测）
   js/app.js           UI 事件 + 51 个 AI 工具 + MCP bridge
   js/platform.js      P0 证据包、权限、工具发现与可观测任务核心
@@ -321,7 +321,7 @@ app/                  Electron 应用
   workflow-pack.js    配方 2.0、技能包与品牌 profile
   raw-bridge.js       RAW 本机 CLI 桥接
   generation-bridge.js 本地 / 显式远程生成桥接
-  js/feature-filters.js 滤镜库对话框：缩略图 / 实时预览 / 强度 / 应用 / 滤镜调整图层
+  js/feature-filters.js 滤镜库对话框：缩略图 / 实时预览 / 强度 / 应用 / 滤镜调整图层 / LUT 导入与移除
   js/selftest.js      应用内 selftest
   ai-harness.js       OpenAI Agents SDK harness
   mcp-server.js       MCP JSON-RPC core + stdio transport

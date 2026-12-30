@@ -20,6 +20,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen,
 const { registerAiHarness } = require('./ai-harness');
 const { createUpdater, createElectronRequestFetch, shouldAutoDownloadUpdate } = require('./updater');
 const RuntimeState = require('./runtime-state');
+const Filters = require('./filters.js');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -117,6 +118,40 @@ let aiHarness = null;
 let updater = null;
 let captureStarted = false;
 const runtimeIssues = { console: [], network: [] };
+
+// ---- Imported .cube LUT library (stored under userData/luts, never bundled) ----
+const MAX_LUT_LIBRARY = 64;
+function lutsDir() { return path.join(app.getPath('userData'), 'luts'); }
+function readLutMeta() {
+  try {
+    const meta = JSON.parse(fs.readFileSync(path.join(lutsDir(), 'index.json'), 'utf8'));
+    return meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
+  } catch (_) { return {}; }
+}
+function writeLutMeta(meta) {
+  fs.mkdirSync(lutsDir(), { recursive: true });
+  fs.writeFileSync(path.join(lutsDir(), 'index.json'), JSON.stringify(meta, null, 2), 'utf8');
+}
+function readLutLibrarySync() {
+  const dir = lutsDir();
+  const luts = [];
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => /\.cube$/i.test(f)).sort(); } catch (_) { return { ok: true, luts }; }
+  const meta = readLutMeta();
+  for (const f of files) {
+    try {
+      const fp = path.join(dir, f);
+      if (fs.statSync(fp).size > Filters.MAX_LUT_TEXT) continue;
+      const text = fs.readFileSync(fp, 'utf8');
+      const parsed = Filters.parseCube(text);
+      const slug = f.replace(/\.cube$/i, '');
+      const metaName = meta[slug] && meta[slug].name ? String(meta[slug].name).trim() : '';
+      const name = (metaName || parsed.title || slug).slice(0, 60) || '导入的 LUT';
+      luts.push({ id: 'lut:' + Filters.lutSlug(slug), name, file: f, bytes: Buffer.byteLength(text), type: parsed.type, size: parsed.size, text });
+    } catch (_) { /* skip malformed files */ }
+  }
+  return { ok: true, luts };
+}
 
 function sendCommand(id, payload) {
   const win = BrowserWindow.getFocusedWindow() || mainWindow;
@@ -586,6 +621,86 @@ function registerIpc() {
       }
       return { ok: true, templates };
     } catch (err) { return { ok: false, error: '无法读取模板：' + (err && err.message ? err.message : String(err)) }; }
+  });
+
+  // ---- Imported .cube LUT library (userData/luts/*.cube + index.json with display names) ----
+  ipcMain.on('luts:list-sync', (event) => { event.returnValue = readLutLibrarySync(); });
+  ipcMain.handle('luts:list', async () => readLutLibrarySync());
+
+  ipcMain.handle('luts:import', async (event, payload) => {
+    try {
+      payload = payload && typeof payload === 'object' ? payload : {};
+      let text = null;
+      let sourceName = '';
+      const tooBig = () => ({ ok: false, error: '导入失败：.cube LUT 文件过大（上限 16 MB）。' });
+      if (payload.dialog) {
+        const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+        const result = await dialog.showOpenDialog(win, {
+          title: '导入 .cube LUT',
+          buttonLabel: '导入',
+          properties: ['openFile'],
+          filters: [{ name: 'Cube LUT', extensions: ['cube'] }]
+        });
+        if (result.canceled || !result.filePaths.length) return { canceled: true };
+        const fp = result.filePaths[0];
+        const st = await fsp.stat(fp);
+        if (st.size > Filters.MAX_LUT_TEXT) return tooBig();
+        text = await fsp.readFile(fp, 'utf8');
+        sourceName = path.basename(fp);
+      } else if (payload.path) {
+        const fp = String(payload.path);
+        const st = await fsp.stat(fp);
+        if (!st.isFile()) return { ok: false, error: '导入失败：不是文件。' };
+        if (st.size > Filters.MAX_LUT_TEXT) return tooBig();
+        text = await fsp.readFile(fp, 'utf8');
+        sourceName = path.basename(fp);
+      } else if (typeof payload.text === 'string') {
+        text = payload.text;
+        sourceName = String(payload.name || '').trim() || '导入的 LUT';
+      } else {
+        return { ok: false, error: '导入失败：缺少 LUT 内容。' };
+      }
+      let parsed;
+      try { parsed = Filters.parseCube(text); } catch (err) {
+        return { ok: false, error: '无效的 .cube LUT：' + (err && err.message ? err.message : String(err)) };
+      }
+      const baseName = (payload.name ? String(payload.name) : sourceName).replace(/\.cube$/i, '').trim().slice(0, 60);
+      const name = baseName || parsed.title || '导入的 LUT';
+      const slug = Filters.lutSlug(name);
+      const id = 'lut:' + slug;
+      const dir = lutsDir();
+      await fsp.mkdir(dir, { recursive: true });
+      const existing = fs.readdirSync(dir).filter((f) => /\.cube$/i.test(f));
+      if (existing.length >= MAX_LUT_LIBRARY && !existing.includes(slug + '.cube')) {
+        return { ok: false, error: '滤镜库已满（上限 ' + MAX_LUT_LIBRARY + ' 个 LUT），请先移除不用的 LUT。' };
+      }
+      const file = slug + '.cube';
+      await fsp.writeFile(path.join(dir, file), text, 'utf8');
+      const meta = readLutMeta();
+      meta[slug] = { name };
+      writeLutMeta(meta);
+      return { ok: true, lut: { id, name, file, bytes: Buffer.byteLength(text), type: parsed.type, size: parsed.size, text } };
+    } catch (err) {
+      return { ok: false, error: '导入 LUT 失败：' + (err && err.message ? err.message : String(err)) };
+    }
+  });
+
+  ipcMain.handle('luts:remove', async (_event, payload) => {
+    try {
+      const id = payload && payload.id ? String(payload.id).trim().toLowerCase() : '';
+      const m = id.match(/^lut:(.+)$/);
+      if (!m) return { ok: false, error: '无效的 LUT id。' };
+      const slug = Filters.lutSlug(m[1]);
+      if ('lut:' + slug !== id) return { ok: false, error: '无效的 LUT id。' };
+      const dir = lutsDir();
+      let removed = false;
+      try { await fsp.unlink(path.join(dir, slug + '.cube')); removed = true; } catch (_) { /* not on disk */ }
+      const meta = readLutMeta();
+      if (meta[slug]) { delete meta[slug]; try { writeLutMeta(meta); } catch (_) { /* ignore */ } }
+      return { ok: true, id, removed };
+    } catch (err) {
+      return { ok: false, error: '移除 LUT 失败：' + (err && err.message ? err.message : String(err)) };
+    }
   });
 
   ipcMain.handle('app:info', async () => {

@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **滤镜 `.cube` LUT 导入 + 滤镜包**：`app/filters.js` 新增 `.cube` 解析（1D / 3D、`TITLE`、`DOMAIN_MIN` / `DOMAIN_MAX`、`LUT_3D_INPUT_RANGE` / `LUT_1D_INPUT_RANGE`、`#` 注释、严格校验与中文报错）、3D 三线性插值 / 1D 线性插值与 0–100 强度混合；主进程把导入的 LUT 离线保存在 `userData/luts/*.cube`（`index.json` 保存显示名，上限 64 个 / 16 MB，非法文件启动时跳过），IPC `luts:list-sync` / `luts:list` / `luts:import` / `luts:remove`；滤镜库新增「导入 .cube LUT…」按钮、LUT 分类标签、缩略图 / 实时预览 / 强度 / 滤镜调整图层（参数 `filter: "lut:<slug>"`）与「从库中移除」；AI `list_filters` / `apply_filter` 与 MCP `photo_list_filters` / `photo_apply_filter` 支持已导入 LUT 和 `lut_path`（一步导入并应用）；不新增工具数（MCP / 内置 AI / 模板仍为 102 / 51 / 18）。
+
+### Tests
+
+- `tests/test-filters.mjs` **82 / 82**（+33 LUT 检查：解析 / 错误输入 / 1D 与 3D 插值 / DOMAIN / 强度 / alpha / 确定性 / 注册移除）；`tests/e2e_filters.mjs` **68 / 68**（+20：LUT 导入拒绝与保存、LUT 分类 / 缩略图 / 实时预览、LUT 调整图层 + 编辑 + 撤销、AI / MCP `lut_path`、库持久化、移除与恢复 25 款滤镜）。
+
 ## [1.5.0] — 2026-12-29
 
 正式发布：[v1.5.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0)。

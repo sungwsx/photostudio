@@ -58,8 +58,8 @@ node tests/e2e_mcp.mjs
 | `node tests/e2e_mcp_v11.mjs` | **55 / 55** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（5 项，含 JPEG EXIF 与 HDR 组保护） |
 | `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 91、tools/call、202 通知、GET 405 |
 | `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
-| `node tests/test-filters.mjs` | **49 / 49** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/` |
-| `node tests/e2e_filters.mjs` | **48 / 48** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`、无 pageerror |
+| `node tests/test-filters.mjs` | **82 / 82** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/`；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除 |
+| `node tests/e2e_filters.mjs` | **68 / 68** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、库持久化、无 pageerror |
 | `node tests/e2e_batch_cli.mjs` | **5 / 5** | `--batch app/recipes/ecommerce-multi-size.json --in --out` → 2 输入 × 3 尺寸 = 6 输出；尺寸校验 |
 | `node tests/e2e_ui_v11.mjs` | **14 / 14** | MCP 向导（标签切换 / HTTP）、场景模板应用、调整图层复选框 + 编辑、蒙版按钮、组按钮、OCR 改字对话框、无 pageerror / console error / 溢出 |
 | `node tests/test-ocr.mjs` | **42 / 42** | tesseract.js 真实中英文 fixture、行排序 / bbox、minConfidence、坏图 / 超时 / worker 恢复；生成中文样例图用 python3 + PIL |

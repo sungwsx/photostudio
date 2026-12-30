@@ -12,7 +12,7 @@ The app opens on a ready-to-edit demo document — a 1600 × 1000 nebula with a 
 >
 > **v1.5.0 — selection 2.0 + learn → assess → fix deep-dive**: `selection-v2.js` now parses JPEG EXIF, supplies explicitly non-biometric offline per-face hints and protects HDR / bracket / panorama groups by `sequenceId`; best-photo cards link issues to tutorials and offer safe one-click repair with before / after evidence and delivery export. `tutorials.js` + `feature-tutorials.js` render nine local SVG examples, executable assertions and “try this” documents; `quick-fix.js` runs repairs on flattened copies while keeping motion blur, closed eyes, composition, noise, privacy and severe clipping manual.
 >
-> **1.2.0 — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); at release: 55 MCP tools / 39 in-app tools.
+> **1.2.0 — filter gallery**: 25 offline filters (`filters.js` + `js/feature-filters.js`), the 滤镜库 dialog, non-destructive filter adjustment layers and `list_filters` / `apply_filter` (`photo_list_filters` / `photo_apply_filter`); at release: 55 MCP tools / 39 in-app tools. **Unreleased — `.cube` LUTs**: import 1D / 3D `.cube` LUTs into a local library (`userData/luts`), LUT tab + thumbnails + live preview + filter adjustment layers + remove; `apply_filter` / `photo_apply_filter` accept imported LUTs and `lut_path`; tool counts unchanged (102 / 51 / 18).
 >
 > **1.3.1 — proxy-aware updater**: `updater.js` now uses an Electron `net.request` adapter in the main process, validates every redirect hop, retries transient API/checksum/asset failures, streams progress and maps TLS/proxy errors to actionable Chinese guidance. Automatic checks download installable updates in the background and only ask to restart after `SHA256SUMS.txt` verification. v1.3.0 and earlier need one manual v1.3.1 install when their old TLS path is affected.
 >
@@ -114,7 +114,7 @@ Blend-mode dropdown (Normal, Multiply, Screen, Overlay, Darken, Lighten, Color D
    | Gaussian Blur | Radius 0…60 px, step 0.5 (default 5) |
    | Sharpen | Amount 0…200 % (default 80) |
 
-10. **Filter gallery** — 滤镜 → 滤镜库… opens a dialog with 25 offline preset filters in five categories (classic, film, colour, artistic, fx). Each card shows a live thumbnail of the current composite; selecting one updates the dialog preview and the main canvas, with a 0–100 intensity slider. Apply to the current layer or all layers (one undo step), or tick “创建为滤镜图层” to add a non-destructive filter adjustment layer above the active layer — hide it, fade it, or re-edit it from the Properties panel (“编辑调整…”). Cancel / Esc restores the pixels. The same filters are exposed as `list_filters` / `apply_filter` to the Agent and as `photo_list_filters` / `photo_apply_filter` over MCP.
+10. **Filter gallery** — 滤镜 → 滤镜库… opens a dialog with 25 offline preset filters in five categories (classic, film, colour, artistic, fx). Each card shows a live thumbnail of the current composite; selecting one updates the dialog preview and the main canvas, with a 0–100 intensity slider. Apply to the current layer or all layers (one undo step), or tick “创建为滤镜图层” to add a non-destructive filter adjustment layer above the active layer — hide it, fade it, or re-edit it from the Properties panel (“编辑调整…”). Cancel / Esc restores the pixels. **导入 .cube LUT…** imports a 1D / 3D `.cube` LUT into the local library (`userData/luts/<slug>.cube` + `index.json`, max 64 LUTs / 16 MB each, parsed offline with trilinear / linear interpolation); imported LUTs appear under a LUT tab with thumbnails, live preview, intensity, filter adjustment layers (`filter: "lut:<slug>"`) and a “从库中移除” button. Removing a LUT deletes the file; pixels already filtered keep their values and filter layers referencing it become no-ops. The same filters are exposed as `list_filters` / `apply_filter` (also `lut_path`) to the Agent and as `photo_list_filters` / `photo_apply_filter` over MCP.
 11. **Quick actions** — local rule-based prompt (section 7), Adjust colors (opens Brightness/Contrast), Remove background and the "More" demo items (section 8).
 12. **Files** — Export PNG / JPG merges all visible layers at full resolution (JPG is flattened onto white); Save Project writes a `.pstudio` file; Open re-loads both images and projects.
 13. **Native menu bar** — File / Edit / Image / Layer / Select / Filter / View / Window / Help in the macOS menu bar with accelerators. Native items and in-app menus send the same command IDs over IPC to the renderer.
@@ -357,7 +357,7 @@ Because the signature is ad-hoc (no Developer ID), the first launch on another M
 - `tools/list` is built in the renderer from `AI_TOOLS` (same schemas as the in-app Agent) plus custom file/preview definitions; tool calls run through the same `AI_TOOL_HANDLERS` / engine / history.
 - `photo_get_preview` returns an MCP image content block and writes a temp JPEG (≤900 edge); `photo_export_image` writes a full-resolution PNG/JPEG to an absolute path.
 - Windows build: GitHub Releases `PhotoStudio-1.3.1-win-x64.zip` (Electron win32-x64, icon/version patched, includes this file). Doubao setup: [../DOUBAO_MCP_GUIDE.md](<../DOUBAO_MCP_GUIDE.md>); protocol details: [../MCP.md](<../MCP.md>).
-- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (55), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_ui_enhancements.mjs` (21), `node ../tests/e2e_filters.mjs` (48), `node ../tests/e2e_best_photo.mjs` (43), `node ../tests/e2e_ui_updater.mjs` (29) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (49), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (99), `node ../tests/test-tutorials.mjs` (18), `node ../tests/test-ai-reasoning.mjs` (19), `node ../tests/test-platform.mjs` (84), `node ../tests/test-runtime-state.mjs` (35), `node ../tests/test-p1.mjs` (61), `node ../tests/test-interop.mjs` (89), `node ../tests/test-mcp-p2.mjs` (95).
+- E2E: `node ../tests/e2e_mcp.mjs` (18 checks, dev and packaged), `node ../tests/e2e_mcp_v11.mjs` (55), `node ../tests/e2e_mcp_http.mjs` (8), `node ../tests/e2e_batch_cli.mjs` (5), `node ../tests/e2e_ui_v11.mjs` (14), `node ../tests/e2e_ui_enhancements.mjs` (21), `node ../tests/e2e_filters.mjs` (68), `node ../tests/e2e_best_photo.mjs` (43), `node ../tests/e2e_ui_updater.mjs` (29) — see [../tests/README.md](<../tests/README.md>). Plain-Node unit tests: `node ../tests/test-filters.mjs` (82), `node ../tests/test-best-photo.mjs` (44), `node ../tests/test-updater.mjs` (99), `node ../tests/test-tutorials.mjs` (18), `node ../tests/test-ai-reasoning.mjs` (19), `node ../tests/test-platform.mjs` (84), `node ../tests/test-runtime-state.mjs` (35), `node ../tests/test-p1.mjs` (61), `node ../tests/test-interop.mjs` (89), `node ../tests/test-mcp-p2.mjs` (95).
 
 ## 12. Self-test
 
@@ -390,7 +390,7 @@ app/
   styles.css            Dark Photoshop-style theme, compact layout (≤1180px), focus rings, reduced-motion rules
   js/engine.js          Pixel engine (window.PhotoStudioEngine): layers, blend modes, dabs, shapes, text raster,
                         selection masks + outline tracing, adjustments, flood fill, readPixels
-  filters.js            25 offline preset filters (window.PhotoStudioFilters; UMD, require()-able in Node)
+  filters.js            25 offline preset filters + .cube LUT parsing / trilinear interpolation (window.PhotoStudioFilters; UMD, require()-able in Node)
   best-photo.js         Best-photo scoring engine (window.BestPhoto; UMD, require()-able in Node)
   js/app.js             UI + document model: state, history, rendering, tools, panels, dialogs, commands, prompts,
                         Agent UI (tabs, stream events, checkpoints, approval modal, compaction), 50 tools, attachments + red-box replacement
@@ -403,7 +403,7 @@ app/
   workflow-pack.js      recipe 2.0, skill packs and brand profiles
   raw-bridge.js         local RAW CLI bridge
   generation-bridge.js  local / explicit remote generation bridge
-  js/feature-filters.js 滤镜库 dialog: thumbnails, live preview, intensity, apply / filter adjustment layer, AI + MCP glue
+  js/feature-filters.js 滤镜库 dialog: thumbnails, live preview, intensity, apply / filter adjustment layer, LUT import & remove, AI + MCP glue
   js/selftest.js        In-app automated UI test (only runs with --selftest)
   scripts/              patch-electron-env.js (postinstall), package-mac.sh
   assets/               demo-nebula.jpg, PhotoStudio.icns, PhotoStudio_icon_1024.png

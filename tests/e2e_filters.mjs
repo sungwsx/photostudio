@@ -2,8 +2,11 @@
 // Covers: 滤镜 menu → 滤镜库 dialog, thumbnails/categories, live preview, intensity,
 // cancel restores, apply to layer / all layers + undo, non-destructive filter adjustment
 // layer + edit + undo, AI tools (list_filters / apply_filter) and MCP tools
-// (photo_list_filters / photo_apply_filter).
+// (photo_list_filters / photo_apply_filter), plus imported .cube LUTs (1D/3D):
+// library import/reject/remove, gallery tab + thumbnails, live preview, filter adjustment
+// layer + edit + undo, AI apply_filter (name + lut_path), MCP (id + lut_path).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -16,12 +19,14 @@ const outDir = path.join(root, 'tests', 'out', 'filters');
 fs.mkdirSync(outDir, { recursive: true });
 const checks = [];
 function check(name, ok, detail = '') {
-  const clean = String(detail).split(root).join('<repo>').replace(/\/Users\/[^\s"'\]]+/g, '<home>').slice(0, 500);
+  const clean = String(detail).split(root).join('<repo>').replace(/\/Users\/[^\s"'\]]+/g, '<home>').replace(/(?:\/private)?\/(?:var\/folders|tmp)\/[^\s"'\]]+/g, '<tmp>').slice(0, 500);
   checks.push({ name, ok: Boolean(ok), detail: clean });
   console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' | ' + detail));
 }
 
-const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+const tempUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'photostudio-e2e-filters-'));
+const env = { ...process.env, PHOTOSTUDIO_USER_DATA_DIR: tempUserData };
+delete env.ELECTRON_RUN_AS_NODE;
 const electronPath = require('electron');
 const electronApp = await electron.launch({ executablePath: electronPath, args: process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir], cwd: appDir, env });
 const page = await electronApp.firstWindow();
@@ -375,6 +380,238 @@ try {
   await page.evaluate(() => window.PhotoStudioDebug.undo());
   await page.waitForTimeout(150);
 
+  // ---- 10b. imported .cube LUTs (1D / 3D) ----
+  const lutsDir = path.join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'luts');
+  const lutInputsDir = path.join(tempUserData, 'lut-inputs');
+  fs.mkdirSync(lutInputsDir, { recursive: true });
+  const cube3dText = (n, fn, header = '') => {
+    let s = header + 'LUT_3D_SIZE ' + n + '\n';
+    for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) {
+      const v = fn(r / (n - 1), g / (n - 1), b / (n - 1));
+      s += v[0] + ' ' + v[1] + ' ' + v[2] + '\n';
+    }
+    return s;
+  };
+  const warmCube = cube3dText(2, (r, g, b) => [Math.min(1, r * 0.9 + 0.08), g * 0.9, b * 0.7], 'TITLE "E2E Warm"\n');
+  const invertCube = 'TITLE "E2E Invert"\nLUT_1D_SIZE 2\n1 1 1\n0 0 0\n';
+  const swapCube = cube3dText(2, (r, g, b) => [b, r, g]);
+  const invertPath = path.join(lutInputsDir, 'invert-e2e.cube');
+  const swapPath = path.join(lutInputsDir, 'swap-e2e.cube');
+  fs.writeFileSync(invertPath, invertCube);
+  fs.writeFileSync(swapPath, swapCube);
+
+  const lutStart = await page.evaluate(() => {
+    const F = window.PhotoStudioFilters;
+    const sync = window.photoStudio.lutsListSync();
+    return { luts: F.listLuts().length, total: F.list().length, syncOk: sync.ok === true && Array.isArray(sync.luts) && sync.luts.length === 0 };
+  });
+  check('fresh profile starts with an empty LUT library (25 filters, sync IPC works)', lutStart.luts === 0 && lutStart.total === 25 && lutStart.syncOk, JSON.stringify(lutStart));
+
+  const lutBad = await page.evaluate(async () => {
+    const r = await window.PhotoStudioFiltersUI.importLut({ name: 'broken.cube', text: 'LUT_3D_SIZE 2\n0 0 0\n1 1 1\n' });
+    return { r, count: window.PhotoStudioFilters.listLuts().length, toast: document.querySelector('#toast') && document.querySelector('#toast').textContent };
+  });
+  check('invalid .cube LUT is rejected with a clear error and not saved', lutBad.r.ok === false && /行数不匹配/.test(lutBad.r.error) && lutBad.count === 0 && !fs.existsSync(path.join(lutsDir, 'broken.cube')) && /行数不匹配/.test(lutBad.toast || ''), JSON.stringify(lutBad.r).slice(0, 240));
+
+  const lutImported = await page.evaluate(async (text) => {
+    const res = await window.PhotoStudioFiltersUI.importLut({ name: 'e2e-warm.cube', text });
+    const F = window.PhotoStudioFilters;
+    return { res, luts: F.listLuts(), total: F.list().length, toast: document.querySelector('#toast') && document.querySelector('#toast').textContent };
+  }, warmCube);
+  check('importLut saves a .cube file into the local library and registers it', lutImported.res.ok === true && lutImported.res.lut.id === 'lut:e2e-warm' && lutImported.luts.length === 1 && lutImported.luts[0].id === 'lut:e2e-warm' && lutImported.luts[0].imported === true && lutImported.luts[0].lut.type === '3d' && lutImported.luts[0].lut.size === 2 && lutImported.total === 26 && /已导入 LUT/.test(lutImported.toast || '') && fs.existsSync(path.join(lutsDir, 'e2e-warm.cube')), JSON.stringify(lutImported.res).slice(0, 300));
+
+  await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('filter-gallery'));
+  await waitUntil(() => document.querySelector('#dialog-filters').hidden === false);
+  const lutGallery = await page.evaluate(() => ({
+    cards: document.querySelectorAll('#filters-grid .filter-card').length,
+    cats: Array.from(document.querySelectorAll('#filters-cats .filter-cat')).map((b) => b.textContent),
+    importBtn: (() => { const b = document.querySelector('#filters-import-lut'); if (!b) return null; const r = b.getBoundingClientRect(); return { text: b.textContent, visible: r.width > 0 && r.height > 0, isCat: b.classList.contains('filter-cat') }; })(),
+    lutCard: Boolean(document.querySelector('#filters-grid [data-filter-id="lut:e2e-warm"]')),
+    lutThumb: (() => { const img = document.querySelector('#filters-grid [data-filter-id="lut:e2e-warm"] img'); return img ? /^data:image\//.test(img.src) : false; })(),
+    removeHidden: document.querySelector('#filters-remove-lut').hidden
+  }));
+  check('gallery shows 26 cards, a LUT tab and the import button once a LUT is imported', lutGallery.cards === 26 && lutGallery.cats.length === 7 && lutGallery.cats[6] === 'LUT' && lutGallery.lutCard && lutGallery.lutThumb && lutGallery.importBtn && lutGallery.importBtn.visible && !lutGallery.importBtn.isCat && /LUT/.test(lutGallery.importBtn.text) && lutGallery.removeHidden === true, JSON.stringify(lutGallery));
+
+  await page.click('#filters-cats [data-filter-cat="lut"]');
+  const lutTab = await page.evaluate(() => Array.from(document.querySelectorAll('#filters-grid .filter-card')).map((c) => c.dataset.filterId));
+  check('LUT category shows only imported LUTs', lutTab.length === 1 && lutTab[0] === 'lut:e2e-warm', JSON.stringify(lutTab));
+
+  const lutPreviewBefore = await page.evaluate(() => window.__hashCanvas(document.querySelector('#filters-preview')));
+  await page.click('#filters-grid [data-filter-id="lut:e2e-warm"]');
+  await page.waitForTimeout(250);
+  const lutSel = await page.evaluate(() => {
+    const D = window.PhotoStudioDebug; const doc = D.activeDoc();
+    return {
+      selected: document.querySelector('#filters-grid .filter-card.selected') && document.querySelector('#filters-grid .filter-card.selected').dataset.filterId,
+      name: document.querySelector('#filters-name').textContent,
+      desc: document.querySelector('#filters-desc').textContent,
+      intensity: document.querySelector('#filters-intensity').value,
+      removeHidden: document.querySelector('#filters-remove-lut').hidden,
+      applyDisabled: document.querySelector('#filters-apply').disabled,
+      preview: doc.adjustPreview ? { type: doc.adjustPreview.type, params: doc.adjustPreview.params } : null,
+      layerHash: window.__layerHash(doc.activeLayerId)
+    };
+  });
+  const lutPreviewAfter = await page.evaluate(() => window.__hashCanvas(document.querySelector('#filters-preview')));
+  check('selecting an imported LUT shows metadata, remove button, dialog preview and live preview', lutSel.selected === 'lut:e2e-warm' && /e2e-warm/.test(lutSel.name) && /LUT/.test(lutSel.name) && /2³ 3D/.test(lutSel.desc) && lutSel.intensity === '100' && lutSel.removeHidden === false && lutSel.applyDisabled === false && lutSel.preview && lutSel.preview.type === 'filter' && lutSel.preview.params.filter === 'lut:e2e-warm' && lutSel.preview.params.intensity === 100 && lutSel.layerHash === base.activeHash && lutPreviewAfter !== lutPreviewBefore, JSON.stringify(lutSel).slice(0, 320));
+
+  await page.check('#filters-as-layer');
+  await page.waitForTimeout(150);
+  await page.click('#filters-apply');
+  await waitUntil(() => document.querySelector('#dialog-filters').hidden === true);
+  await page.waitForTimeout(200);
+  const lutLayer = await page.evaluate(() => {
+    const D = window.PhotoStudioDebug; const doc = D.activeDoc();
+    const l = doc.layers.find((x) => x.type === 'adjustment');
+    return {
+      count: doc.layers.length, index: doc.layers.indexOf(l), id: l && l.id, name: l && l.name, adjustment: l && l.adjustment,
+      activeId: doc.activeLayerId, compose: window.__composeHash(), history: window.__topHistory()
+    };
+  });
+  check('applying an imported LUT as layer creates a filter adjustment layer referencing lut:e2e-warm', lutLayer.count === 3 && lutLayer.index === 2 && lutLayer.activeId === lutLayer.id && lutLayer.name === '滤镜 · e2e-warm' && lutLayer.adjustment && lutLayer.adjustment.type === 'filter' && lutLayer.adjustment.params.filter === 'lut:e2e-warm' && lutLayer.adjustment.params.intensity === 100 && lutLayer.history === '滤镜 · e2e-warm' && lutLayer.compose !== base.compose, JSON.stringify(lutLayer).slice(0, 320));
+  const lutHiddenHash = await page.evaluate(() => {
+    const D = window.PhotoStudioDebug; const doc = D.activeDoc(); const l = doc.layers.find((x) => x.type === 'adjustment');
+    l.visible = false; const h = window.__composeHash(); l.visible = true; return h;
+  });
+  check('hiding the LUT filter layer restores the unfiltered composite', lutHiddenHash === base.compose, lutHiddenHash + ' vs ' + base.compose);
+
+  await page.click('[data-action="edit-adjustment"]');
+  await waitUntil(() => document.querySelector('#dialog-filters').hidden === false && document.querySelector('#filters-title').textContent === '编辑滤镜图层');
+  const lutEditOpen = await page.evaluate(() => ({
+    selected: document.querySelector('#filters-grid .filter-card.selected') && document.querySelector('#filters-grid .filter-card.selected').dataset.filterId,
+    intensity: document.querySelector('#filters-intensity').value,
+    name: document.querySelector('#filters-name').textContent,
+    removeHidden: document.querySelector('#filters-remove-lut').hidden,
+    asLayerHidden: document.querySelector('#filters-as-layer-row').style.display === 'none'
+  }));
+  check('编辑调整… opens the LUT filter layer in edit mode', lutEditOpen.selected === 'lut:e2e-warm' && lutEditOpen.intensity === '100' && /e2e-warm/.test(lutEditOpen.name) && lutEditOpen.removeHidden === false && lutEditOpen.asLayerHidden, JSON.stringify(lutEditOpen));
+  await page.evaluate(() => {
+    const el = document.querySelector('#filters-intensity'); el.value = '60';
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForTimeout(150);
+  await page.click('#filters-apply');
+  await waitUntil(() => document.querySelector('#dialog-filters').hidden === true);
+  await page.waitForTimeout(200);
+  const lutEdited = await page.evaluate(() => {
+    const D = window.PhotoStudioDebug; const doc = D.activeDoc(); const l = doc.layers.find((x) => x.type === 'adjustment');
+    return { params: l.adjustment.params, history: window.__topHistory(), compose: window.__composeHash() };
+  });
+  check('editing the LUT layer intensity updates params and history', lutEdited.params.filter === 'lut:e2e-warm' && lutEdited.params.intensity === 60 && lutEdited.history === '编辑滤镜图层' && lutEdited.compose !== lutLayer.compose, JSON.stringify(lutEdited));
+  await page.evaluate(() => window.PhotoStudioDebug.undo());
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.PhotoStudioDebug.undo());
+  await page.waitForTimeout(150);
+  const lutUndone = await page.evaluate(() => { const doc = window.PhotoStudioDebug.activeDoc(); return { count: doc.layers.length, compose: window.__composeHash(), hashes: doc.layers.map((l) => window.__layerHash(l.id)) }; });
+  check('undoing the LUT layer edit and creation returns to the baseline', lutUndone.count === 2 && lutUndone.compose === base.compose && JSON.stringify(lutUndone.hashes) === JSON.stringify(base.hashes), JSON.stringify(lutUndone).slice(0, 200));
+
+  const lutAi = await page.evaluate(() => {
+    const D = window.PhotoStudioDebug;
+    const list = D.ai.runTool('list_filters', {});
+    const before = window.__layerHash(D.activeLayer().id);
+    const applied = D.ai.runTool('apply_filter', { filter: 'e2e-warm', intensity: 100 });
+    const doc = D.activeDoc();
+    const lid = applied.layer_ids && applied.layer_ids[0];
+    return { list, applied, before, after: lid ? window.__layerHash(doc.layers.find((l) => l.id === lid).id) : null, history: window.__topHistory() };
+  });
+  check('AI list_filters includes imported LUTs with metadata', lutAi.list.ok === true && lutAi.list.count === 26 && lutAi.list.categories.length === 5 && lutAi.list.luts.length === 1 && lutAi.list.filters.some((f) => f.id === 'lut:e2e-warm' && f.imported === true && f.lut && f.lut.type === '3d' && f.lut.size === 2), JSON.stringify(lutAi.list).slice(0, 260));
+  check('AI apply_filter applies an imported LUT by name', lutAi.applied.ok === true && lutAi.applied.filter === 'lut:e2e-warm' && lutAi.applied.name === 'e2e-warm' && lutAi.applied.intensity === 100 && lutAi.after !== lutAi.before && lutAi.history === 'AI: 滤镜 · e2e-warm', JSON.stringify(lutAi.applied).slice(0, 260));
+  await page.evaluate(() => window.PhotoStudioDebug.undo());
+  await page.waitForTimeout(150);
+
+  const lutAiPath = await page.evaluate(async (p) => {
+    const D = window.PhotoStudioDebug;
+    const before = window.__layerHash(D.activeLayer().id);
+    const r = await D.ai.runTool('apply_filter', { lut_path: p, intensity: 100 });
+    const doc = D.activeDoc();
+    const lid = r && r.layer_ids && r.layer_ids[0];
+    return { r, before, after: lid ? window.__layerHash(doc.layers.find((l) => l.id === lid).id) : null, history: window.__topHistory(), luts: window.PhotoStudioFilters.listLuts().map((l) => l.id) };
+  }, invertPath);
+  check('AI apply_filter with lut_path imports the .cube file and applies it', lutAiPath.r.ok === true && lutAiPath.r.imported === true && lutAiPath.r.filter === 'lut:invert-e2e' && lutAiPath.r.lut_id === 'lut:invert-e2e' && lutAiPath.r.name === 'invert-e2e' && lutAiPath.after !== lutAiPath.before && lutAiPath.history === 'AI: 滤镜 · invert-e2e' && lutAiPath.luts.includes('lut:invert-e2e') && fs.existsSync(path.join(lutsDir, 'invert-e2e.cube')), JSON.stringify(lutAiPath.r).slice(0, 320));
+  await page.evaluate(() => window.PhotoStudioDebug.undo());
+  await page.waitForTimeout(150);
+
+  const lutMcp = await page.evaluate(async () => {
+    const M = window.PhotoStudioMcp; const D = window.PhotoStudioDebug;
+    const list = await M.call('photo_list_filters', {});
+    const before = window.__layerHash(D.activeLayer().id);
+    const applied = await M.call('photo_apply_filter', { filter: 'lut:invert-e2e', intensity: 100 });
+    const doc = D.activeDoc();
+    const lid = applied.layer_ids && applied.layer_ids[0];
+    return { list, applied, before, after: lid ? window.__layerHash(doc.layers.find((l) => l.id === lid).id) : null, history: window.__topHistory() };
+  });
+  check('MCP photo_list_filters lists imported LUTs (count 27)', lutMcp.list.ok === true && lutMcp.list.count === 27 && lutMcp.list.luts.length === 2, JSON.stringify(lutMcp.list).slice(0, 160));
+  check('MCP photo_apply_filter applies an imported LUT by id', lutMcp.applied.ok === true && lutMcp.applied.filter === 'lut:invert-e2e' && lutMcp.after !== lutMcp.before && lutMcp.history === 'AI: 滤镜 · invert-e2e', JSON.stringify(lutMcp.applied).slice(0, 240));
+  await page.evaluate(() => window.PhotoStudioDebug.undo());
+  await page.waitForTimeout(150);
+
+  const lutMcpPath = await page.evaluate(async (p) => {
+    const M = window.PhotoStudioMcp; const D = window.PhotoStudioDebug;
+    const before = window.__layerHash(D.activeLayer().id);
+    const r = await M.call('photo_apply_filter', { lut_path: p, intensity: 100 });
+    const doc = D.activeDoc();
+    const lid = r && r.layer_ids && r.layer_ids[0];
+    return { r, before, after: lid ? window.__layerHash(doc.layers.find((l) => l.id === lid).id) : null, history: window.__topHistory(), luts: window.PhotoStudioFilters.listLuts().map((l) => l.id) };
+  }, swapPath);
+  check('MCP photo_apply_filter with lut_path imports and applies a 3D LUT', lutMcpPath.r.ok === true && lutMcpPath.r.imported === true && lutMcpPath.r.filter === 'lut:swap-e2e' && lutMcpPath.after !== lutMcpPath.before && lutMcpPath.history === 'AI: 滤镜 · swap-e2e' && lutMcpPath.luts.length === 3 && fs.existsSync(path.join(lutsDir, 'swap-e2e.cube')), JSON.stringify(lutMcpPath.r).slice(0, 300));
+  await page.evaluate(() => window.PhotoStudioDebug.undo());
+  await page.waitForTimeout(150);
+
+  const lutPersist = await page.evaluate(async () => {
+    const sync = window.photoStudio.lutsListSync();
+    const asyncList = await window.photoStudio.lutsList();
+    await window.PhotoStudioFiltersUI.refreshLibrary();
+    const F = window.PhotoStudioFilters;
+    return {
+      syncOk: sync.ok === true, syncIds: sync.luts.map((l) => l.id).sort(), syncHasText: sync.luts.every((l) => typeof l.text === 'string' && /LUT_/.test(l.text)),
+      asyncIds: asyncList.luts.map((l) => l.id).sort(),
+      afterIds: F.listLuts().map((l) => l.id).sort(), warmName: F.get('lut:e2e-warm') && F.get('lut:e2e-warm').name,
+      count: F.listLuts().length
+    };
+  });
+  check('LUT library persists on disk with names and reloads through refreshLibrary', lutPersist.syncOk && lutPersist.syncIds.join() === 'lut:e2e-warm,lut:invert-e2e,lut:swap-e2e' && lutPersist.syncHasText && lutPersist.asyncIds.join() === lutPersist.syncIds.join() && lutPersist.afterIds.join() === lutPersist.syncIds.join() && lutPersist.warmName === 'e2e-warm' && lutPersist.count === 3, JSON.stringify(lutPersist).slice(0, 300));
+
+  // remove imported LUTs through the gallery UI
+  await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('filter-gallery'));
+  await waitUntil(() => document.querySelector('#dialog-filters').hidden === false);
+  await page.click('#filters-cats [data-filter-cat="lut"]');
+  await page.click('#filters-grid [data-filter-id="lut:e2e-warm"]');
+  await page.waitForTimeout(150);
+  await page.click('#filters-remove-lut');
+  await waitUntil(() => window.PhotoStudioFilters.listLuts().length === 2);
+  await page.waitForTimeout(150);
+  const lutRemoved = await page.evaluate(() => ({
+    luts: window.PhotoStudioFilters.listLuts().map((l) => l.id),
+    cards: document.querySelectorAll('#filters-grid .filter-card').length,
+    cats: Array.from(document.querySelectorAll('#filters-cats .filter-cat')).map((b) => b.textContent),
+    selected: window.PhotoStudioFiltersUI.state.filterId,
+    name: document.querySelector('#filters-name').textContent,
+    removeHidden: document.querySelector('#filters-remove-lut').hidden,
+    preview: window.PhotoStudioDebug.activeDoc().adjustPreview
+  }));
+  check('removing the selected LUT deletes it from the library and refreshes the gallery', !lutRemoved.luts.includes('lut:e2e-warm') && lutRemoved.luts.length === 2 && lutRemoved.cards === 2 && lutRemoved.cats.length === 7 && lutRemoved.selected === null && lutRemoved.name === '未选择滤镜' && lutRemoved.removeHidden === true && lutRemoved.preview === null && !fs.existsSync(path.join(lutsDir, 'e2e-warm.cube')), JSON.stringify(lutRemoved).slice(0, 300));
+
+  for (const id of ['lut:invert-e2e', 'lut:swap-e2e']) {
+    await page.click(`#filters-grid [data-filter-id="${id}"]`);
+    await page.waitForTimeout(120);
+    await page.click('#filters-remove-lut');
+    await waitUntil((n) => window.PhotoStudioFilters.listLuts().length === n, id === 'lut:invert-e2e' ? 1 : 0);
+    await page.waitForTimeout(150);
+  }
+  const lutEmpty = await page.evaluate(() => ({
+    luts: window.PhotoStudioFilters.listLuts().length,
+    cards: document.querySelectorAll('#filters-grid .filter-card').length,
+    cats: Array.from(document.querySelectorAll('#filters-cats .filter-cat')).map((b) => b.textContent),
+    category: window.PhotoStudioFiltersUI.state.category,
+    selected: window.PhotoStudioFiltersUI.state.filterId,
+    removeHidden: document.querySelector('#filters-remove-lut').hidden,
+    preview: window.PhotoStudioDebug.activeDoc().adjustPreview
+  }));
+  check('removing the last LUT restores the 25-filter gallery and hides the LUT tab', lutEmpty.luts === 0 && lutEmpty.cards === 25 && lutEmpty.cats.length === 6 && !lutEmpty.cats.includes('LUT') && lutEmpty.category === 'all' && lutEmpty.selected === null && lutEmpty.removeHidden === true && lutEmpty.preview === null && !fs.existsSync(path.join(lutsDir, 'invert-e2e.cube')) && !fs.existsSync(path.join(lutsDir, 'swap-e2e.cube')), JSON.stringify(lutEmpty));
+  await page.click('#dialog-filters .modal-foot [data-close]');
+  await waitUntil(() => document.querySelector('#dialog-filters').hidden === true && window.PhotoStudioDebug.state.modal === null);
+  await page.waitForTimeout(150);
+
   // ---- 11. global health ----
   const finalState = await page.evaluate(() => { const D = window.PhotoStudioDebug; const doc = D.activeDoc(); return { count: doc.layers.length, compose: window.__composeHash(), modal: D.state.modal }; });
   check('document is back to the 2-layer baseline with no modal open', finalState.count === 2 && finalState.compose === base.compose && finalState.modal === null, JSON.stringify(finalState));
@@ -385,9 +622,11 @@ try {
   fs.writeFileSync(path.join(outDir, 'e2e-filters-results.json'), JSON.stringify(summary, null, 2));
   console.log('SUMMARY', JSON.stringify({ passed: summary.passed, failed: summary.failed, total: summary.total }));
   await electronApp.close();
+  try { fs.rmSync(tempUserData, { recursive: true, force: true }); } catch (_) { /* ignore */ }
   process.exitCode = summary.failed ? 1 : 0;
 } catch (e) {
   console.error('FILTERS E2E THREW', e && e.stack || e);
   try { await electronApp.close(); } catch (_) {}
+  try { fs.rmSync(tempUserData, { recursive: true, force: true }); } catch (_) { /* ignore */ }
   process.exitCode = 1;
 }

@@ -4179,7 +4179,7 @@
     '- Coordinates are document pixels with (0, 0) at the top-left. Do not crop, resize or delete layers unless the user clearly asked for it. Never delete the last remaining layer.',
     '- add_text: x is an anchor that depends on align — align "center" means x is the horizontal centre of the text block, "right" means x is its right edge, "left" means its left edge. Omit x to centre the text on the document. y is the top of the text block. To put a large centred title near the top, use align "center", x = document width / 2, y around 4-8% of the height, a large bold font_size and a colour that contrasts with the background.',
     '- A warm glow can be made with add_layer (fill e.g. #ffb45a), then set_layer_properties with blend_mode "screen" and opacity around 45-65.',
-    '- Preset looks: call list_filters to see the built-in offline filters (vintage, film, noir, sepia, vivid, teal-orange, sketch, comic, oil, posterize, halftone, emboss, pixelate, mosaic, vignette, grain, soft-focus, sharpen, negative…) and apply one with apply_filter (filter id or Chinese name, intensity 0-100; layer_id "all" for every layer; as_layer true keeps it as a non-destructive filter adjustment layer).',
+    '- Preset looks: call list_filters to see the offline filters (vintage, film, noir, sepia, vivid, teal-orange, sketch, comic, oil, posterize, halftone, emboss, pixelate, mosaic, vignette, grain, soft-focus, sharpen, negative… plus any .cube LUTs the user imported) and apply one with apply_filter (filter id or Chinese name, intensity 0-100; layer_id "all" for every layer; as_layer true keeps it as a non-destructive filter adjustment layer). To use a .cube LUT file on disk, pass lut_path to apply_filter — it is imported into the local LUT library and applied.',
     '- The user can upload image or text files in chat. Uploaded images appear as input_image and are listed under [本条消息的附件] / [本会话可用附件] with an attachment_id. Pass that exact attachment_id to image tools; never invent one.',
     '- Replacing a picture inside a red annotation box (红框): when the user asks to replace the picture in the red box with an uploaded image, call replace_red_boxes_with_image with the uploaded image attachment_id. It detects red boxes, replaces each inner picture with the uploaded image (fit "cover" by default) and removes the red box outline. Do NOT say you cannot import a desktop image — the user attaches it in chat. If you want to inspect coordinates first, call find_red_boxes.',
     '- For any other rectangular region, use replace_region_with_image with attachment_id and document-pixel x, y, width, height. Prefer fit "cover" and small radii; do not use stretch unless asked. Do not use add_shape to fake an image.',
@@ -4449,14 +4449,15 @@
       boxes: { type: 'array', items: { type: 'object' } },
       padding: { type: 'number' }, block_size: { type: 'number' }
     }, []),
-    aiToolDef('list_filters', 'List the built-in offline photo filters: id, Chinese name, category, description and default_intensity. Call this to discover filter ids for apply_filter. Read-only.', {}, []),
-    aiToolDef('apply_filter', 'Apply a built-in offline photo filter to a layer (layer_id omitted = active layer; layer_id "all" = every non-adjustment layer), or add a non-destructive filter adjustment layer above the active layer (as_layer: true). filter accepts an id ("vintage", "teal-orange") or a Chinese name ("复古", "青橙") — call list_filters for the full list. intensity is 0..100 (default = the filter\'s default_intensity). Adds an undo step "AI: 滤镜 · <name>".', {
-      filter: { type: 'string', description: 'Filter id or Chinese name, e.g. "vintage" or "复古".' },
+    aiToolDef('list_filters', 'List the offline photo filters: the 25 built-in filters plus any imported .cube LUTs, each with id, Chinese name, category, description and default_intensity. Imported LUTs have imported:true and lut:{type,size,title}. Call this to discover filter ids for apply_filter. Read-only.', {}, []),
+    aiToolDef('apply_filter', 'Apply an offline photo filter or imported .cube LUT to a layer (layer_id omitted = active layer; layer_id "all" = every non-adjustment layer), or add a non-destructive filter adjustment layer above the active layer (as_layer: true). filter accepts an id ("vintage", "teal-orange", "lut:<slug>") or a Chinese name ("复古", "青橙") — call list_filters for the full list. Alternatively pass lut_path (absolute path to a .cube 1D/3D LUT file): it is imported into the local LUT library and applied in one step. intensity is 0..100 (default = the filter\'s default_intensity). Adds an undo step "AI: 滤镜 · <name>".', {
+      filter: { type: 'string', description: 'Filter id, imported LUT id ("lut:<slug>") or Chinese name, e.g. "vintage" or "复古". Omit when lut_path is given.' },
+      lut_path: { type: 'string', description: 'Absolute path to a .cube LUT file (1D or 3D). Imports it into the local LUT library and applies it (overrides filter).' },
       intensity: { type: 'number', description: '0..100; omit to use the filter default.' },
       layer_id: { type: 'string', description: 'Layer id from the document summary, or "all" for every layer. Omit to use the active layer.' },
       as_layer: { type: 'boolean', description: 'true = add a non-destructive filter adjustment layer above the active layer instead of changing pixels.' },
       name: { type: 'string', description: 'Layer name when as_layer is true (default "滤镜 · <name>").' }
-    }, ['filter'])
+    }, [])
   ];
 
   /* ---- argument helpers (validate + clamp, never eval) ---- */

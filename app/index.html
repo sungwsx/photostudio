@@ -709,7 +709,10 @@
           <div class="filters-side">
             <div class="filters-preview-wrap"><canvas id="filters-preview" class="filters-preview" data-testid="filters-preview" width="320" height="200" aria-label="滤镜预览"></canvas></div>
             <div class="filters-meta">
-              <div class="filters-name" id="filters-name">未选择滤镜</div>
+              <div class="filters-name-row">
+                <div class="filters-name" id="filters-name">未选择滤镜</div>
+                <button type="button" class="filters-remove-btn" id="filters-remove-lut" data-testid="filters-remove-lut" title="从本机滤镜库删除这个 .cube LUT" hidden>从库中移除</button>
+              </div>
               <p class="filters-desc" id="filters-desc">从左侧选择一个滤镜，右侧预览会实时显示效果。</p>
             </div>
             <div class="filters-intensity">
