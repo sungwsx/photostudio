@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-30T12:11:37.212Z",
-  "passed": 77,
+  "at": "2026-12-30T12:19:30.399Z",
+  "passed": 80,
   "failed": 0,
-  "total": 77,
+  "total": 80,
   "checks": [
     {
       "name": "filters module + UI are loaded with the app",
@@ -350,14 +350,29 @@
       "detail": "{\"imp\":{\"ok\":false,\"error\":\"导入失败：LUT 索引不是普通文件（拒绝符号链接）。\"},\"listed\":false}"
     },
     {
-      "name": "a symlinked LUT library directory is ignored and cannot be written through",
+      "name": "a symlinked LUT library directory is ignored and cannot be written or removed through",
       "ok": true,
-      "detail": "{\"list\":{\"ok\":true,\"luts\":[]},\"imp\":{\"ok\":false,\"error\":\"导入 LUT 失败：LUT 库目录不是普通目录（拒绝符号链接）。\"}}"
+      "detail": "{\"list\":{\"ok\":true,\"luts\":[]},\"imp\":{\"ok\":false,\"error\":\"导入 LUT 失败：LUT 库目录不是普通目录（拒绝符号链接）。\"},\"rm\":{\"ok\":false,\"error\":\"移除 LUT 失败：LUT 库目录不是普通目录（拒绝符号链接）。\"},\"rmAgain\":{\"ok\":false,\"error\":\"移除 LUT 失败：LUT 库目录不是普通目录（拒绝符号链接）。\"}}"
     },
     {
       "name": "a metadata-only registry hydrates one LUT through the sync loader on first use",
       "ok": true,
       "detail": "{\"ids\":[\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"lut:slug-clash-187omn\",\"lut:slug-clash\"],\"loadedBefore\":false,\"loadedAfter\":true,\"out\":[29,18,21,255]}"
+    },
+    {
+      "name": "legacy index entries are listed from parsed metadata and migrated with cached type/size",
+      "ok": true,
+      "detail": "{\"item\":{\"id\":\"lut:slug-clash\",\"name\":\"Slug Clash\",\"file\":\"slug-clash.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2},\"after\":{\"name\":\"Slug Clash\",\"type\":\"3d\",\"size\":2,\"title\":\"E2E Warm\",\"bytes\":119}}"
+    },
+    {
+      "name": "listing caps the library at 64 LUTs when extra files exist on disk",
+      "ok": true,
+      "detail": "{\"ok\":true,\"count\":64,\"ids\":[\"lut:cap-00\",\"lut:cap-01\",\"lut:cap-02\",\"lut:cap-03\",\"lut:cap-04\",\"lut:cap-05\",\"lut:cap-06\",\"lut:cap-07\",\"lut:cap-08\",\"lut:cap-09\",\"lut:cap-10\",\"lut:cap-11\",\"lut:cap-12\",\"l"
+    },
+    {
+      "name": "the library lists normally again once the extra files are gone",
+      "ok": true,
+      "detail": "{\"ok\":true,\"luts\":[{\"id\":\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"name\":\"Cine_2025_TealOrange_Grade_Camera_Version_A\",\"file\":\"cine-2025-tealorange-grade-camera-bxj40s.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2},{\"id\":\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"name\":\"Cine_2025_TealOrange_Grad"
     },
     {
       "name": "a failed LUT removal returns ok:false and keeps the LUT registered",

@@ -682,9 +682,11 @@ try {
     const b = window.photoStudio;
     const list = await b.lutsListSync();
     const imp = await b.lutsImport({ name: 'dir-link-test.cube', text: cube });
-    return { list, imp };
+    const rm = await b.lutsRemove({ id: 'lut:victim' });
+    const rmAgain = await b.lutsRemove({ id: 'lut:dir-link-test' });
+    return { list, imp, rm, rmAgain };
   }, warmCube);
-  check('a symlinked LUT library directory is ignored and cannot be written through', symDir.list.ok === true && symDir.list.luts.length === 0 && symDir.imp.ok === false && /符号链接/.test(symDir.imp.error || '') && !fs.existsSync(path.join(victimDir, 'dir-link-test.cube')), JSON.stringify(symDir).slice(0, 300));
+  check('a symlinked LUT library directory is ignored and cannot be written or removed through', symDir.list.ok === true && symDir.list.luts.length === 0 && symDir.imp.ok === false && /符号链接/.test(symDir.imp.error || '') && symDir.rm.ok === false && /符号链接/.test(symDir.rm.error || '') && symDir.rmAgain.ok === false && !fs.existsSync(path.join(victimDir, 'dir-link-test.cube')) && fs.readFileSync(victimCube, 'utf8') === victimText, JSON.stringify(symDir).slice(0, 400));
   fs.unlinkSync(lutsDir);
   fs.renameSync(realLutsDir, lutsDir);
 
@@ -698,6 +700,35 @@ try {
     return { ids: F.listLuts().map((l) => l.id), loadedBefore, loadedAfter: F.isLutLoaded('lut:slug-clash'), out: Array.from(out.data) };
   });
   check('a metadata-only registry hydrates one LUT through the sync loader on first use', lazySync.ids.includes('lut:slug-clash') && lazySync.loadedBefore === false && lazySync.loadedAfter === true && lazySync.out[0] !== 10, JSON.stringify(lazySync).slice(0, 300));
+
+  // legacy index entries ({name} only) are parsed once and migrated with cached type/size
+  const indexPath = path.join(lutsDir, 'index.json');
+  const indexBefore = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  const legacySlug = 'slug-clash';
+  indexBefore[legacySlug] = { name: indexBefore[legacySlug].name };
+  fs.writeFileSync(indexPath, JSON.stringify(indexBefore, null, 2));
+  const legacyMigrated = await page.evaluate(async () => {
+    const list = await window.photoStudio.lutsListSync();
+    return { item: list.luts.find((l) => l.id === 'lut:slug-clash') };
+  });
+  const indexAfter = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  check('legacy index entries are listed from parsed metadata and migrated with cached type/size', Boolean(legacyMigrated.item) && legacyMigrated.item.name === 'Slug Clash' && legacyMigrated.item.type === '3d' && legacyMigrated.item.size === 2 && indexAfter[legacySlug] && indexAfter[legacySlug].type === '3d' && indexAfter[legacySlug].size === 2 && indexAfter[legacySlug].name === 'Slug Clash', JSON.stringify({ item: legacyMigrated.item, after: indexAfter[legacySlug] }).slice(0, 300));
+
+  // listing caps at 64 entries even if more .cube files were copied into the library by hand
+  const capFiles = [];
+  for (let i = 0; i < 66; i++) {
+    const f = 'cap-' + String(i).padStart(2, '0') + '.cube';
+    fs.writeFileSync(path.join(lutsDir, f), victimText);
+    capFiles.push(f);
+  }
+  const capped = await page.evaluate(async () => {
+    const list = await window.photoStudio.lutsListSync();
+    return { ok: list.ok, count: list.luts.length, ids: list.luts.map((l) => l.id) };
+  });
+  for (const f of capFiles) fs.unlinkSync(path.join(lutsDir, f));
+  check('listing caps the library at 64 LUTs when extra files exist on disk', capped.ok === true && capped.count === 64 && capped.ids.every((id) => /^lut:cap-\d\d$/.test(id)), JSON.stringify(capped).slice(0, 200));
+  const afterCap = await page.evaluate(async () => window.photoStudio.lutsListSync());
+  check('the library lists normally again once the extra files are gone', afterCap.ok === true && afterCap.luts.length === 4 && afterCap.luts.some((l) => l.id === 'lut:slug-clash'), JSON.stringify(afterCap).slice(0, 300));
 
   if (process.platform !== 'win32') {
     const roImport = await page.evaluate(async (cube) => {

@@ -536,18 +536,33 @@
         if (!res || !res.ok) return { ok: false, error: (res && res.error) || ('导入 LUT 失败：' + lutPath) };
         let info;
         try { info = F.registerLut({ id: res.lut.id, name: res.lut.name, cube: res.lut.text }); } catch (err) {
-          return { ok: false, error: '无效的 .cube LUT：' + (err && err.message ? err.message : String(err)) };
+          const msg = '无效的 .cube LUT：' + (err && err.message ? err.message : String(err));
+          if (res.existed === false && bridge && typeof bridge.lutsRemove === 'function') {
+            return Promise.resolve(bridge.lutsRemove({ id: res.lut.id })).catch(() => null).then(() => ({ ok: false, error: msg }));
+          }
+          return { ok: false, error: msg };
         }
         let out;
         try { out = applyTool(doc, Object.assign({}, args, { filter: info.id, lut_path: undefined })); }
         catch (err) { out = { ok: false, error: (err && err.message) || String(err) }; }
         if (out && out.ok) { out.lut_path = lutPath; out.lut_id = info.id; out.imported = true; return out; }
         // Applying failed after the import: roll the new library entry back (never remove one that already existed).
+        // Unregister only once the file is really gone; if the removal fails, keep memory in step with disk
+        // and report it in the error instead of silently leaving an orphaned LUT.
         if (res.existed === false) {
-          F.unregisterLut(info.id);
+          const rollback = (rm) => {
+            if (rm && rm.ok) { F.unregisterLut(info.id); return out; }
+            if (out && typeof out === 'object') {
+              out.error = (out.error || '应用滤镜失败。') + '；新导入的 LUT 未能从滤镜库回滚：' + ((rm && rm.error) || '未知错误');
+            }
+            return out;
+          };
           if (bridge && typeof bridge.lutsRemove === 'function') {
-            return Promise.resolve(bridge.lutsRemove({ id: info.id })).catch(() => null).then(() => out);
+            return Promise.resolve(bridge.lutsRemove({ id: info.id }))
+              .catch((err) => ({ ok: false, error: err && err.message ? err.message : String(err) }))
+              .then(rollback);
           }
+          F.unregisterLut(info.id);
         }
         return out;
       }).catch((err) => ({ ok: false, error: '导入 LUT 失败：' + (err && err.message ? err.message : String(err)) }));

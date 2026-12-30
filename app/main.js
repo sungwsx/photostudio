@@ -179,6 +179,16 @@ async function lutsDirReady() {
   checkLutsDirStat(await fsp.lstat(dir));
   return dir;
 }
+// For operations that must not create the library: returns the dir when it exists and is a real
+// directory, null when it is missing, and throws when it is a symlink or not a directory.
+async function lutsDirExisting() {
+  const dir = lutsDir();
+  let st = null;
+  try { st = await fsp.lstat(dir); } catch (_) { st = null; }
+  if (!st) return null;
+  checkLutsDirStat(st);
+  return dir;
+}
 function lutMetaPath() { return path.join(lutsDir(), 'index.json'); }
 function lutMetaUnsafe() {
   let st = null;
@@ -223,12 +233,16 @@ function readLutLibraryMeta() {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch (_) { return { ok: true, luts }; }
   const meta = readLutMeta();
+  let metaChanged = false;
+  let totalBytes = 0;
   const files = entries.filter((e) => e.isFile() && /\.cube$/i.test(e.name)).map((e) => e.name).sort();
   for (const f of files) {
+    if (luts.length >= MAX_LUT_LIBRARY) break;
     try {
       const fp = path.join(dir, f);
       const st = fs.lstatSync(fp);
       if (st.isSymbolicLink() || !st.isFile() || st.size > Filters.MAX_LUT_TEXT) continue;
+      if (totalBytes + st.size > MAX_LUT_LIBRARY_BYTES) break;
       const slug = f.replace(/\.cube$/i, '');
       const m = meta[slug] && typeof meta[slug] === 'object' ? meta[slug] : {};
       let type = m.type === '1d' || m.type === '3d' ? m.type : '';
@@ -241,9 +255,16 @@ function readLutLibraryMeta() {
       }
       const metaName = m.name ? String(m.name).trim() : '';
       const name = (metaName || title || slug).slice(0, 60) || '导入的 LUT';
+      if (m.name !== name || m.type !== type || m.size !== size || m.title !== title || m.bytes !== st.size) {
+        meta[slug] = Object.assign({}, m, { name, type, size, title, bytes: st.size });
+        metaChanged = true;
+      }
+      totalBytes += st.size;
       luts.push({ id: 'lut:' + Filters.lutSlug(slug), name, file: f, bytes: st.size, type, size });
     } catch (_) { /* skip malformed files */ }
   }
+  // Best-effort migration so legacy / missing index entries are parsed only once.
+  if (metaChanged) { try { writeLutMeta(meta); } catch (_) { /* read-only or unsafe index: keep listing */ } }
   return { ok: true, luts };
 }
 function readLutText(payload) {
@@ -877,6 +898,7 @@ function registerIpc() {
         if (!e.isFile() || !/\.cube$/i.test(e.name) || e.name === file) continue;
         try { otherBytes += (await fsp.lstat(path.join(dir, e.name))).size; } catch (_) { /* ignore */ }
       }
+      const prevText = existed ? await fsp.readFile(target, 'utf8').catch(() => null) : null;
       const bytes = Buffer.byteLength(text);
       if (otherBytes + bytes > MAX_LUT_LIBRARY_BYTES) {
         return { ok: false, error: '滤镜库总大小已满（上限 ' + Math.round(MAX_LUT_LIBRARY_BYTES / (1024 * 1024)) + ' MB），请先移除不用的 LUT。' };
@@ -884,7 +906,9 @@ function registerIpc() {
       await atomicWrite(target, text);
       meta[slug] = { name, type: parsed.type, size: parsed.size, title: parsed.title || '', bytes };
       try { writeLutMeta(meta); } catch (err) {
+        // Index write failed: undo the file write so the library on disk stays consistent.
         if (!existed) { try { await fsp.unlink(target); } catch (_) { /* ignore */ } }
+        else if (prevText != null) { try { await atomicWrite(target, prevText); } catch (_) { /* ignore */ } }
         throw err;
       }
       return { ok: true, existed, lut: { id, name, file, bytes, type: parsed.type, size: parsed.size, text } };
@@ -900,7 +924,10 @@ function registerIpc() {
       if (!m) return { ok: false, error: '无效的 LUT id。' };
       const slug = Filters.lutSlug(m[1]);
       if ('lut:' + slug !== id) return { ok: false, error: '无效的 LUT id。' };
-      const dir = lutsDir();
+      // Never touch the library through a symlinked directory: lutsDirExisting() returns null when
+      // the directory is missing and throws when it is a symlink / not a directory.
+      const dir = await lutsDirExisting();
+      if (!dir) return { ok: true, id, removed: false };
       let removed = false;
       const fp = path.join(dir, slug + '.cube');
       let st = null;

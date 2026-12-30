@@ -215,7 +215,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **PSD unit** | **134 / 134** | ag-psd round-trip: layers, blend modes, alpha, fidelity structure, groups and masks, bad input |
 | **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
 | **Filter unit** | **89 / 89** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases; `.cube` LUT parsing (1D / 3D, DOMAIN, bad input), trilinear interpolation, intensity blend, register / resolve / remove; long-name hash slugs, metadata-only stubs + on-demand loading (sync / async loader), clear error when data is not loaded |
-| **Filter UI E2E** | **77 / 77** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools; LUT import / reject / remove, LUT tab + thumbnails, LUT adjustment layer + edit, AI / MCP `lut_path`, metadata-only listing + on-demand read, LUT library safety (long-name collisions, same-slug disambiguation, symlink dir / index / file rejection, read-only remove failure, failed `lut_path` leaves no import) |
+| **Filter UI E2E** | **80 / 80** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools; LUT import / reject / remove, LUT tab + thumbnails, LUT adjustment layer + edit, AI / MCP `lut_path`, metadata-only listing + on-demand read, LUT library safety (long-name collisions, same-slug disambiguation, symlink dir / index / file rejection including removal, read-only remove failure, failed `lut_path` leaves no import, legacy index migration, 64-entry listing cap) |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
 | **Best-photo UI E2E** | **43 / 43** | real Electron: multi-select upload, score cards, presets, style learning, blind calibration, face hints, HDR protection, issue → tutorial, one-click repair and comparison, delivery export, AI rank (fake Magpie), offline fallback, open as document, save copies |
 | **Updater unit** | **99 / 99** | plain Node + mock HTTP: semver, asset pick, checksum, proxy-aware fetch, Electron net.request adapter (redirects, streaming, response-body timeout/cancel), merged concurrent checks/downloads and check/download races, up to three retries with backoff, HTTPS redirect rejection, auto-download, idempotent install, spawn timeout, install-preparation failure recovery, discard of in-flight download on skip, skip version, staged install / helper scripts |
@@ -242,7 +242,7 @@ node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
 node tests/test-mcp-http.mjs       # 13 (plain Node)
 node tests/test-ocr.mjs            # 42
 node tests/test-filters.mjs        # 89 (plain Node, filter engine + .cube LUTs)
-node tests/e2e_filters.mjs         # 77 (Playwright Electron, filter gallery + LUTs)
+node tests/e2e_filters.mjs         # 80 (Playwright Electron, filter gallery + LUTs)
 node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
 node tests/e2e_best_photo.mjs      # 43 (Playwright Electron, best-photo UI)
 node tests/test-platform.mjs       # 84 (P0 platform)
