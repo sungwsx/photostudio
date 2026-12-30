@@ -63,8 +63,8 @@ h2:hover .anchor { opacity:1; }
     <h1>PhotoStudio 使用手册</h1>
     <p class="lede">本地、离线、全中文的 Photoshop 风格图像编辑器。<br>从第一张图片，到豆包 Agent 里的红框换图。</p>
     <div class="meta">
-      <span class="badge">版本 1.3.1</span>
-      <span class="badge">2026-12-27</span>
+      <span class="badge">版本 1.6.0</span>
+      <span class="badge">2026-12-30</span>
       <span class="badge">macOS 13+ (x64)</span>
       <span class="badge">Windows 10/11 (x64)</span>
       <span class="badge">全中文界面</span>
@@ -142,7 +142,7 @@ h2:hover .anchor { opacity:1; }
 <h2 id="sec-2">1. 安装与启动<a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
 <h3>macOS</h3>
 <ol>
-<li>从 GitHub Releases 下载 <code>PhotoStudio-1.3.1-mac-x64.dmg</code>（或解压 <code>PhotoStudio-1.3.1-mac-x64.zip</code>）。</li>
+<li>从 GitHub Releases 下载 <code>PhotoStudio-1.6.0-mac-x64.dmg</code>（或解压 <code>PhotoStudio-1.6.0-mac-x64.zip</code>）。</li>
 <li>把 <code>PhotoStudio.app</code> 拖到「应用程序」文件夹。</li>
 <li>双击打开。第一次可能被 Gatekeeper 拦：右键 <code>PhotoStudio.app</code> → <strong>打开</strong> → 再确认一次；或在终端运行：
    <code>xattr -dr com.apple.quarantine /Applications/PhotoStudio.app</code></li>
@@ -155,7 +155,7 @@ h2:hover .anchor { opacity:1; }
 </blockquote>
 <h3>Windows</h3>
 <ol>
-<li>解压 <code>PhotoStudio-1.3.1-win-x64.zip</code> 到 <code>C:\PhotoStudio\</code>；压缩包自带顶层目录，解压后应得到 <code>C:\PhotoStudio\PhotoStudio-win-x64\</code>。</li>
+<li>解压 <code>PhotoStudio-1.6.0-win-x64.zip</code> 到 <code>C:\PhotoStudio\</code>；压缩包自带顶层目录，解压后应得到 <code>C:\PhotoStudio\PhotoStudio-win-x64\</code>。</li>
 <li>双击 <code>PhotoStudio.exe</code>。<strong>不要只把 exe 单独拖走</strong>——旁边 <code>resources\</code> 目录必须一起保留。</li>
 <li>首次运行可能弹 Windows SmartScreen（应用未签名）：点 <strong>更多信息 → 仍要运行</strong>。</li>
 <li>目录里的 <code>README-Windows.md</code> / <code>README-Windows.txt</code> 是豆包接入速查，<code>mcp-config.example.json</code> 是 JSON 配置示例。</li>
@@ -408,6 +408,8 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 <li><strong>应用于</strong>：当前图层 / 所有图层。勾选 <strong>创建为滤镜图层</strong> 则不修改像素，而是在当前图层上方新建一个非破坏的滤镜调整图层（可随时隐藏、调不透明度，属性面板点「编辑调整…」重开滤镜库修改）。</li>
 <li><strong>应用</strong> 写入历史（<code>滤镜 · 复古</code> 等），<code>⌘Z</code> 可撤销；<strong>取消</strong> / <code>Esc</code> / × 恢复原始像素。</li>
 <li>内置 AI 助手可调用 <code>list_filters</code> / <code>apply_filter</code>；MCP 对应 <code>photo_list_filters</code> / <code>photo_apply_filter</code>（<code>as_layer: true</code> 创建滤镜调整图层）。</li>
+<li>点 <strong>导入 .cube LUT…</strong> 可导入 1D / 3D <code>.cube</code> LUT；文件离线保存在本机 <code>userData/luts</code>，支持 <code>TITLE</code>、<code>DOMAIN_MIN/MAX</code> 与 1D / 3D 输入范围，上限 64 个、单个 16 MB、合计 128 MB。导入前会校验格式与行数，符号链接会被拒绝。</li>
+<li>导入后会出现 <strong>LUT</strong> 分类，可像内置滤镜一样缩略图预览、调强度、应用或创建滤镜调整图层；点 <strong>从库中移除</strong> 删除文件，已经应用到像素的效果不受影响，引用它的滤镜图层会变成空操作。MCP 也可用 <code>lut_path</code> 一步导入并应用；失败时新导入的 LUT 会自动回滚。</li>
 </ul>
 <h3>历史记录</h3>
 <ul>
@@ -799,7 +801,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 </ul>
 <h3>15.7 滤镜库（1.2.0 新增）</h3>
 <ul>
-<li>菜单 <strong>滤镜 → 滤镜库…</strong>：25 款离线滤镜 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。</li>
+<li>菜单 <strong>滤镜 → 滤镜库…</strong>：25 款离线滤镜 + <code>.cube</code> LUT 导入 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。</li>
 <li>MCP：<code>photo_list_filters</code> → <code>photo_apply_filter</code>（<code>filter</code>、<code>intensity</code>、<code>layer_id</code>、<code>as_layer</code>）。</li>
 </ul>
 <h2 id="sec-17">16. 软件更新（自动更新）<a class="anchor" href="#sec-17" aria-label="本节链接">#</a></h2>
@@ -945,7 +947,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 </div>
 <footer class="footer">
   <div class="wrap">
-    <span>PhotoStudio 1.3.1 · 使用手册 · 2026-12-27</span>
+    <span>PhotoStudio 1.6.0 · 使用手册 · 2026-12-30</span>
     <span><a class="toplink" href="#">回到顶部 ↑</a></span>
   </div>
 </footer>

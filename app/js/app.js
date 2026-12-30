@@ -2057,9 +2057,10 @@
   }
 
   function openAbout() {
+    const version = (window.photoStudio && window.photoStudio.version) || '1.6.0';
     dom.infoTitle.textContent = "关于 PhotoStudio";
     dom.infoBody.innerHTML = `<div class="about-body">
-      <p><strong>PhotoStudio 1.3.1</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
+      <p><strong>PhotoStudio ${esc(version)}</strong> — 用 Electron 与原生 HTML、CSS、JavaScript 构建的本地离线图像编辑器。</p>
       <p>所有功能都在本机运行：图层、选区、调整、历史记录、导出与 <code>.pstudio</code> 项目文件。渲染层不发起网络请求，也不加载外部 CDN、字体或脚本 — 本地规则版“文字编辑”从不联网。</p>
       <ul class="about-list">
         <li>演示文档：1600 × 1000 px，内置星云照片，并带一个可编辑的<strong>辉光</strong>图层。</li>
@@ -2070,7 +2071,8 @@
         <li>滤镜库：25 种离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效），可调强度、实时预览、可撤销，并可存成非破坏的滤镜调整图层；AI 与 MCP 通过 list_filters / apply_filter 调用。</li>
         <li>AI 选最佳照片：一次选 2–30 张同场景照片，本机评分排序，可选 Magpie AI 精排，并支持题材预设、个人风格学习与盲评校准；对应 MCP 工具 <code>photo_pick_best</code>。</li>
         <li>新增：极简 / 全功能界面切换、9 节内置离线摄影教程，以及按所选模型设置思考深度。</li>
-        <li>P0/P1/P2 平台能力：可导出的修改证据包、权限模式、隐私元数据体检与安全副本、可观测批量任务、候选/图层评论、学—评—修教程、安全配方与技能包，以及 RAW / PSD / XMP / 本地或兼容生成模型的桥接。当前共 91 个 MCP 工具、50 个内置 AI 工具。</li>
+        <li>P0/P1/P2 平台能力：可导出的修改证据包、权限模式、隐私元数据体检与安全副本、可观测批量任务、候选/图层评论、学—评—修教程、安全配方与技能包，以及 RAW / PSD / XMP / 本地或兼容生成模型的桥接。当前共 102 个 MCP 工具、51 个内置 AI 工具。</li>
+        <li>1.6.0 新增：自动保存与崩溃恢复、<code>.cube</code> LUT 导入与本地滤镜库，以及配方 <code>assert</code> 别名和完整断言报告。</li>
         <li>“演示”菜单项（神经网络滤镜、生成式填充、天空替换、选择并遮住）仍是如实的占位功能，不是模拟 AI。</li>
       </ul>
     </div>`;

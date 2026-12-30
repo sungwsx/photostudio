@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:38:46.722Z",
+  "at": "2026-12-30T13:11:43.997Z",
   "passed": 16,
   "failed": 0,
   "total": 16,
@@ -57,7 +57,7 @@
     {
       "name": "assistant replies in Chinese and mentions the replacement",
       "ok": true,
-      "detail": "两个红框里的图片都已替换为你上传的 STARFALL 图片，红框描边也一并去掉了：\n\n- 红框 1（大图位，内框 69×69，位置 72,259）\n- 红框 2（小图位，内框 41×41，位置 484,259）\n\n替换后的图片放在新建的“红框替换图片”图层（layer_6）上，并按 cover 方式填充。原有的背景层没有改动，这次编辑可以撤销。"
+      "detail": "已把两个红框里的图片都替换成你上传的这张「STARFALL」图片：\n\n- 左侧预览位（大图，69×69）和右侧「Mini print」预览位（小图，41×41）都已按照 cover 方式填充，并按原比例填充后裁剪，未变形。\n- 两个红框的红色边线已用背景白色覆盖并清除。\n\n替换结果位于新图层「红框替换图片」上，原背景图层未改动，可随时隐藏或撤销。"
     },
     {
       "name": "session persists the uploaded attachment metadata",

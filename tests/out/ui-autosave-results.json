@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-30T11:48:58.962Z",
+  "at": "2026-12-30T13:22:01.150Z",
   "passed": 21,
   "failed": 0,
   "total": 21,
@@ -22,12 +22,12 @@
     {
       "name": "a comment-only change marks the document dirty and is autosaved",
       "ok": true,
-      "detail": "[{\"id\":\"comment_mya2ne1a_bxesk\",\"layer_id\":null,\"x\":null,\"y\":null,\"text\":\"自动暂存评论\",\"author\":\"user\",\"created_at\":\"2026-12-30T11:48:41.806Z\",\"resolved\":false,\"replies\":[]}]"
+      "detail": "[{\"id\":\"comment_mya5z0xk_up87k\",\"layer_id\":null,\"x\":null,\"y\":null,\"text\":\"自动暂存评论\",\"author\":\"user\",\"created_at\":\"2026-12-30T13:21:43.544Z\",\"resolved\":false,\"replies\":[]}]"
     },
     {
       "name": "a dirty edit is written atomically to the isolated userData autosave file",
       "ok": true,
-      "detail": "{\"saved\":{\"schema_version\":1,\"saved_at\":\"2026-12-30T11:48:44.302Z\",\"app_version\":\"1.5.0\",\"active_index\":0,\"docs\":[{\"name\":\"星云演示\",\"file_path\":null,\"dirty\":true,\"project\":{\"format\":\"pstudio\",\"version\":1,\"app\":\"PhotoStudio\",\"name\":\"星云演示\",\"width\":1600,\"height\":1000,\"resolution\":300,\"activeLayerId\":\"layer_4\",\"nameCounters\":{},\"psdStructure\":null,\"psdFidelityReport\":null,\"candidates\":[],\"comments\":[{\"id\":\"comment_mya2ne1a_bxesk\",\"layer_id\":null,\"x\":null,\"y\":null,\"text\":\"自动暂存评论\",\"author\":\"user\",\"created_at\":\"2026-12-30T11:48:41.806Z\",\"resolved\":false,\"replies\":[]}],\"groups\":[{\"id\":\"group-autosave-e2e"
+      "detail": "{\"saved\":{\"schema_version\":1,\"saved_at\":\"2026-12-30T13:21:46.070Z\",\"app_version\":\"1.6.0\",\"active_index\":0,\"docs\":[{\"name\":\"星云演示\",\"file_path\":null,\"dirty\":true,\"project\":{\"format\":\"pstudio\",\"version\":1,\"app\":\"PhotoStudio\",\"name\":\"星云演示\",\"width\":1600,\"height\":1000,\"resolution\":300,\"activeLayerId\":\"layer_4\",\"nameCounters\":{},\"psdStructure\":null,\"psdFidelityReport\":null,\"candidates\":[],\"comments\":[{\"id\":\"comment_mya5z0xk_up87k\",\"layer_id\":null,\"x\":null,\"y\":null,\"text\":\"自动暂存评论\",\"author\":\"user\",\"created_at\":\"2026-12-30T13:21:43.544Z\",\"resolved\":false,\"replies\":[]}],\"groups\":[{\"id\":\"group-autosave-e2e"
     },
     {
       "name": "closing after autosave leaves the recovery file in place",
@@ -37,7 +37,7 @@
     {
       "name": "next launch presents the recovery dialog with document summary",
       "ok": true,
-      "detail": "{\"state\":{\"enabled\":true,\"suspended\":true,\"pending\":true,\"last_saved_at\":null},\"summary\":\"发现上次会话中 1 个未保存的文档（自动暂存于 2026/12/30 19:48:44）。\",\"list\":[\"星云演示尚未保存为项目\"],\"restoreLabel\":\"恢复全部\",\"discardLabel\":\"丢弃\"}"
+      "detail": "{\"state\":{\"enabled\":true,\"suspended\":true,\"pending\":true,\"last_saved_at\":null},\"summary\":\"发现上次会话中 1 个未保存的文档（自动暂存于 2026/12/30 21:21:46）。\",\"list\":[\"星云演示尚未保存为项目\"],\"restoreLabel\":\"恢复全部\",\"discardLabel\":\"丢弃\"}"
     },
     {
       "name": "the recovery dialog blocks native/menu commands from opening another modal",
@@ -47,7 +47,7 @@
     {
       "name": "restore recreates the dirty document, layers and recovery marker",
       "ok": true,
-      "detail": "{\"state\":{\"enabled\":true,\"suspended\":false,\"pending\":false,\"last_saved_at\":null},\"doc\":{\"name\":\"星云演示\",\"dirty\":true,\"layers\":3,\"historyLabel\":\"恢复自动暂存\",\"historyLength\":1},\"modal\":null}"
+      "detail": "{\"state\":{\"enabled\":true,\"suspended\":false,\"pending\":false,\"last_saved_at\":\"2026-12-30T13:21:48.435Z\"},\"doc\":{\"name\":\"星云演示\",\"dirty\":true,\"layers\":3,\"historyLabel\":\"恢复自动暂存\",\"historyLength\":1},\"modal\":null}"
     },
     {
       "name": "restore preserves masks, adjustment layers, groups, metadata, selection and comments",
@@ -92,7 +92,7 @@
     {
       "name": "the exit-guard autosave is offered for recovery on the next launch",
       "ok": true,
-      "detail": "{\"pending\":true,\"summary\":\"发现上次会话中 1 个未保存的文档（自动暂存于 2026/12/30 19:48:51）。\"}"
+      "detail": "{\"pending\":true,\"summary\":\"发现上次会话中 1 个未保存的文档（自动暂存于 2026/12/30 21:21:52）。\"}"
     },
     {
       "name": "save-and-close writes a valid project and clears the recovery file",

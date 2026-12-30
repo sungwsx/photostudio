@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:41:04.165Z",
+  "at": "2026-12-30T13:10:30.122Z",
   "passed": 17,
   "failed": 0,
   "total": 17,
@@ -57,7 +57,7 @@
     {
       "name": "fixed document is 1000x1000 and opened",
       "ok": true,
-      "detail": "<tmp>/photostudio-compliance-RcQ9aC/ecommerce-square-1000.png"
+      "detail": "<tmp>/photostudio-compliance-ARppN2/ecommerce-square-1000.png"
     },
     {
       "name": "fixed image corners are pure white and 1000x1000",

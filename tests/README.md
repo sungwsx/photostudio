@@ -56,7 +56,7 @@ node tests/e2e_mcp.mjs
 | 脚本 | 结果 | 覆盖 |
 | --- | --- | --- |
 | `node tests/e2e_mcp_v11.mjs` | **55 / 55** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（5 项，含 JPEG EXIF 与 HDR 组保护） |
-| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 91、tools/call、202 通知、GET 405 |
+| `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 102、tools/call、202 通知、GET 405 |
 | `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
 | `node tests/test-filters.mjs` | **89 / 89** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/`；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除；长名称 hash slug、元数据桩 + 按需加载（同步 / 异步 loader）、未加载时报错 |
 | `node tests/e2e_filters.mjs` | **80 / 80** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、元数据列表与按需读取、LUT 库安全（长名碰撞、同 slug 消歧、符号链接目录 / 索引 / 文件拒绝（含移除）、只读目录移除失败、失败 `lut_path` 不留库、旧索引迁移、列表 64 个上限）、无 pageerror |
@@ -107,10 +107,10 @@ cd app
 npm run selftest                                  # 406 / 406
 npm run selftest -- --size=1040x615               # 411 / 411
 # 打包版（先 npm run package）
-./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 406 / 406（1.5.0；1440×900）
+./dist/PhotoStudio.app/Contents/MacOS/PhotoStudio --selftest   # 406 / 406（1.6.0；1440×900）
 ```
 
-结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、50 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
+结果 JSON 保存在本机 `app/shots/`（被 `.gitignore` 忽略，不随仓库提交）。AI 自测使用 fake Agents SDK client，不依赖真实 Magpie：覆盖 Agent tab/sidebar 布局、models/status、offline+Retry、context chip、suggestions、51 个工具的真实像素检查、streamed text + step progress、tool-call → renderer 执行 → tool-result IPC、tool summaries/details、Undo checkpoint、旧截图剥离、step budget、max-turns note、思考深度（按所选模型的档位列表、按模型持久化到 `photostudio.ai.reasoning.v1`、模型信息 / 模型选项显示 `思考 高`、不支持思考的模型禁用、切换模型恢复、运行中禁用、run payload 带 `reasoning`、重置为默认后不再发送）、错误+Retry、Stop、approval Allow/Deny、compaction、History、corrupt storage、full screen、快捷键；以及附件/红框测试（file input 上传、文本附件、待发送 chip 移除、不支持类型、附件目录、input_image payload、find_red_boxes、replace_red_boxes_with_image、replace_region_with_image、Undo、附件缺失错误）。
 
 ## 6.1 自动更新 — 99 / 99 + 29 / 29
 

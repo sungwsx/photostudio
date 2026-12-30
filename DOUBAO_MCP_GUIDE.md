@@ -8,11 +8,11 @@
 - 豆包桌面客户端，版本里有 **工作模式 → 本地电脑**，并且有 **连接器 / 自定义连接器** 入口
   - 豆包不同版本菜单名可能不同：常见叫法是「技能 · 连接器 · 伙伴」「连接器管理」「自定义连接器」。
   - 如果只有“远程 URL”连接器、没有“本地命令 / stdio”：可以试试 1.1.0 的 HTTP 模式（`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`，仅本机 loopback）；若客户端连 loopback 也不行，就升级豆包或改用 Claude Desktop / Cursor / Codex 等支持本地 stdio MCP 的客户端。
-- `PhotoStudio-1.3.1-win-x64.zip`（GitHub Releases）
+- `PhotoStudio-1.6.0-win-x64.zip`（GitHub Releases）
 
 ## 第 1 步：解压 PhotoStudio
 
-1. 把 `PhotoStudio-1.3.1-win-x64.zip` 解压到 `C:\PhotoStudio\`；压缩包自带顶层目录，解压后应得到 `C:\PhotoStudio\PhotoStudio-win-x64\`。
+1. 把 `PhotoStudio-1.6.0-win-x64.zip` 解压到 `C:\PhotoStudio\`；压缩包自带顶层目录，解压后应得到 `C:\PhotoStudio\PhotoStudio-win-x64\`。
 2. 目录里应有 `PhotoStudio.exe`、`resources\app\` 等文件。
 3. 可以双击 `PhotoStudio.exe` 单独用（界面全中文；和 macOS 版同一套功能）。
 4. 第一次运行如果出现 Windows SmartScreen（应用未签名）：**更多信息 → 仍要运行**。

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:36:28.275Z",
+  "at": "2026-12-30T13:28:00.138Z",
   "passed": 39,
   "failed": 0,
   "total": 39,
@@ -27,7 +27,7 @@
     {
       "name": "startup: every button has an accessible name",
       "ok": true,
-      "detail": "238/238"
+      "detail": "245/245"
     },
     {
       "name": "new-document: dialog opens",

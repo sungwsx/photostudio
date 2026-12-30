@@ -28,7 +28,13 @@ const tempUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'photostudio-e2e-filt
 const env = { ...process.env, PHOTOSTUDIO_USER_DATA_DIR: tempUserData, PHOTOSTUDIO_DISABLE_AUTOSAVE: '1' };
 delete env.ELECTRON_RUN_AS_NODE;
 const electronPath = require('electron');
-const electronApp = await electron.launch({ executablePath: electronPath, args: process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir], cwd: appDir, env });
+const packagedExe = process.env.PHOTOSTUDIO_E2E_EXE || '';
+const electronApp = await electron.launch({
+  executablePath: packagedExe || electronPath,
+  args: packagedExe ? [] : (process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir]),
+  cwd: packagedExe ? root : appDir,
+  env
+});
 const page = await electronApp.firstWindow();
 const consoleErrors = []; const pageErrors = [];
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });

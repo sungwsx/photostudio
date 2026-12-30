@@ -1,6 +1,6 @@
 # PhotoStudio 使用手册
 
-**版本 1.3.1 · 2026-12-27**<br>
+**版本 1.6.0 · 2026-12-30**<br>
 适用：macOS 13 及以上（Intel x64）· Windows 10 / 11（x64）
 
 > PhotoStudio 是一个本地、离线、全中文的 Photoshop 风格图像编辑器。你可以手动用图层、选区、画笔、文字和调整来修图；也可以用内置 AI 助手对话式编辑；还可以把它当成一个本地 MCP 工具，让豆包 Agent 在对话里直接改图。
@@ -43,7 +43,7 @@
 
 ### macOS
 
-1. 从 GitHub Releases 下载 `PhotoStudio-1.3.1-mac-x64.dmg`（或解压 `PhotoStudio-1.3.1-mac-x64.zip`）。
+1. 从 GitHub Releases 下载 `PhotoStudio-1.6.0-mac-x64.dmg`（或解压 `PhotoStudio-1.6.0-mac-x64.zip`）。
 2. 把 `PhotoStudio.app` 拖到「应用程序」文件夹。
 3. 双击打开。第一次可能被 Gatekeeper 拦：右键 `PhotoStudio.app` → **打开** → 再确认一次；或在终端运行：
    `xattr -dr com.apple.quarantine /Applications/PhotoStudio.app`
@@ -55,7 +55,7 @@
 
 ### Windows
 
-1. 解压 `PhotoStudio-1.3.1-win-x64.zip` 到 `C:\PhotoStudio\`；压缩包自带顶层目录，解压后应得到 `C:\PhotoStudio\PhotoStudio-win-x64\`。
+1. 解压 `PhotoStudio-1.6.0-win-x64.zip` 到 `C:\PhotoStudio\`；压缩包自带顶层目录，解压后应得到 `C:\PhotoStudio\PhotoStudio-win-x64\`。
 2. 双击 `PhotoStudio.exe`。**不要只把 exe 单独拖走**——旁边 `resources\` 目录必须一起保留。
 3. 首次运行可能弹 Windows SmartScreen（应用未签名）：点 **更多信息 → 仍要运行**。
 4. 目录里的 `README-Windows.md` / `README-Windows.txt` 是豆包接入速查，`mcp-config.example.json` 是 JSON 配置示例。
@@ -238,6 +238,8 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 - **应用于**：当前图层 / 所有图层。勾选 **创建为滤镜图层** 则不修改像素，而是在当前图层上方新建一个非破坏的滤镜调整图层（可随时隐藏、调不透明度，属性面板点「编辑调整…」重开滤镜库修改）。
 - **应用** 写入历史（`滤镜 · 复古` 等），`⌘Z` 可撤销；**取消** / `Esc` / × 恢复原始像素。
 - 内置 AI 助手可调用 `list_filters` / `apply_filter`；MCP 对应 `photo_list_filters` / `photo_apply_filter`（`as_layer: true` 创建滤镜调整图层）。
+- 点 **导入 .cube LUT…** 可导入 1D / 3D `.cube` LUT；文件离线保存在本机 `userData/luts`，支持 `TITLE`、`DOMAIN_MIN/MAX` 与 1D / 3D 输入范围，上限 64 个、单个 16 MB、合计 128 MB。导入前会校验格式与行数，符号链接会被拒绝。
+- 导入后会出现 **LUT** 分类，可像内置滤镜一样缩略图预览、调强度、应用或创建滤镜调整图层；点 **从库中移除** 删除文件，已经应用到像素的效果不受影响，引用它的滤镜图层会变成空操作。MCP 也可用 `lut_path` 一步导入并应用；失败时新导入的 LUT 会自动回滚。
 
 ### 历史记录
 
@@ -581,7 +583,7 @@ PhotoStudio --batch app/recipes/ecommerce-multi-size.json --in 输入目录 --ou
 
 ### 15.7 滤镜库（1.2.0 新增）
 
-- 菜单 **滤镜 → 滤镜库…**：25 款离线滤镜 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。
+- 菜单 **滤镜 → 滤镜库…**：25 款离线滤镜 + `.cube` LUT 导入 + 强度滑杆 + 实时预览；可应用到当前图层 / 所有图层，或勾选「创建为滤镜图层」做成非破坏调整图层。
 - MCP：`photo_list_filters` → `photo_apply_filter`（`filter`、`intensity`、`layer_id`、`as_layer`）。
 
 ## 16. 软件更新（自动更新）
@@ -682,4 +684,4 @@ PhotoStudio 在顶栏提供「极简 / 全功能」切换器，选择会自动�
 
 ---
 
-*PhotoStudio 1.5.0+ · 2026-12-29*
+*PhotoStudio 1.6.0+ · 2026-12-30*

@@ -38,6 +38,13 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **自动保存与崩溃恢复。** 编辑后约 1 秒将未保存文档原子写入本机 `userData/autosave/session.json`；下次启动若发现残留会话，会列出文档并让你选择恢复全部或丢弃。关闭未保存标签页会询问保存 / 放弃 / 取消；关闭窗口或退出前可「暂存并退出」，再启动继续恢复。自动暂存最多 20 个文档、默认保留 7 天，不保存撤销历史，也不上传任何内容。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
 
+## v1.6.0 新增：自动保存与崩溃恢复 · `.cube` LUT · 配方断言补全
+
+- **自动保存与崩溃恢复**：`app/autosave.js` 原子维护 `userData/autosave/session.json`，最多暂存 20 个未保存文档、总大小默认 256 MB、保留 7 天；恢复图层、像素、文字 / 形状属性、蒙版、调整层、候选和评论，不恢复撤销历史。关闭未保存标签页时可保存 / 放弃 / 取消；关闭窗口或退出时可「暂存并退出」，并等待暂存写入完成。
+- **`.cube` LUT 导入 + 本地滤镜库**：支持 1D / 3D、`DOMAIN_MIN/MAX`、`LUT_3D_INPUT_RANGE` / `LUT_1D_INPUT_RANGE`、三线性 / 线性插值与 0–100 强度混合；离线保存到 `userData/luts`，上限 64 个 / 单个 16 MB / 合计 128 MB，拒绝符号链接并使用原子写入。渲染层按需读取 LUT 元数据；失败 `lut_path` 会回滚新导入，不可用的滤镜调整层退化为原图。
+- **配方断言与报告**：`photo_apply_recipe` 和批处理接受 `assertions` 的 `assert` 别名，校验时归一化；`RECIPES.md` 补全断言、失败策略、批量报告与证据包字段说明。
+- **测试**：`tests/test-autosave.mjs` **16 / 16**、`tests/e2e_ui_autosave.mjs` **21 / 21**、`tests/test-filters.mjs` **89 / 89**、`tests/e2e_filters.mjs` **80 / 80**、`tests/test-mcp-p2.mjs` **98 / 98**；工具数保持 **102 MCP / 51 应用内 / 18 模板**。
+
 ## v1.5.0 新增：选片 2.0 深化与学—评—修闭环
 
 - **选片 2.0 深化**：上传 JPEG 时在本机解析拍摄时间、快门、光圈、ISO 与曝光补偿；未提供外部人脸事实时，用纯离线肤色连通域与明暗启发式给出最多 5 张脸的闭眼 / 表情 / 质量提示，并明确标注「不是人脸识别模型」；显式传入的人脸事实始终优先。HDR / 包围曝光 / 全景组按 `sequenceId` 隔离并默认整组保留，不会因单张分数低而被淘汰。
@@ -188,11 +195,11 @@ cd app && npm run mcp
 
 ### 下载安装包
 
-预编译包在 [GitHub Releases · v1.5.0](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0)（本仓库不提交二进制文件）：
+预编译包在 [GitHub Releases · v1.6.0](https://github.com/sungwsx/photostudio/releases/tag/v1.6.0)（本仓库不提交二进制文件）：
 
-- macOS 13+（Intel x64）：`PhotoStudio-1.5.0-mac-x64.dmg` 或 `...zip`
-- Windows 10/11 x64：`PhotoStudio-1.5.0-win-x64.zip`
-- 旧版仍在 [v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0)、[v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1)、[v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0)、[v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)、[v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
+- macOS 13+（Intel x64）：`PhotoStudio-1.6.0-mac-x64.dmg` 或 `...zip`
+- Windows 10/11 x64：`PhotoStudio-1.6.0-win-x64.zip`
+- 旧版仍在 [v1.5.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0)、[v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0)、[v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1)、[v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0)、[v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0)、[v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) 和 [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)。
 
 > Windows 包仍是从 macOS 交叉构建的，但已新增 **Windows CI（`windows.yml`，`windows-latest`）与本机冒烟脚本 `scripts/windows-smoke.ps1`**；首次真机运行结果待补（见 [docs/VERIFICATION-WINDOWS.md](docs/VERIFICATION-WINDOWS.md)）。首次运行可能被 SmartScreen 拦（更多信息 → 仍要运行）。macOS 包为 ad-hoc 签名，首次可能需右键 → 打开。
 
@@ -226,9 +233,11 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | 测试 | 结果 | 说明 |
 | --- | --- | --- |
 | 应用内 selftest（1440 / 1040） | **406 / 406** · **411 / 411** | 真实 Electron 窗口，UI + 画布 + 工具 + 附件 + AI fake（含思考深度）+ 更新对话框 + 极简界面 + 教程阅读器（分类 / 切换 / 搜索 / 离线来源 / Esc） |
+| 打包版 selftest（1.6.0） | **406 / 406** | packaged macOS app（1440×900） |
 | 打包版 selftest（1.5.0） | **406 / 406** | packaged macOS app（1440×900） |
 | 打包版 selftest（1.4.0） | **406 / 406** | packaged macOS app（1440×900） |
 | 打包版 selftest（1.3.1） | **397 / 397** | packaged macOS app（1440×900） |
+| 打包版 MCP E2E（1.6.0） | **18 / 18** · **55 / 55** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | 打包版 MCP E2E（1.5.0） | **18 / 18** · **55 / 55** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | 打包版 MCP E2E（1.4.0） | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app：原流程 + v1.1 + HTTP |
 | QA E2E | **39 / 39** | 原功能：打开、图层、选区、调整、文字、导出等 |
@@ -261,7 +270,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **自动暂存单测** | **16 / 16** | 纯 Node：原子写入 / 覆盖 / `0600`、schema 与项目校验、20 文档与 256 MB 读写上限、7 天过期、损坏文件隔离、symlink 拒绝、清除 |
 | **自动暂存 UI E2E** | **21 / 21** | 真实 Electron：单实例保护、dirty / 仅评论暂存、重启恢复蒙版·调整层·组·选区、关闭标签保护、原生 `app.quit` 退出保护、干净退出清旧暂存、损坏会话全有或全无保留 |
 
-完整 1.5.0 验证记录（测试矩阵、打包校验、发布资产哈希）：[docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md)；完整 1.4.0 验证记录：[docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md)；完整 1.3.1 验证记录：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
+完整 1.6.0 验证记录（测试矩阵、打包校验、发布资产哈希）：[docs/VERIFICATION-1.6.0.md](docs/VERIFICATION-1.6.0.md)；完整 1.5.0 验证记录：[docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md)；完整 1.4.0 验证记录：[docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md)；完整 1.3.1 验证记录：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
 
 ```bash
 # 从仓库根目录
@@ -345,7 +354,7 @@ DOUBAO_MCP_GUIDE.md   豆包本地 MCP 接入步骤
 AI_HARNESS.md         内置 AI 助手架构
 AI_DESIGN.md          设计笔记
 DESIGN.md
-docs/                 发布、维护说明、VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0 / 1.5.0
+docs/                 发布、维护说明、VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0 / 1.5.0 / 1.6.0
 scripts/              仓库检查脚本
 ```
 
@@ -391,6 +400,7 @@ scripts/              仓库检查脚本
 - [RECIPES.md](RECIPES.md) — 配方 / 批处理 / 场景模板
 - [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 落地总览与边界
 - [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — 模块与社区模板
+- [docs/VERIFICATION-1.6.0.md](docs/VERIFICATION-1.6.0.md) — 1.6.0 验证记录（测试矩阵 + 打包 + 资产哈希）
 - [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md) — 1.5.0 验证记录（测试矩阵 + 打包 + 资产哈希）
 - [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md) — 1.4.0 验证记录（测试矩阵 + 打包 + 资产哈希）
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 自动更新修复验证证据

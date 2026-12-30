@@ -37,6 +37,13 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
 
+## v1.6.0 highlights: autosave and recovery, `.cube` LUTs, and recipe assertions
+
+- **Autosave and crash recovery:** `app/autosave.js` atomically maintains `userData/autosave/session.json` for up to 20 dirty documents, with a default 256 MB total budget and 7-day TTL. Recovery restores layers, pixels, text / shape properties, masks, adjustments, candidates and comments, but not undo history. Dirty-tab close offers Save / Discard / Cancel; window close and quit offer “Stage and quit” and wait for the write to finish.
+- **`.cube` LUT import and local filter library:** 1D / 3D `.cube` files with `DOMAIN_MIN/MAX`, `LUT_3D_INPUT_RANGE` / `LUT_1D_INPUT_RANGE`, trilinear / linear interpolation and 0–100 intensity blending; offline storage under `userData/luts` with limits of 64 LUTs / 16 MB each / 128 MB total, symlink rejection and atomic writes. The renderer loads metadata lazily; a failed `lut_path` call rolls back a newly imported LUT, and unavailable LUT adjustment layers degrade to the original image.
+- **Recipe assertions and reports:** `photo_apply_recipe` and batch execution accept `assert` as an alias for `assertions` and normalize it during validation; `RECIPES.md` documents assertion failures, batch reports and evidence fields.
+- **Tests:** `tests/test-autosave.mjs` **16 / 16**, `tests/e2e_ui_autosave.mjs` **21 / 21**, `tests/test-filters.mjs` **89 / 89**, `tests/e2e_filters.mjs` **80 / 80** and `tests/test-mcp-p2.mjs` **98 / 98**. Tool counts remain **102 MCP / 51 in-app / 18 templates**.
+
 ## v1.5.0 highlights: selection 2.0 deep-dive and learn → assess → fix
 
 - **Selection 2.0 deep-dive:** JPEG capture time, shutter, aperture, ISO and exposure compensation are parsed locally; when no external face facts are supplied, an offline skin-connected-component and luminance heuristic offers up to five per-face closed-eye / expression / quality hints and states clearly that it is not a face-recognition model. Explicit face facts always take precedence. HDR, exposure-bracket and panorama groups are isolated by `sequenceId` and protected as a set.
@@ -159,11 +166,11 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 
 ### Download
 
-Prebuilt binaries live on [GitHub Releases · v1.5.0](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0) (this repo does not commit binaries):
+Prebuilt binaries live on [GitHub Releases · v1.6.0](https://github.com/sungwsx/photostudio/releases/tag/v1.6.0) (this repo does not commit binaries):
 
-- macOS 13+ (Intel x64): `PhotoStudio-1.5.0-mac-x64.dmg` or `...zip`
-- Windows 10/11 x64: `PhotoStudio-1.5.0-win-x64.zip`
-- Previous: [v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0), [v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1), [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0), [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
+- macOS 13+ (Intel x64): `PhotoStudio-1.6.0-mac-x64.dmg` or `...zip`
+- Windows 10/11 x64: `PhotoStudio-1.6.0-win-x64.zip`
+- Previous: [v1.5.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0), [v1.4.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.4.0), [v1.3.1 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.1), [v1.3.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.3.0), [v1.2.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.2.0), [v1.1.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.1.0) and [v1.0.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.0.0)
 
 > The Windows build is cross-built from macOS and **has not been tested on a real Windows machine yet**. The macOS build is ad-hoc signed; on first launch you may need right-click → Open.
 
@@ -197,8 +204,10 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | Test | Result | What it covers |
 | --- | --- | --- |
 | In-app selftest (1440 / 1040) | **406 / 406** · **411 / 411** | Electron window, UI, canvas, tools, attachments, fake AI (incl. thinking depth), minimal workspace, tutorials reader (categories / switching / search / offline sources / Esc) |
+| Packaged selftest (1.6.0) | **406 / 406** | packaged macOS app (1440×900) |
 | Packaged selftest (1.5.0) | **406 / 406** | packaged macOS app (1440×900) |
 | Packaged selftest (1.3.1) | **397 / 397** | packaged macOS app (1440×900) |
+| Packaged MCP E2E (1.6.0) | **18 / 18** · **55 / 55** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | Packaged MCP E2E (1.5.0) | **18 / 18** · **55 / 55** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | Packaged MCP E2E (1.4.0) | **18 / 18** · **54 / 54** · **8 / 8** | packaged macOS app: original + v1.1 + HTTP |
 | QA E2E | **39 / 39** | open, layers, selection, adjustment, text, export, etc. |
@@ -267,7 +276,7 @@ node tests/e2e_ai_upload.mjs       # 16, needs Magpie
 cd app && npm run selftest && npm run selftest -- --size=1040x615
 ```
 
-Full 1.5.0 evidence: [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md); 1.4.0 evidence: [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md); 1.3.1 evidence: [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md). Historical feature evidence: [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
+Full 1.6.0 evidence: [docs/VERIFICATION-1.6.0.md](docs/VERIFICATION-1.6.0.md); 1.5.0 evidence: [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md); 1.4.0 evidence: [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md); 1.3.1 evidence: [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md). Historical feature evidence: [docs/VERIFICATION-1.3.md](docs/VERIFICATION-1.3.md) and [docs/VERIFICATION-1.1.md](docs/VERIFICATION-1.1.md).
 
 Test fixtures are fully synthetic: the sample board has fictional names, prices and numbers; the replacement print is a synthetic STARFALL cover. More details: [tests/README.md](tests/README.md).
 
@@ -313,7 +322,7 @@ RECIPES.md            recipes / batch / templates
 DOUBAO_MCP_GUIDE.md   Doubao local MCP setup
 AI_HARNESS.md         in-app AI assistant architecture
 AI_DESIGN.md / DESIGN.md
-docs/                 publishing notes, VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0 / 1.5.0
+docs/                 publishing notes, VERIFICATION-1.1.md / 1.3.0 / 1.3.1 / 1.4.0 / 1.5.0 / 1.6.0
 scripts/              repo check scripts
 ```
 
@@ -358,6 +367,7 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 implementation overview and boundaries
 - [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — modules and community templates
+- [docs/VERIFICATION-1.6.0.md](docs/VERIFICATION-1.6.0.md) — 1.6.0 evidence (test matrix, packaging, asset hashes)
 - [docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md) — 1.5.0 evidence (test matrix, packaging, asset hashes)
 - [docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md) — 1.4.0 evidence (test matrix, packaging, asset hashes)
 - [docs/VERIFICATION-1.3.1.md](docs/VERIFICATION-1.3.1.md) — 1.3.1 updater-fix evidence

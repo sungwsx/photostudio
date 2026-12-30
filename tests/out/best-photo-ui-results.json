@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:37:11.751Z",
+  "at": "2026-12-30T13:09:30.903Z",
   "passed": 43,
   "failed": 0,
   "total": 43,
@@ -127,7 +127,7 @@
     {
       "name": "blind review reports agreement and calibration disagreements",
       "ok": true,
-      "detail": "盲评完成2 / 4 次判断一致（50%）用分歧样本调整题材预设或个人风格权重，不要直接降低安全阈值corner.png · 模型 review / 你 keepsharp.png · 模型 keep / 你 reject应用反馈并返回评分放弃本次盲评"
+      "detail": "盲评完成2 / 4 次判断一致（50%）用分歧样本调整题材预设或个人风格权重，不要直接降低安全阈值over.png · 模型 keep / 你 rejectblur.png · 模型 review / 你 keep应用反馈并返回评分放弃本次盲评"
     },
     {
       "name": "blind feedback returns to the ranked grid without overwriting the original image",
@@ -137,7 +137,7 @@
     {
       "name": "skipped blind candidates are not recorded as an explicit keep or reject",
       "ok": true,
-      "detail": "{\"skipId\":\"bp_2\",\"key\":\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"before\":{\"key\":\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"photoId\":\"bp_2\",\"name\":\"blur.png\",\"preset\":\"event\",\"features\":{\"quality\":62,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":61.8,\"exposure\":98.5,\"noise\":98.1},\"decision\":\"reject\",\"at\":\"2026-12-29T13:37:08.110Z\"},\"after\":{\"key\":\"event|blur.png|240x180|0000303030200303|62,70,85,70,62,99,98\",\"photoId\":\"bp_2\",\"name\":\"blur.png\",\"preset\""
+      "detail": "{\"skipId\":\"bp_4\",\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"before\":{\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"photoId\":\"bp_4\",\"name\":\"corner.png\",\"preset\":\"event\",\"features\":{\"quality\":81.5,\"face\":70,\"eyes\":85,\"expression\":70,\"motionBlur\":93.2,\"exposure\":96.7,\"noise\":99},\"decision\":\"reject\",\"at\":\"2026-12-30T13:09:26.914Z\"},\"after\":{\"key\":\"event|corner.png|240x180|8080800000000303|82,70,85,70,93,97,99\",\"photoId\":\"bp_4\",\"name\":\"corner.png"
     },
     {
       "name": "non-image files are ignored and the grid is unchanged",

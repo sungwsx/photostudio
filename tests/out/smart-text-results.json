@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:37:55.185Z",
+  "at": "2026-12-30T13:26:43.670Z",
   "passed": 31,
   "failed": 0,
   "skipped": 0,
@@ -13,7 +13,7 @@
     {
       "name": "initialize succeeds",
       "ok": true,
-      "detail": "{\"name\":\"photostudio\",\"version\":\"1.5.0\"}"
+      "detail": "{\"name\":\"photostudio\",\"version\":\"1.6.0\"}"
     },
     {
       "name": "tools/list includes photo_analyze_text_style with bbox/text/min_font_score schema",

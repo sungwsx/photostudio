@@ -5,7 +5,7 @@ cut a release without leaking local paths or private screenshots.
 
 ## Repository status
 
-- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.3.1`, `v1.4.0` and `v1.5.0`).
+- Published: <https://github.com/sungwsx/photostudio> (branch `main`; GitHub Releases `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.3.1`, `v1.4.0`, `v1.5.0` and `v1.6.0`).
 - The canonical maintainer account is **sungwsx**; its `gh` login has `workflow`
   scope. `MajorSung-Theone` / `Seansong-123` are legacy accounts — do not use them
   for new releases. If workflow scope is ever lost, run `gh auth refresh -s workflow`
@@ -63,6 +63,20 @@ Suggested topics: `electron`, `image-editor`, `mcp`, `ai-agent`, `doubao`,
   is included automatically; verify it exists in the macOS and Windows payloads.
 - Run the full existing suite before tagging; see `docs/VERIFICATION-1.5.0.md`.
 
+## 1.6.0 preflight additions
+
+- `cd app && npm run build` — syntax checks include `autosave.js` (25 top-level `app/*.js` modules).
+- New/updated coverage: `node tests/test-autosave.mjs` **16 / 16**,
+  `node tests/e2e_ui_autosave.mjs` **21 / 21**, `node tests/test-filters.mjs` **89 / 89**,
+  `node tests/e2e_filters.mjs` **80 / 80**, `node tests/test-mcp-p2.mjs` **98 / 98**.
+- Tool counts unchanged: **102 MCP / 51 in-app AI / 18 scene templates**.
+- Both package scripts copy every top-level `app/*.js` via glob, so `autosave.js`
+  is included automatically; verify it and the LUT filter payloads in both macOS
+  and Windows builds.
+- Regenerate `USER_MANUAL.pdf` from the updated HTML with ego lite and confirm it
+  contains no local filesystem paths or stale version labels.
+- Run the full existing suite before tagging; see `docs/VERIFICATION-1.6.0.md`.
+
 ## 1.3.1 preflight additions
 
 - `node tests/test-updater.mjs` — **99 / 99**.
@@ -94,7 +108,7 @@ cd app
 npm ci
 npm run package          # → app/dist/PhotoStudio.app
 cd ..
-ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.5.0-mac-x64.zip
+ditto -c -k --sequesterRsrc --keepParent app/dist/PhotoStudio.app PhotoStudio-1.6.0-mac-x64.zip
 ```
 
 DMG (staging folder with an `Applications` symlink):
@@ -103,7 +117,7 @@ DMG (staging folder with an `Applications` symlink):
 mkdir -p /tmp/photostudio-dmg-stage
 ditto app/dist/PhotoStudio.app /tmp/photostudio-dmg-stage/PhotoStudio.app
 ln -sfn /Applications /tmp/photostudio-dmg-stage/Applications
-hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.5.0-mac-x64.dmg
+hdiutil create -volname PhotoStudio -srcfolder /tmp/photostudio-dmg-stage -ov -format UDZO PhotoStudio-1.6.0-mac-x64.dmg
 ```
 
 The packaged app is ad-hoc signed (`codesign --force --deep --sign -`).
@@ -134,6 +148,9 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    1.5.0 adds `quick-fix.js` (safe one-click repair on flattened copies) and new
    offline SVG tutorial examples under `assets/tutorials/`; `selection-v2.js`,
    `learning-loop.js`, `tutorials.js` and `js/feature-*.js` were extended.
+   1.6.0 adds `autosave.js` and extends `main.js` / `preload.js` / `js/app.js`
+   for autosave recovery and close guards, plus `.cube` LUT storage and metadata
+   IPC in `filters.js` / `main.js` / `preload.js` / `js/app.js`.
 4. Copy runtime dependencies (`node_modules`, excluding `electron`, `playwright`,
    `playwright-core`, and `.bin`). 1.1.0 adds tesseract.js, tesseract.js-core,
    @tesseract.js-data/chi_sim, @tesseract.js-data/eng, ag-psd and pngjs
@@ -147,7 +164,7 @@ The release zip is built from the official Electron 45.8.2 `win32-x64` runtime:
    npx --yes resedit-cli@3.1.1 PhotoStudio.exe --out PhotoStudio-patched.exe \
      --ignore-signed --delete-allicon --icon app/assets/PhotoStudio.ico \
      --file-description PhotoStudio --product-name PhotoStudio \
-     --file-version 1.3.1.0 --product-version 1.3.1.0 \
+     --file-version 1.6.0.0 --product-version 1.6.0.0 \
      --internal-name PhotoStudio --original-filename PhotoStudio.exe
    ```
 

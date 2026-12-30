@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
 const require = createRequire(path.join(appDir, 'package.json'));
+const appPackage = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8'));
 const { _electron: electron } = require('playwright');
 const outDir = path.join(root, 'tests', 'out');
 fs.mkdirSync(outDir, { recursive: true });
@@ -46,11 +47,15 @@ const baseEnv = {
 };
 delete baseEnv.ELECTRON_RUN_AS_NODE;
 const electronPath = require('electron');
+const packagedExe = process.env.PHOTOSTUDIO_E2E_EXE || '';
+const launchExe = packagedExe || electronPath;
+const launchArgs = packagedExe ? [] : (process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir]);
+const launchCwd = packagedExe ? root : appDir;
 
 function spawnSecondInstance(extraEnv = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(electronPath, process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir], {
-      cwd: appDir,
+    const child = spawn(launchExe, launchArgs, {
+      cwd: launchCwd,
       env: { ...baseEnv, ...extraEnv },
       stdio: 'ignore'
     });
@@ -65,9 +70,9 @@ function spawnSecondInstance(extraEnv = {}) {
 
 async function launch(extraEnv = {}) {
   const app = await electron.launch({
-    executablePath: electronPath,
-    args: process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir],
-    cwd: appDir,
+    executablePath: launchExe,
+    args: launchArgs,
+    cwd: launchCwd,
     env: { ...baseEnv, ...extraEnv }
   });
   const page = await app.firstWindow();
@@ -172,7 +177,7 @@ try {
     name: window.PhotoStudioDebug.activeDoc().name
   }));
   check('a dirty edit is written atomically to the isolated userData autosave file',
-    saved.schema_version === 1 && saved.app_version === '1.5.0' && saved.docs.length === 1 && saved.docs[0].dirty === true &&
+    saved.schema_version === 1 && saved.app_version === appPackage.version && saved.docs.length === 1 && saved.docs[0].dirty === true &&
     saved.docs[0].name === afterEdit.name && saved.docs[0].project.format === 'pstudio' && saved.docs[0].project.layers.length === 3 &&
     Boolean(saved.docs[0].project.layers[0].maskDataUrl) &&
     saved.docs[0].project.layers[0].groupId === 'group-autosave-e2e' &&

@@ -1,8 +1,8 @@
 # P0/P1/P2 落地总览
 
-本文对应当前 `main` 工作树（v1.4.0 之后进入 v1.5.0 的选片 2.0 深化与学—评—修闭环），覆盖
+本文对应当前 `main` 工作树（v1.6.0：自动保存与崩溃恢复、`.cube` LUT 滤镜库、配方断言补全），覆盖
 `PhotoStudio-GitHub同类项目调研-2026-12-28.md` §7.1–7.10 的 P0、P1、P2 建议。
-v1.4.0 已发布；本文同时记录其能力与 v1.5.0 的选片 / 学—评—修强化。
+v1.4.0 与 v1.5.0 已发布；本文同时记录 P0/P1/P2 平台能力及 v1.6.0 的本地可靠性与滤镜扩展。
 
 ## 能力总表
 
@@ -14,7 +14,7 @@ v1.4.0 已发布；本文同时记录其能力与 v1.5.0 的选片 / 学—评�
 | P0 | 可观测批量任务 | 顶栏「审阅 → 任务」；进度、失败项、暂停 / 继续 / 取消 / 重试 | `photo_batch_apply`、`photo_task_*`、`photo_batch_report`、`--batch --watch` |
 | P0 | 发布前隐私体检 | 顶栏「审阅 → 隐私体检」；预览风险并导出隐私安全副本 | `photo_privacy_preview`、`photo_strip_metadata` |
 | P0 | 安全配方执行 | 「场景模板与批处理」中的模板执行会校验、快照、审批、失败回滚并生成回执 | `photo_validate_recipe`、`photo_apply_recipe`、`photo_batch_apply` |
-| P1 | 选片 2.0 | 「选最佳」题材预设、EXIF、逐脸提示、HDR 组保护、记住取舍、盲评校准、AI 精排 | `photo_pick_best`（preset / faces / feedback / blind / sidecar） |
+| P1 | 选片 2.0 | 「选最佳」题材预设、EXIF、逐脸提示、HDR 组保护、记住取舍、盲评校准、AI 精排 | `photo_pick_best`（preset / faces / metadata / feedback / style_weights / blind / similar_threshold / write_sidecar） |
 | P1 | 候选方案审阅 | 「审阅 → 候选方案」；选择候选、比较差异 | `photo_list_candidates`、`photo_select_candidate`、`photo_compare_candidates` |
 | P1 | 图层评论与选区交接 | 「审阅 → 图层评论」；添加 / 回复 / 解决评论，把选区交给 AI | `photo_add_comment`、`photo_list_comments`、`photo_resolve_comment`、`photo_get_selection_context`、`photo_focus_region` |
 | P1 | 配方 2.0 / 技能包 / 品牌 profile | 模板对话框；技能包导出 | `photo_validate_recipe`、`photo_export_skill_pack`、`photo_validate_skill_pack` |
@@ -25,7 +25,7 @@ v1.4.0 已发布；本文同时记录其能力与 v1.5.0 的选片 / 学—评�
 | P2 | 本地 / 显式远程生成桥接 | 生成结果进入候选方案，不覆盖原像素 | `photo_probe_generation`、`photo_generate_layer`、`photo_import_generated_layer` |
 | P2 | PSD 保真往返 | 通过 MCP 导入 / 导出；未修改的 PSD 尽量保留结构 | `photo_import_psd`、`photo_export_psd` |
 
-当前目录规模（v1.4.0）：**102 个 MCP 工具**、**51 个应用内 AI 工具**、**18 个场景模板**
+当前目录规模（v1.6.0）：**102 个 MCP 工具**、**51 个应用内 AI 工具**、**18 个场景模板**
 （6 个内置 + 11 个社区）。
 
 ## P0：可信执行与可验证结果
@@ -54,7 +54,7 @@ v1.4.0 已发布；本文同时记录其能力与 v1.5.0 的选片 / 学—评�
   破坏性 / 前置条件等元数据。
 - `photo_get_guide` 为改字、隐私脱敏、电商主图、批处理、选片、证据包、
   配方 / 技能包、RAW / PSD / XMP 等任务给出推荐工具序列。
-- 应用内 AI 工具目录同步扩展到 50 个，新增候选、评论、选区桥接与证据工具。
+- 应用内 AI 工具目录同步扩展到 51 个，新增候选、评论、选区桥接与证据工具。
 
 ### 4. 可观测批量任务
 
@@ -210,12 +210,12 @@ node tests/e2e_ui_enhancements.mjs
 
 当前已验证：`test-platform.mjs` **84 / 84**、`test-runtime-state.mjs` **35 / 35**、
 `test-p1.mjs` **61 / 61**、`test-tutorials.mjs` **18 / 18**、
-`test-interop.mjs` **89 / 89**、`test-mcp-p2.mjs` **95 / 95**、
+`test-interop.mjs` **89 / 89**、`test-mcp-p2.mjs` **98 / 98**、
 `e2e_best_photo.mjs` **43 / 43**、`e2e_ui_enhancements.mjs` **21 / 21**。
 
 各测试的最近结果记录在 `tests/out/`、`CHANGELOG.md` 与根 README 的测试表；
-发布前应在目标平台重新跑完整回归，并保持已发布 v1.3.1 安装包不变，直到完成
-版本号、发布说明和资产校验。
+发布前应在目标平台重新跑完整回归，并保持已发布 v1.5.0 安装包不变，直到完成
+v1.6.0 的版本号、发布说明和资产校验。
 
 ## 明确边界
 

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:40:43.295Z",
+  "at": "2026-12-30T13:20:56.389Z",
   "passed": 8,
   "failed": 0,
   "total": 8,
@@ -7,17 +7,17 @@
     {
       "name": "--mcp-http starts a loopback server and prints PHOTOSTUDIO_MCP_HTTP_URL",
       "ok": true,
-      "detail": "http://127.0.0.1:51017/mcp"
+      "detail": "http://127.0.0.1:51749/mcp"
     },
     {
       "name": "GET /health reports streamable-http",
       "ok": true,
-      "detail": "{\"ok\":true,\"name\":\"photostudio\",\"version\":\"1.5.0\",\"transport\":\"streamable-http\",\"mcp_endpoint\":\"/mcp\"}"
+      "detail": "{\"ok\":true,\"name\":\"photostudio\",\"version\":\"1.6.0\",\"transport\":\"streamable-http\",\"mcp_endpoint\":\"/mcp\"}"
     },
     {
-      "name": "initialize over HTTP returns serverInfo 1.5.0 and a session id",
+      "name": "initialize over HTTP returns serverInfo 1.6.0 and a session id",
       "ok": true,
-      "detail": "{\"sid\":\"507703d5-fa62-42da-8904-402b56e0adaa\",\"si\":{\"name\":\"photostudio\",\"version\":\"1.5.0\"}}"
+      "detail": "{\"sid\":\"8eeb3d63-14f5-4503-8b14-d5d01045b54c\",\"si\":{\"name\":\"photostudio\",\"version\":\"1.6.0\"}}"
     },
     {
       "name": "tools/list over HTTP returns the 102 tools",
