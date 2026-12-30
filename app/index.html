@@ -495,6 +495,43 @@
     </div>
   </div>
 
+  <!-- Autosave recovery dialog -->
+  <div class="modal-backdrop" id="dialog-recovery" data-testid="dialog-recovery" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+      <div class="modal-head">
+        <h2 id="recovery-title">恢复未保存的工作</h2>
+      </div>
+      <div class="modal-body">
+        <p id="recovery-summary"></p>
+        <ul id="recovery-list" class="recovery-list"></ul>
+        <p class="field-note">恢复当前图层与画面状态；撤销历史不会保留。自动暂存仅保存在本机，超过 7 天后自动清理。</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" id="recovery-discard" data-recovery-action="discard">丢弃</button>
+        <button type="button" class="btn primary" id="recovery-restore" data-recovery-action="restore">恢复全部</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unsaved document close dialog -->
+  <div class="modal-backdrop" id="dialog-unsaved" data-testid="dialog-unsaved" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
+      <div class="modal-head">
+        <h2 id="unsaved-title">未保存的更改</h2>
+        <button type="button" class="icon-btn modal-x" data-close aria-label="取消关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p>“<strong id="unsaved-doc-name"></strong>”还有未保存的更改。</p>
+        <p class="field-note" id="unsaved-doc-note">保存为项目可保留当前状态；放弃更改会关闭该标签页。PhotoStudio 的自动暂存会在异常退出后保留恢复入口。</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" data-unsaved-action="cancel">取消</button>
+        <button type="button" class="btn ghost" data-unsaved-action="discard">放弃更改</button>
+        <button type="button" class="btn primary" data-unsaved-action="save">保存并关闭</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Text layer dialog -->
   <div class="modal-backdrop" id="dialog-text" data-testid="dialog-text" hidden>
     <div class="modal text-dialog" role="dialog" aria-modal="true" aria-labelledby="text-title">

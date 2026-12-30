@@ -11,7 +11,7 @@ const outDir = path.join(root, 'tests', 'out');
 fs.mkdirSync(outDir, { recursive: true });
 const checks = [];
 function check(name, ok, detail = '') { checks.push({ name, ok: Boolean(ok), detail: String(detail).slice(0, 500) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' | ' + detail)); }
-const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+const env = { ...process.env, PHOTOSTUDIO_DISABLE_AUTOSAVE: '1' }; delete env.ELECTRON_RUN_AS_NODE;
 const electronPath = require('electron');
 const electronApp = await electron.launch({ executablePath: electronPath, args: process.platform === 'linux' ? [appDir, '--no-sandbox'] : [appDir], cwd: appDir, env });
 const page = await electronApp.firstWindow();

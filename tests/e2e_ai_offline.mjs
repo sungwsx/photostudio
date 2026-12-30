@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
 const require = createRequire(path.join(root, 'app', 'package.json'));
 const { _electron: electron } = require('playwright');
-const env = { ...process.env, PHOTOSTUDIO_AI_BASE_URL: 'http://127.0.0.1:9/v1' };
+const env = { ...process.env, PHOTOSTUDIO_AI_BASE_URL: 'http://127.0.0.1:9/v1', PHOTOSTUDIO_DISABLE_AUTOSAVE: '1' };
 delete env.ELECTRON_RUN_AS_NODE;
 const checks = [];
 const check = (name, ok, detail='') => { checks.push({name, ok:!!ok, detail:String(detail).slice(0,300)}); console.log((ok?'PASS ':'FAIL ')+name+(ok?'':' | '+detail)); };

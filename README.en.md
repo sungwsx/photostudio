@@ -33,6 +33,7 @@ PhotoStudio is a Photoshop-style desktop image editor built with **Electron + pl
 - **Two workspace styles.** Switch between Minimal and Full from the top bar; Minimal keeps the canvas and natural-language AI assistant while hiding Photoshop-style chrome, and Full restores the complete editor.
 - **Built-in photography tutorials.** Nine original Chinese lessons cover exposure, focus, composition, light, colour, portrait, landscape, post-processing and export, with local example images, executable assertions and a “try this” entry, searchable and readable in-app without leaving or opening external pages.
 - **Learn → assess → fix.** Each tutorial can analyse the current canvas locally, show sharpness / exposure / composition / noise findings, generate an editable practice recipe and run a safe one-click fix on a copy with before / after comparison. Motion blur, closed eyes, composition and noise are explicitly routed to another frame or manual review instead of a misleading automatic fix.
+- **Autosave and crash recovery.** About one second after an edit, unsaved documents are atomically written to local `userData/autosave/session.json`. If a session remains at next launch, the app lists the documents and offers Restore all or Discard. Closing a dirty tab asks Save / Discard / Cancel, and closing the window or quitting offers “Stage and quit” so the work can be recovered next time. Autosave covers up to 20 documents for 7 days by default, does not preserve undo history and never uploads content.
 - **Ready-to-run builds.** macOS and Windows x64 packages, a Chinese manual, screenshots and repeatable verification scripts.
 - **Auto-update.** The packaged app checks GitHub Releases after launch, downloads an installable update in the background through the system proxy, verifies `SHA256SUMS.txt`, and only then asks whether to restart and install; macOS / Windows builds swap and relaunch after exit.
 
@@ -227,6 +228,8 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **Interop unit** | **89 / 89** | JPEG / PNG EXIF, GPS, XMP and IPTC container scans, stripping, sidecars, hardlink protection and metadata round-trips |
 | **MCP P2 unit** | **95 / 95** | permissions, tasks, recipes, path resolution, RAW / generation bridges, metadata and candidates |
 | **Shared task / permission unit** | **35 / 35** | atomic persistence, task snapshots and controls, permission sync and fail-closed corrupt state |
+| **Autosave unit** | **16 / 16** | plain Node: atomic write / overwrite / `0600`, schema and project validation, 20-document and 256 MB read/write limits, 7-day expiry, corrupt-file quarantine, symlink refusal and clear |
+| **Autosave UI E2E** | **21 / 21** | real Electron: single-instance ownership, dirty / comment-only autosave, restart recovery with masks, adjustments, groups and selection, dirty-tab guard, native `app.quit` guard, clean-exit stale cleanup and all-or-nothing corrupt-session preservation |
 
 ```bash
 # from repo root
@@ -244,6 +247,8 @@ node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
 node tests/e2e_best_photo.mjs      # 43 (Playwright Electron, best-photo UI)
 node tests/test-platform.mjs       # 84 (P0 platform)
 node tests/test-runtime-state.mjs  # 35 (shared task / permission state)
+node tests/test-autosave.mjs       # 16 (plain Node, autosave storage and safety)
+node tests/e2e_ui_autosave.mjs     # 21 (Playwright Electron, recovery and close guards)
 node tests/test-p1.mjs             # 61 (P1 intelligence)
 node tests/test-interop.mjs        # 89 (P2 metadata and privacy)
 node tests/test-mcp-p2.mjs         # 95 (MCP P2 integration)
@@ -293,6 +298,7 @@ app/                  Electron app
   ai-harness.js       OpenAI Agents SDK harness
   mcp-server.js       MCP JSON-RPC core + stdio transport
   mcp-http.js         loopback Streamable HTTP transport
+  autosave.js         atomic autosave storage, validation, TTL and corrupt-file quarantine
   ocr.js              local OCR (tesseract.js)
   psd.js              PSD import / export (ag-psd)
   recipes/            18 scene templates (6 built-in + 11 community)
@@ -325,7 +331,7 @@ scripts/              repo check scripts
 - The Windows build is cross-built and not verified on Windows yet. macOS build is Intel x64 (Rosetta 2 on Apple Silicon).
 - MCP HTTP is loopback-only and POST-only (no SSE GET stream); one workspace at a time.
 - Auto-update: v1.3.0 and earlier ship the old updater and cannot self-update on affected DNS/proxy setups; install v1.3.1 manually once or repair the system proxy/DNS first. v1.3.1 still fails with a clear Chinese message when the system proxy is completely unavailable or GitHub is blocked.
-- Closing a tab / quitting does not prompt to save and there is no autosave.
+- Autosave covers only dirty documents in the current local session (up to 20, 7 days by default) and does not preserve undo / redo history. Writes over 256 MB or failed writes show a warning and still require a manual `.pstudio` save; this is not cloud backup.
 - Tests were run on macOS 13 with Electron 45.8.2. CI covers syntax, links/hygiene, selftest, MCP and OCR/PSD subsets — see `.github/workflows/ci.yml`.
 
 ## Security & privacy
@@ -348,6 +354,7 @@ Good first tasks: Windows hardware verification, Linux build, more shapes/filter
 - [docs/GENERATION_TASKS.md](docs/GENERATION_TASKS.md) — local generative edits + multi-model candidates
 - [docs/ANNOTATIONS_PRIVACY.md](docs/ANNOTATIONS_PRIVACY.md) — annotation-driven edits + privacy audit & one-click redact
 - [docs/CATALOG.md](docs/CATALOG.md) — lightweight catalog scan + recent files
+- [docs/AUTOSAVE.md](docs/AUTOSAVE.md) — autosave, crash recovery and close guards
 - [RECIPES.md](RECIPES.md) — recipes / batch / scene templates
 - [docs/P0-P1-P2-IMPLEMENTATION.md](docs/P0-P1-P2-IMPLEMENTATION.md) — P0/P1/P2 implementation overview and boundaries
 - [docs/P0-PLATFORM.md](docs/P0-PLATFORM.md) · [docs/P1-INTELLIGENCE.md](docs/P1-INTELLIGENCE.md) · [docs/COMMUNITY_TEMPLATES.md](docs/COMMUNITY_TEMPLATES.md) — modules and community templates

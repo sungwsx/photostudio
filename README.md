@@ -35,6 +35,7 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 - **两种界面风格。** 顶栏可随时切换「极简 / 全功能」：极简模式只保留画布和 AI 自然语言对话，适合不想学 Photoshop 操作的人；全功能模式保留完整工具栏、菜单和面板。
 - **内置摄影教程。** 9 节原创中文教程，覆盖曝光、对焦、构图、光线、色彩、人像、风光、后期与导出；每节带本地示例图、可执行验收断言、「试一试」入口和全文搜索，在 App 内直接阅读，不跳转，参考 Adobe、Nikon、Canon、Cambridge in Colour 等权威来源。
 - **学—评—修。** 教程内可对当前画布做本地分析，给出清晰度 / 曝光 / 构图 / 噪点评分、问题原因与修正建议；安全的问题可在独立副本上一键修并查看前后对比，运动模糊、闭眼、构图与降噪会明确提示换帧或人工复核，练习配方仍可交给 AI 审阅。
+- **自动保存与崩溃恢复。** 编辑后约 1 秒将未保存文档原子写入本机 `userData/autosave/session.json`；下次启动若发现残留会话，会列出文档并让你选择恢复全部或丢弃。关闭未保存标签页会询问保存 / 放弃 / 取消；关闭窗口或退出前可「暂存并退出」，再启动继续恢复。自动暂存最多 20 个文档、默认保留 7 天，不保存撤销历史，也不上传任何内容。
 - **开箱即用。** macOS 与 Windows x64 安装包、中文手册、截图、验证脚本；不要求用户装 Node。
 
 ## v1.5.0 新增：选片 2.0 深化与学—评—修闭环
@@ -257,6 +258,8 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **互操作单测** | **89 / 89** | JPEG / PNG EXIF·GPS·XMP·IPTC 容器扫描、剥离、sidecar、硬链接防护与元数据往返 |
 | **MCP P2 单测** | **95 / 95** | 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
 | **共享任务 / 权限单测** | **35 / 35** | 原子持久化、任务快照与控制命令、权限同步、损坏状态 fail-closed |
+| **自动暂存单测** | **16 / 16** | 纯 Node：原子写入 / 覆盖 / `0600`、schema 与项目校验、20 文档与 256 MB 读写上限、7 天过期、损坏文件隔离、symlink 拒绝、清除 |
+| **自动暂存 UI E2E** | **21 / 21** | 真实 Electron：单实例保护、dirty / 仅评论暂存、重启恢复蒙版·调整层·组·选区、关闭标签保护、原生 `app.quit` 退出保护、干净退出清旧暂存、损坏会话全有或全无保留 |
 
 完整 1.5.0 验证记录（测试矩阵、打包校验、发布资产哈希）：[docs/VERIFICATION-1.5.0.md](docs/VERIFICATION-1.5.0.md)；完整 1.4.0 验证记录：[docs/VERIFICATION-1.4.0.md](docs/VERIFICATION-1.4.0.md)；完整 1.3.1 验证记录：[docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；1.3.0 功能验证见 [docs/VERIFICATION-1.3.md](<docs/VERIFICATION-1.3.md>)。
 
@@ -326,6 +329,7 @@ app/                  Electron 应用
   ai-harness.js       OpenAI Agents SDK harness
   mcp-server.js       MCP JSON-RPC core + stdio transport
   mcp-http.js         loopback Streamable HTTP transport
+  autosave.js         自动暂存、校验、TTL 与损坏文件隔离
   ocr.js              本地 OCR（tesseract.js）
   psd.js              PSD 导入 / 导出（ag-psd）
   recipes/            18 个场景模板（6 内置 + 11 社区 + 智能改字）
@@ -355,7 +359,7 @@ scripts/              仓库检查脚本
 - Windows 包为交叉构建；已加 Windows CI（`windows.yml`）+ 本机冒烟脚本，真机结果待补（[docs/VERIFICATION-WINDOWS.md](docs/VERIFICATION-WINDOWS.md)）；macOS 包为 Intel x64（Apple Silicon 需 Rosetta 2）。
 - MCP HTTP 为 loopback-only、POST-only（不提供 SSE GET 流）；同一时间一个工作区。
 - 自动更新：开发模式（`npm start`）只下载校验并提示，不替换应用；发布缺少 `SHA256SUMS.txt` 时拒绝自动安装；DMG 需手动拖入“应用程序”；Windows 更新助手与 Windows 包一样尚未在 Windows 实机验证。v1.3.0 及更早版本自带旧更新器，在受本机 DNS / 代理影响的机器上无法自更新，需要手动安装一次 v1.3.1；系统代理完全不可用或 GitHub 被封时，v1.3.1 仍会失败，但会给出中文提示与重试 / 发布页入口。
-- 关闭标签页 / 退出不会弹保存确认，也没有自动保存。
+- 自动暂存只覆盖本机当前会话中仍为未保存状态的文档（最多 20 个、默认 7 天），不保存撤销 / 重做历史；超过 256 MB 或写入失败时会提示，仍需手动保存 `.pstudio`。它不等于云备份，也不替代正常保存。
 - 选最佳照片是本地启发式评分（清晰度 / 曝光 / 对比度 / 色彩 / 构图 / 噪点 + dHash 连拍相似），不是人脸识别或审美模型；AI 精排需要本机 Magpie 视觉模型，离线时自动只用本地评分；一次最多 30 张，AI 精排只送本地前 12 张。
 - 选片 2.0 的逐脸闭眼 / 表情提示是离线肤色连通域与明暗启发式，不是人脸识别或生物识别模型；显式传入的本地检测事实始终优先，复杂场景、侧脸、遮挡与低分辨率照片必须人工确认。个人风格与盲评反馈只存本机，只影响排序权重。
 - 一键修只覆盖可验证且安全的像素调整，并且始终在独立副本上执行；运动模糊、闭眼、严重高光溢出、构图与降噪不能靠自动修真正解决，会明确要求换帧或人工处理。修复图导出不覆盖原图。
