@@ -1,0 +1,88 @@
+{
+  "at": "2026-12-30T11:48:04.737Z",
+  "passed": 16,
+  "failed": 0,
+  "total": 16,
+  "checks": [
+    {
+      "name": "missing session is a clean no-op",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "writeSession creates the fixed userData file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "saved JSON is valid and contains the project",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session file uses owner-only permissions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readSession returns the normalized session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a later atomic write replaces the existing session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "size cap rejects oversized autosave without replacing the old file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readSession rejects and quarantines an oversized file before reading it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty document list is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "invalid project payload is rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "document count is bounded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expired autosave is discarded and removed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "corrupt JSON is quarantined instead of crashing recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clearSession removes the session file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "symlinked autosave directory is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "symlinked session file is refused for read and write",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

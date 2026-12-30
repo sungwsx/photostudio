@@ -154,6 +154,15 @@ node tests/test-ai-reasoning.mjs              # 19（纯 Node + 本地假 Magpie
 
 `test-ai-reasoning.mjs` 覆盖 `app/ai-harness.js` 的思考深度链路：`aiNormalizeReasoningEffort`（SDK 认可档位、大小写 / 空白、未知值拒绝）、`aiNormalizeReasoningLevels`（`reasoning_levels` 与 `supported_reasoning_levels: [{ effort }]`、去重、丢弃未知、`none → max` 规范排序、显式空数组优先）、`aiNormalizeModel`（`reasoning` / `reasoningLevels` 默认 `false` / `[]`，仅声明档位也视为支持思考）、`aiAgentModelSettings`（有效档位 → `{ reasoning: { effort } }`，空 / 未知 → `undefined`）；再注册真实 `registerAiHarness`（fake `ipcMain`）连接本地假 Magpie HTTP 服务：`ai:list-models` 把 `reasoning_levels` 透传到模型列表；`ai:run` 带 `reasoning: 'high'` 时真实 `@openai/agents` 0.25.0 的流式 Chat Completions 请求体含 `reasoning_effort: 'high'` 且返回 `reasoning: 'high'`；不带 `reasoning` 或传未知档位时请求体不含 `reasoning_effort`；`low` 原样透传。结果 JSON：`out/ai-reasoning-results.json`。
 
+## 6.5 自动保存与崩溃恢复 — 16 / 16 + 21 / 21
+
+```bash
+node tests/test-autosave.mjs                   # 16（纯 Node，存储 / 校验 / 安全边界）
+node tests/e2e_ui_autosave.mjs                 # 21（真实 Electron，恢复与关闭保护）
+```
+
+`test-autosave.mjs` 覆盖缺失 / 正常 / 覆盖 / 过期会话、原子写入与 `0600` 权限、schema 和 `.pstudio` 项目校验、文档数量与 256 MB 读写上限、损坏 JSON 隔离、清除以及 symlink 目录 / 文件拒绝。`e2e_ui_autosave.mjs` 覆盖交互模式初始化、clean 启动不写文件、单实例保护、dirty 与仅评论变更自动暂存、重启恢复蒙版 / 调整层 / 组 / 元数据 / 选区 / 评论、关闭标签页三选一保护、恢复模态防穿透、原生 `app.quit` 退出保护与退出前 flush、暂存退出后的再次恢复、干净退出清除旧暂存、损坏会话全有或全无保留，以及「保存并关闭」写出有效项目并清理暂存。结果 JSON：`out/autosave-results.json`、`out/ui-autosave-results.json`。
+
 ## 7. 其它
 
 - 打包版真实 AI：packaged app 连接 Magpie 完成一次真实 `apply_adjustment` → `AI: 黑白`。

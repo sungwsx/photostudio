@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **自动保存、崩溃恢复与关闭保护**：`app/autosave.js` 以原子写入维护本机 `userData/autosave/session.json`，仅暂存 dirty 文档；最多 20 个文档、默认 256 MB / 7 天，校验 `.pstudio` 结构、拒绝 symlink 路径并隔离损坏文件。渲染层在编辑、历史切换、文档切换与保存后约 1 秒刷新暂存；下次启动可恢复全部未保存文档及其图层 / 像素 / 候选 / 评论状态（不恢复撤销历史），也可明确丢弃。
+- **防误丢确认**：关闭未保存标签页时提供「保存并关闭 / 放弃更改 / 取消」；关闭窗口或退出时若有未保存文档，显示原生「暂存并退出 / 取消」保护，并在退出前等待暂存写入完成。`--mcp`、`--mcp-http`、`--batch`、`--watch`、`--selftest` 与 `--screenshot` 自动禁用，不影响自动化。
+- **测试与文档**：新增 `tests/test-autosave.mjs` **16 / 16**、`tests/e2e_ui_autosave.mjs` **21 / 21**，并接入 Linux / Windows CI；新增 [docs/AUTOSAVE.md](docs/AUTOSAVE.md)，README / README.en / USER_MANUAL 同步行为与边界。
+
 ## [1.5.0] — 2026-12-29
 
 正式发布：[v1.5.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.5.0)。

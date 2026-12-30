@@ -30,6 +30,12 @@ contextBridge.exposeInMainWorld('photoStudio', {
   taskControl: (payload) => ipcRenderer.invoke('tasks:control', payload),
   permissionsGet: () => ipcRenderer.invoke('permissions:get'),
   permissionsSet: (payload) => ipcRenderer.invoke('permissions:set', payload),
+  autosave: {
+    load: () => ipcRenderer.invoke('autosave:load'),
+    write: (payload) => ipcRenderer.invoke('autosave:write', payload),
+    clear: () => ipcRenderer.invoke('autosave:clear'),
+    setDirty: (payload) => ipcRenderer.send('autosave:set-dirty', payload)
+  },
   onAiEvent: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, payload) => callback(payload);

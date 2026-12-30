@@ -20,6 +20,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, nativeTheme, session, screen,
 const { registerAiHarness } = require('./ai-harness');
 const { createUpdater, createElectronRequestFetch, shouldAutoDownloadUpdate } = require('./updater');
 const RuntimeState = require('./runtime-state');
+const Autosave = require('./autosave');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -97,11 +98,44 @@ const isMcp = Boolean(args.mcp);
 const isMcpHttp = Boolean(args.mcpHttp);
 const isBatch = Boolean(args.batch);
 const isWatch = Boolean(args.watch);
+const windowDirtyState = new Map();
+let quitRequested = false;
+let programmaticQuit = false;
+
+function autosaveEnabled() {
+  return process.env.PHOTOSTUDIO_DISABLE_AUTOSAVE !== '1' &&
+    !isScreenshot && !isSelfTest && !isMcp && !isMcpHttp && !isBatch && !isWatch;
+}
+
+function closePromptEnabled() {
+  if (!autosaveEnabled()) return false;
+  if (process.env.PHOTOSTUDIO_TEST_CLOSE_PROMPT === '1') return true;
+  if (process.env.PHOTOSTUDIO_DISABLE_CLOSE_PROMPT === '1') return false;
+  // Existing E2E suites isolate userData and close the app after edits; keep
+  // their teardown non-blocking unless a test explicitly opts in.
+  if (process.env.PHOTOSTUDIO_USER_DATA_DIR) return false;
+  return true;
+}
+
+async function flushRendererAutosave(win) {
+  if (!win || win.isDestroyed()) return { ok: false, error: 'WINDOW_DESTROYED' };
+  try {
+    const outcome = await win.webContents.executeJavaScript(
+      'window.PhotoStudioAutosave && window.PhotoStudioAutosave.flush ? window.PhotoStudioAutosave.flush() : Promise.resolve({ ok: false, error: "AUTOSAVE_UNAVAILABLE" })',
+      true
+    );
+    return outcome || { ok: false, error: 'AUTOSAVE_NO_RESULT' };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+}
 
 // Tests can isolate updater settings / localStorage by pointing userData elsewhere.
 if (process.env.PHOTOSTUDIO_USER_DATA_DIR) {
   try { app.setPath('userData', process.env.PHOTOSTUDIO_USER_DATA_DIR); } catch (_) { /* ignore */ }
 }
+const autosaveSingleInstance = autosaveEnabled() ? app.requestSingleInstanceLock() : true;
+if (!autosaveSingleInstance) app.quit();
 
 if (isScreenshot) {
   // Keep the captured window at 1x so the PNG matches the requested content size.
@@ -117,6 +151,16 @@ let aiHarness = null;
 let updater = null;
 let captureStarted = false;
 const runtimeIssues = { console: [], network: [] };
+
+if (autosaveSingleInstance) {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (process.env.PHOTOSTUDIO_E2E_HIDDEN === '1') return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+}
 
 function sendCommand(id, payload) {
   const win = BrowserWindow.getFocusedWindow() || mainWindow;
@@ -283,6 +327,46 @@ function buildMenu() {
 }
 
 function registerIpc() {
+  ipcMain.handle('autosave:load', async () => {
+    if (!autosaveEnabled()) return { ok: true, enabled: false, session: null, reason: 'disabled' };
+    try {
+      const result = await Autosave.readSession(app.getPath('userData'));
+      return Object.assign({ enabled: true }, result);
+    } catch (err) {
+      return { ok: false, enabled: true, session: null, error: (err && err.message) || String(err) };
+    }
+  });
+
+  ipcMain.handle('autosave:write', async (_event, payload) => {
+    if (!autosaveEnabled()) return { ok: true, enabled: false, skipped: true };
+    try {
+      const input = Object.assign({}, payload && typeof payload === 'object' ? payload : {}, { app_version: app.getVersion() });
+      const result = await Autosave.writeSession(app.getPath('userData'), input);
+      return Object.assign({ enabled: true }, result);
+    } catch (err) {
+      return { ok: false, enabled: true, error: (err && err.code) || (err && err.message) || String(err), detail: (err && err.message) || String(err) };
+    }
+  });
+
+  ipcMain.handle('autosave:clear', async () => {
+    if (!autosaveEnabled()) return { ok: true, enabled: false, cleared: false };
+    try {
+      const result = await Autosave.clearSession(app.getPath('userData'));
+      return Object.assign({ enabled: true }, result);
+    } catch (err) {
+      return { ok: false, enabled: true, error: (err && err.message) || String(err) };
+    }
+  });
+
+  ipcMain.on('autosave:set-dirty', (event, payload) => {
+    const count = Math.max(0, Number(payload && payload.count) || 0);
+    windowDirtyState.set(event.sender.id, {
+      dirty: Boolean(payload && payload.dirty) && count > 0,
+      count,
+      updated_at: Date.now()
+    });
+  });
+
   ipcMain.handle('asset:demo', async () => {
     const file = path.join(__dirname, 'assets', 'demo-nebula.jpg');
     const buf = await fsp.readFile(file);
@@ -623,6 +707,8 @@ function registerIpc() {
     if (!updater) return { ok: false, status: 'error', error: '更新模块未初始化。' };
     const result = await updater.install();
     if (result && result.ok && result.installing) {
+      programmaticQuit = true;
+      await flushRendererAutosave(mainWindow);
       setTimeout(() => { try { app.quit(); } catch (_) { /* ignore */ } }, 400);
     }
     return result;
@@ -795,6 +881,64 @@ function createWindow() {
     }
   });
   mainWindow = win;
+  const webContentsId = win.webContents.id;
+  let allowClose = false;
+  let closePromptOpen = false;
+
+  win.on('close', (event) => {
+    if (allowClose || programmaticQuit || !closePromptEnabled()) return;
+    const dirty = windowDirtyState.get(webContentsId);
+    const hasDirty = Boolean(dirty && dirty.dirty);
+    event.preventDefault();
+    if (closePromptOpen) return;
+    closePromptOpen = true;
+    const finishClose = () => {
+      closePromptOpen = false;
+      if (win.isDestroyed()) return;
+      allowClose = true;
+      if (quitRequested) app.quit();
+      else win.close();
+    };
+    if (!hasDirty) {
+      flushRendererAutosave(win).then(finishClose, finishClose);
+      return;
+    }
+    dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: ['暂存并退出', '取消'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      title: 'PhotoStudio',
+      message: '有未保存的更改',
+      detail: 'PhotoStudio 会保留一份本机自动暂存（包含 ' + dirty.count + ' 个未保存文档），下次启动时可恢复。仍要退出吗？'
+    }).then(async (result) => {
+      if (!result || result.response !== 0) {
+        closePromptOpen = false;
+        quitRequested = false;
+        return;
+      }
+      const outcome = await flushRendererAutosave(win);
+      const saved = Boolean(outcome && outcome.ok !== false);
+      if (!saved) {
+        closePromptOpen = false;
+        quitRequested = false;
+        await dialog.showMessageBox(win, {
+          type: 'error',
+          buttons: ['返回'],
+          defaultId: 0,
+          title: 'PhotoStudio',
+          message: '自动暂存失败',
+          detail: '无法保存自动恢复文件：' + ((outcome && (outcome.detail || outcome.error)) || '未知错误') + '。请先保存项目，再退出。'
+        });
+        return;
+      }
+      finishClose();
+    }).catch(() => {
+      closePromptOpen = false;
+      quitRequested = false;
+    });
+  });
 
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return;
@@ -835,6 +979,7 @@ function createWindow() {
 
   win.on('closed', () => {
     if (aiHarness) aiHarness.abortAll();
+    windowDirtyState.delete(webContentsId);
     if (mainWindow === win) mainWindow = null;
   });
 
@@ -843,6 +988,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if (!autosaveSingleInstance) return;
   nativeTheme.themeSource = 'dark';
   app.setName('PhotoStudio');
   if ((isScreenshot || isMcp || isMcpHttp || isBatch) && app.dock) {
@@ -998,6 +1144,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  quitRequested = true;
   try {
     const ocr = require('./ocr');
     if (ocr && typeof ocr.terminateOcr === 'function') ocr.terminateOcr().catch(() => {});

@@ -230,7 +230,7 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 <ul>
 <li><strong>保存项目</strong>：文件 → 保存项目（<code>⌘S</code>）→ 存成 <code>.pstudio</code>，保留图层和可编辑文字。</li>
 <li><strong>导出图片</strong>：文件 → 导出为 PNG…（<code>⇧⌘E</code>）或 导出为 JPG…，导出的是可见图层合并后的原尺寸图片。</li>
-<li>关闭标签页 / 退出前<strong>不会弹保存确认</strong>——看到标签上的 <code>*</code> 就记得先保存或导出。</li>
+<li>未保存文档会自动暂存；关闭未保存标签页时会询问保存、放弃或取消，关闭窗口 / 退出前也会提供「暂存并退出」。</li>
 </ul>
 <h2 id="sec-5">4. 文档、保存与导出<a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
 <h3>新建文档</h3>
@@ -275,9 +275,18 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 </tbody>
 </table>
 <blockquote>
-<p>关闭标签页 / 退出应用不会自动保存；也不会弹「是否保存」。请养成看到 <code>*</code> 就保存/导出的习惯。<br>
+<p>自动暂存只用于本机防丢恢复，不替代正式保存；看到标签上的 <code>*</code> 仍建议尽快「保存项目」或「导出」。<br>
 <code>.pstudio</code> 不是 PSD，Photoshop 打不开；它只在 PhotoStudio 里使用。</p>
 </blockquote>
+<h3>自动暂存与恢复</h3>
+<ul>
+<li>编辑停止约 1 秒后，PhotoStudio 会把所有带 <code>*</code> 的文档暂存到本机用户数据目录的 <code>autosave/session.json</code>；连续编辑时最迟约 10 秒也会落盘，不会上传或联网。</li>
+<li>如果应用异常退出，或你在退出保护中选择了「暂存并退出」，下次启动会弹出恢复窗口，列出文档名与保存时间。选择 <strong>恢复全部</strong> 会重新打开这些文档并保持未保存标记；选择 <strong>丢弃</strong> 会删除本次恢复内容。</li>
+<li>恢复包含当前图层、像素、文字 / 形状属性、候选与评论；<strong>不包含撤销 / 重做历史</strong>，恢复后历史从「恢复自动暂存」开始。</li>
+<li>关闭一个未保存标签页时，可选择 <strong>保存并关闭</strong>、<strong>放弃更改</strong> 或 <strong>取消</strong>。关闭窗口 / 退出应用时，可选择 <strong>暂存并退出</strong> 或 <strong>取消</strong>；暂存写入失败会留在应用内并提示先手动保存。</li>
+<li>默认最多暂存 20 个文档，总大小上限 256 MB，7 天后自动过期。超过限制或写入失败时会有提示，此时仍应手动保存 <code>.pstudio</code>。</li>
+<li>自动暂存文件权限尽可能设为仅当前用户可读写；损坏文件会被隔离为 <code>session.corrupt.json</code>，不会静默覆盖其他文件。</li>
+</ul>
 <h2 id="sec-6">5. 工具栏与选项栏<a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
 <table>
 <thead>
@@ -695,7 +704,7 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 <p><strong>Q：怎么改截图里已有的文字？</strong><br>
 1.1.0 有本地 OCR 改字：菜单 <strong>图像 → OCR 改字…</strong>，识别后每行填新文字点「替换」；MCP 用 <code>photo_detect_text</code> → <code>photo_replace_text</code>。对纯色背景的截图/UI 文字效果最好；复杂背景仍可用<strong>矩形工具</strong>盖住旧字再<strong>文字工具</strong>重打。</p>
 <p><strong>Q：关闭时为什么没有问我保存？</strong><br>
-当前版本没有关闭前保存确认，也不会自动保存。看标签上的 <code>*</code>；请先「保存项目」或「导出」。关闭标签会直接丢弃未保存的改动。</p>
+现在关闭未保存标签页会询问「保存并关闭 / 放弃更改 / 取消」，关闭窗口或退出会询问「暂存并退出 / 取消」。若你看到的是旧版本，请更新后再用自动暂存与恢复功能。</p>
 <p><strong>Q：支持 PSD 吗？</strong><br>
 1.1.0 支持通过 MCP 导入 / 导出 PSD（<code>photo_import_psd</code> / <code>photo_export_psd</code>）：RGB 8-bit 普通图层，组会展平，文字转栅格，蒙版 / 样式不往返。PhotoStudio 自己的 <code>.pstudio</code> 工程格式（JSON + 图层数据）保存的是可编辑图层。</p>
 <p><strong>Q：为什么 AI 不能直接生成一张新图 / 做 inpainting？</strong><br>
@@ -719,6 +728,7 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 <li><strong>自动更新</strong> 由主进程访问 GitHub（<code>api.github.com</code> / <code>github.com</code>）检查版本、下载更新包和 <code>SHA256SUMS.txt</code>；不发送文档或任何编辑内容。可以在更新对话框里选择“跳过此版本”。</li>
 <li>Magpie 是本地网关，但可能路由到云端模型；敏感数据请按你的合规要求处理，或关掉截图 / 不加附件。</li>
 <li>会话记录、上传的附件、模型选择与思考深度偏好存在本机浏览器存储（localStorage）里；不会上传到其它地方。</li>
+<li>自动暂存存在本机用户数据目录的 <code>autosave/session.json</code>，只保存当前未保存文档，默认 7 天过期；不会上传、不写入项目文件，也不替代正式保存。</li>
 <li><strong>MCP 模式</strong>完全本地：无模型调用、无网络；它只会读写你通过工具传入的本地路径。</li>
 <li>没有遥测、账号、云同步。</li>
 </ul>
@@ -732,12 +742,13 @@ PhotoStudio 的 AI 助手是「工具调用型」编辑：它调用图层、调�
 <li>Windows 版是 macOS 交叉构建，<strong>未在 Windows 实机运行验证</strong>；Windows 下未做代码签名。</li>
 <li>MCP HTTP 为 loopback-only、POST-only（无 SSE GET 流）；同一时间一个工作区。</li>
 <li>自动更新：开发模式（<code>npm start</code>）只下载校验并提示，不会替换应用；发布缺少 <code>SHA256SUMS.txt</code> 时拒绝自动安装；只有 DMG 时需手动拖入“应用程序”；Windows 更新助手尚未在 Windows 实机验证。v1.3.0 及更早版本自带旧更新器，在受本机 DNS / 代理影响的机器上无法自更新，需要手动安装一次 v1.3.1；系统代理完全不可用或 GitHub 被封时，v1.3.1 仍会失败，但会给出中文提示与重试 / 发布页入口。</li>
-<li>关闭标签页不会提醒保存；没有自动保存。</li>
+<li>自动暂存只保留未保存文档的当前状态（最多 20 个、默认 7 天、总大小上限 256 MB），不保存撤销 / 重做历史；写入失败或超限时仍需手动保存。</li>
 <li>macOS 包为 Intel x64；Apple Silicon 需 Rosetta 2。</li>
 </ul>
 <h2 id="sec-15">14. 相关文档<a class="anchor" href="#sec-15" aria-label="本节链接">#</a></h2>
 <ul>
 <li><a href="README.md">README.md</a> — 项目总览与完整验证记录</li>
+<li><a href="docs/AUTOSAVE.md">docs/AUTOSAVE.md</a> — 自动暂存、崩溃恢复与关闭保护</li>
 <li><a href="AI_HARNESS.md">AI_HARNESS.md</a> — 内置 AI 助手（OpenAI Agents SDK）的架构</li>
 <li><a href="MCP.md">MCP.md</a> — MCP server 的协议、55 个工具与验证</li>
 <li><a href="RECIPES.md">RECIPES.md</a> — 配方 / 批处理 / 场景模板</li>

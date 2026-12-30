@@ -275,6 +275,7 @@
     shapeDraft: null,
     adjustDialog: null,
     textDialog: null,
+    pendingCloseDocId: null,
     ocrLast: null,
     textStyleLast: null,
     bestPhoto: {
@@ -338,6 +339,18 @@
     }
   };
 
+  const autosave = {
+    enabled: false,
+    suspended: true,
+    timer: 0,
+    inFlight: null,
+    pendingSession: null,
+    lastSavedAt: null,
+    errorShown: false,
+    firstPendingAt: 0,
+    restoring: false
+  };
+
   const dom = {};
 
   function cacheDom() {
@@ -353,7 +366,8 @@
       'history-list', 'history-count', 'evidence-box', 'evidence-summary', 'btn-evidence-report',
       'statusbar', 'zoom-status', 'status-size', 'status-res', 'status-mode',
       'status-hint', 'native-color', 'dialog-new', 'new-form', 'new-name', 'new-width', 'new-height',
-      'new-presets', 'new-create', 'dialog-text', 'text-form', 'text-title', 'text-content', 'text-font',
+      'new-presets', 'new-create', 'dialog-recovery', 'recovery-summary', 'recovery-list', 'recovery-restore',
+      'recovery-discard', 'dialog-unsaved', 'unsaved-doc-name', 'unsaved-doc-note', 'dialog-text', 'text-form', 'text-title', 'text-content', 'text-font',
       'text-size', 'text-bold', 'text-italic', 'text-color', 'text-align', 'text-apply', 'dialog-adjust',
       'adjust-title', 'adjust-fields', 'adjust-apply', 'adjust-note', 'adjust-as-layer', 'dialog-info', 'info-title', 'info-body', 'toast',
       'btn-open', 'btn-save', 'btn-export-png', 'btn-mcp', 'dialog-mcp', 'mcp-tab-body', 'mcp-command', 'mcp-config', 'mcp-config-label',
@@ -567,6 +581,7 @@
       historyIndex: -1,
       savedEntry: null,
       dirty: false,
+      metaDirty: false,
       filePath: null,
       nameCounters: {},
       adjustPreview: null,
@@ -582,7 +597,19 @@
     doc.history = [{ label, snapshot: captureSnapshot(doc) }];
     doc.historyIndex = 0;
     doc.savedEntry = doc.history[0].snapshot;
+    doc.metaDirty = false;
     doc.dirty = false;
+  }
+
+  function docHasUnsavedChanges(doc) {
+    return Boolean(doc.metaDirty) || doc.history[doc.historyIndex].snapshot !== doc.savedEntry;
+  }
+
+  function markDocMetaDirty(doc) {
+    doc.metaDirty = true;
+    doc.dirty = true;
+    renderTabs();
+    scheduleAutosave();
   }
 
   function addDoc(doc) {
@@ -597,6 +624,7 @@
     renderCanvas();
     refreshAll();
     renderOptions();
+    scheduleAutosave();
   }
 
   function activateDoc(id) {
@@ -615,6 +643,7 @@
     renderCanvas();
     refreshAll();
     renderOptions();
+    scheduleAutosave();
   }
 
   function closeDoc(id) {
@@ -636,7 +665,48 @@
     renderCanvas();
     refreshAll();
     renderOptions();
+    scheduleAutosave();
     showToast(`已关闭“${doc.name}”`);
+  }
+
+  function requestCloseDoc(id) {
+    const doc = state.docs.find((d) => d.id === id);
+    if (!doc) return;
+    if (!autosave.enabled || autosave.suspended || !doc.dirty) {
+      closeDoc(id);
+      return;
+    }
+    state.pendingCloseDocId = id;
+    if (dom.unsavedDocName) dom.unsavedDocName.textContent = doc.name;
+    if (dom.unsavedDocNote) {
+      dom.unsavedDocNote.textContent = doc.filePath && /\.pstudio$/i.test(doc.filePath)
+        ? '保存会更新现有项目文件；放弃更改会关闭该标签页。'
+        : '保存会创建一个新的 .pstudio 项目；放弃更改会关闭该标签页。';
+    }
+    openModal('dialog-unsaved');
+  }
+
+  async function handleUnsavedCloseAction(action) {
+    const id = state.pendingCloseDocId;
+    const doc = id ? state.docs.find((d) => d.id === id) : null;
+    if (!id || !doc) {
+      closeModal();
+      return;
+    }
+    if (action === 'cancel') {
+      closeModal();
+      return;
+    }
+    if (action === 'discard') {
+      closeModal();
+      closeDoc(id);
+      return;
+    }
+    if (action === 'save') {
+      closeModal();
+      const saved = await saveProject(false, doc);
+      if (saved && state.docs.some((d) => d.id === id)) closeDoc(id);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -678,9 +748,10 @@
     doc.history.push({ label, snapshot: captureSnapshot(doc) });
     if (doc.history.length > PS.MAX_HISTORY) doc.history.shift();
     doc.historyIndex = doc.history.length - 1;
-    doc.dirty = doc.history[doc.historyIndex].snapshot !== doc.savedEntry;
+    doc.dirty = docHasUnsavedChanges(doc);
     renderHistory();
     renderTabs();
+    scheduleAutosave();
   }
 
   function gotoHistory(index) {
@@ -689,10 +760,11 @@
     state.adjustDialog = null;
     doc.historyIndex = index;
     restoreSnapshot(doc, doc.history[index].snapshot);
-    doc.dirty = doc.history[doc.historyIndex].snapshot !== doc.savedEntry;
+    doc.dirty = docHasUnsavedChanges(doc);
     renderCanvas();
     refreshAll();
     renderOptions();
+    scheduleAutosave();
   }
 
   function undo() {
@@ -1697,16 +1769,20 @@
   /* ------------------------------------------------------------------ */
 
   function openModal(id) {
+    if (state.modal === 'dialog-recovery' && id !== 'dialog-recovery') return false;
     closeMenus();
     closePopovers();
     state.modal = id;
     const el = document.getElementById(id);
     if (el) el.hidden = false;
+    return true;
   }
 
-  function closeModal() {
+  function closeModal(force) {
     const id = state.modal;
     if (!id) return;
+    if (id === 'dialog-recovery' && !force) return;
+    if (id === 'dialog-unsaved') state.pendingCloseDocId = null;
     if (id === 'dialog-adjust') {
       const doc = activeDoc();
       if (doc && state.adjustDialog && state.adjustDialog.editLayerId) {
@@ -2367,12 +2443,43 @@
     showToast(`已打开“${fileName || name}” · ${w} × ${h} px`);
   }
 
-  async function openProject(json, filePath, fileName) {
+  function cloneProjectValue(value) {
+    return value == null ? null : JSON.parse(JSON.stringify(value));
+  }
+
+  function normalizeProjectGroups(rawGroups) {
+    const groups = [];
+    const seen = new Set();
+    for (const raw of (Array.isArray(rawGroups) ? rawGroups : []).slice(0, 500)) {
+      if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id || seen.has(raw.id)) continue;
+      seen.add(raw.id);
+      groups.push({
+        id: raw.id,
+        name: String(raw.name || '组').slice(0, 60),
+        visible: raw.visible !== false,
+        collapsed: Boolean(raw.collapsed)
+      });
+    }
+    return groups;
+  }
+
+  async function decodeProjectCanvas(dataUrl, width, height) {
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return null;
+    const img = await loadImage(dataUrl);
+    const canvas = PS.createCanvas(width, height);
+    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+    return canvas;
+  }
+
+  async function openProject(json, filePath, fileName, options) {
+    const opts = options || {};
     if (!json || json.format !== 'pstudio' || !Array.isArray(json.layers)) {
       throw new Error("不是有效的 PhotoStudio .pstudio 项目。");
     }
     const w = Math.round(Number(json.width)), h = Math.round(Number(json.height));
     if (!(w > 0 && h > 0 && w <= 8000 && h <= 8000)) throw new Error("项目尺寸无效。");
+    const groups = normalizeProjectGroups(json.groups);
+    const groupIds = new Set(groups.map((group) => group.id));
     const layers = [];
     for (const raw of json.layers) {
       let canvas;
@@ -2383,6 +2490,10 @@
       } else {
         canvas = PS.createCanvas(w, h);
       }
+      let mask = null;
+      if (raw.maskDataUrl) {
+        try { mask = await decodeProjectCanvas(raw.maskDataUrl, w, h); } catch (_) { mask = null; }
+      }
       layers.push(createLayer({
         id: raw.id || uid('layer'),
         name: raw.name || "图层",
@@ -2392,7 +2503,11 @@
         blendMode: raw.blendMode || 'normal',
         canvas,
         text: raw.text || null,
-        shape: raw.shape || null
+        shape: raw.shape || null,
+        mask,
+        adjustment: cloneProjectValue(raw.adjustment),
+        groupId: groupIds.has(raw.groupId) ? raw.groupId : null,
+        meta: cloneProjectValue(raw.meta)
       }));
     }
     if (!layers.length) {
@@ -2404,14 +2519,31 @@
     doc.layers = layers;
     doc.activeLayerId = layers.some((l) => l.id === json.activeLayerId) ? json.activeLayerId : layers[layers.length - 1].id;
     doc.filePath = filePath || null;
+    doc.groups = groups;
     doc.nameCounters = json.nameCounters || {};
     doc.psdStructure = Array.isArray(json.psdStructure) ? json.psdStructure : null;
     doc.psdFidelityReport = json.psdFidelityReport || null;
     doc.candidates = Array.isArray(json.candidates) ? JSON.parse(JSON.stringify(json.candidates)) : [];
     doc.comments = Array.isArray(json.comments) ? JSON.parse(JSON.stringify(json.comments)) : [];
-    resetHistory(doc, "打开项目");
-    addDoc(doc);
-    showToast(`已打开项目“${fileName || name}” · ${w} × ${h} px · ${layers.length} 个图层`);
+    if (json.selection && json.selection.maskDataUrl) {
+      try {
+        const selectionMask = await decodeProjectCanvas(json.selection.maskDataUrl, w, h);
+        const selection = selectionMask ? PS.selectionFromMask(selectionMask) : null;
+        if (selection) {
+          if (typeof json.selection.kind === 'string') selection.kind = json.selection.kind;
+          if (typeof json.selection.d === 'string') selection.d = json.selection.d;
+          doc.selection = selection;
+        }
+      } catch (_) { /* Selection is optional; recover the rest of the document. */ }
+    }
+    resetHistory(doc, opts.recovered ? "恢复自动暂存" : "打开项目");
+    if (opts.recovered) {
+      doc.metaDirty = true;
+      doc.dirty = true;
+    }
+    if (!opts.deferAdd) addDoc(doc);
+    if (!opts.silent) showToast(`已打开项目“${fileName || name}” · ${w} × ${h} px · ${layers.length} 个图层`);
+    return doc;
   }
 
   async function openFileViaDialog() {
@@ -2445,6 +2577,12 @@
       psdFidelityReport: doc.psdFidelityReport || null,
       candidates: Array.isArray(doc.candidates) ? doc.candidates : [],
       comments: Array.isArray(doc.comments) ? doc.comments : [],
+      groups: cloneProjectValue(doc.groups || []),
+      selection: doc.selection && doc.selection.mask ? {
+        kind: doc.selection.kind || 'rect',
+        d: doc.selection.d || null,
+        maskDataUrl: doc.selection.mask.toDataURL('image/png')
+      } : null,
       layers: doc.layers.map((l) => ({
         id: l.id,
         name: l.name,
@@ -2454,30 +2592,281 @@
         blendMode: l.blendMode,
         text: l.text || null,
         shape: l.shape || null,
+        maskDataUrl: l.mask ? l.mask.toDataURL('image/png') : null,
+        adjustment: cloneProjectValue(l.adjustment),
+        groupId: l.groupId || null,
+        meta: cloneProjectValue(l.meta),
         dataUrl: l.canvas.toDataURL('image/png')
       }))
     });
   }
 
-  async function saveProject(saveAs) {
-    const doc = activeDoc();
-    if (!doc) { showToast("没有可保存的文档。", 'warn'); return; }
-    if (!window.photoStudio) { showToast("保存项目使用 Electron 文件对话框。", 'warn'); return; }
+  async function saveProject(saveAs, targetDoc) {
+    const doc = targetDoc || activeDoc();
+    if (!doc) { showToast("没有可保存的文档。", 'warn'); return false; }
+    if (!window.photoStudio) { showToast("保存项目使用 Electron 文件对话框。", 'warn'); return false; }
     let json;
     try { json = serializeProject(doc); }
-    catch (err) { showToast('无法序列化项目：' + (err.message || "未知错误"), 'error'); return; }
+    catch (err) { showToast('无法序列化项目：' + (err.message || "未知错误"), 'error'); return false; }
     const res = await window.photoStudio.saveProject({
       json,
       defaultName: safeFileName(doc.name) + '.pstudio',
       filePath: saveAs ? null : (doc.filePath || null)
     });
-    if (!res || res.canceled) return;
-    if (res.error) { showToast('无法保存项目：' + res.error, 'error'); return; }
+    if (!res || res.canceled) return false;
+    if (res.error) { showToast('无法保存项目：' + res.error, 'error'); return false; }
     doc.filePath = res.filePath;
     doc.savedEntry = doc.history[doc.historyIndex].snapshot;
+    doc.metaDirty = false;
     doc.dirty = false;
     renderTabs();
+    await flushAutosave();
     showToast(`已保存项目 · ${res.name}`);
+    return true;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Autosave and crash recovery                                         */
+  /* ------------------------------------------------------------------ */
+
+  function autosaveBridge() {
+    return window.photoStudio && window.photoStudio.autosave ? window.photoStudio.autosave : null;
+  }
+
+  function autosaveDirtyDocs() {
+    return state.docs.filter((doc) => doc.dirty);
+  }
+
+  function autosaveBuildSession() {
+    const dirtyDocs = autosaveDirtyDocs();
+    if (!dirtyDocs.length) return null;
+    const docs = dirtyDocs.map((doc) => {
+      let project;
+      try {
+        project = JSON.parse(serializeProject(doc));
+      } catch (err) {
+        throw new Error('无法暂存“' + doc.name + '”：' + (err && err.message ? err.message : String(err)));
+      }
+      return {
+        name: doc.name,
+        file_path: doc.filePath || null,
+        dirty: true,
+        project
+      };
+    });
+    const activeDirtyIndex = dirtyDocs.findIndex((doc) => doc.id === state.activeDocId);
+    return {
+      schema_version: 1,
+      saved_at: new Date().toISOString(),
+      active_index: activeDirtyIndex >= 0 ? activeDirtyIndex : 0,
+      docs
+    };
+  }
+
+  function autosaveUpdateDirtyState() {
+    const bridge = autosaveBridge();
+    if (!autosave.enabled || !bridge || autosave.suspended) return;
+    const count = autosaveDirtyDocs().length;
+    try {
+      bridge.setDirty({ dirty: count > 0, count });
+    } catch (_) { /* Main process may be unavailable in a plain browser. */ }
+  }
+
+  async function autosaveClear() {
+    const bridge = autosaveBridge();
+    if (!autosave.enabled || !bridge) return { ok: true, skipped: true };
+    try {
+      return await bridge.clear();
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || String(err) };
+    }
+  }
+
+  async function flushAutosave() {
+    if (!autosave.enabled || autosave.suspended) return { ok: true, skipped: true };
+    autosaveUpdateDirtyState();
+    if (autosave.timer) {
+      clearTimeout(autosave.timer);
+      autosave.timer = 0;
+    }
+    autosave.firstPendingAt = 0;
+    if (autosave.inFlight) {
+      try { await autosave.inFlight; } catch (_) { /* A fresh write below retries. */ }
+    }
+    let session;
+    try {
+      session = autosaveBuildSession();
+    } catch (err) {
+      const detail = (err && err.message) || String(err);
+      if (!autosave.errorShown) {
+        autosave.errorShown = true;
+        showToast('自动暂存失败：' + detail + '。请先保存项目。', 'error');
+      }
+      return { ok: false, error: 'AUTOSAVE_SERIALIZE', detail };
+    }
+    if (!session) {
+      const cleared = await autosaveClear();
+      if (cleared && cleared.ok !== false) {
+        autosave.lastSavedAt = null;
+        autosave.errorShown = false;
+      }
+      return cleared;
+    }
+    const bridge = autosaveBridge();
+    if (!bridge) return { ok: false, error: 'AUTOSAVE_UNAVAILABLE' };
+    const pending = bridge.write(session);
+    autosave.inFlight = pending;
+    try {
+      const result = await pending;
+      if (result && result.ok !== false) {
+        autosave.lastSavedAt = result.saved_at || new Date().toISOString();
+        autosave.errorShown = false;
+      } else if (!autosave.errorShown) {
+        autosave.errorShown = true;
+        const tooLarge = result && result.error === 'AUTOSAVE_TOO_LARGE';
+        showToast(tooLarge
+          ? '未保存内容过大，自动暂存已跳过；请先保存为项目。'
+          : '自动暂存失败，请及时保存项目。', 'error');
+      }
+      return result || { ok: false, error: 'AUTOSAVE_FAILED' };
+    } catch (err) {
+      const detail = (err && err.message) || String(err);
+      if (!autosave.errorShown) {
+        autosave.errorShown = true;
+        showToast('自动暂存失败，请及时保存项目。', 'error');
+      }
+      return { ok: false, error: 'AUTOSAVE_FAILED', detail };
+    } finally {
+      if (autosave.inFlight === pending) autosave.inFlight = null;
+    }
+  }
+
+  function scheduleAutosave(delay) {
+    if (!autosave.enabled || autosave.suspended) return;
+    const dirtyCount = autosaveDirtyDocs().length;
+    const now = Date.now();
+    if (!autosave.firstPendingAt) autosave.firstPendingAt = now;
+    autosaveUpdateDirtyState();
+    if (autosave.timer) clearTimeout(autosave.timer);
+    const maxWait = Math.max(0, 10000 - (now - autosave.firstPendingAt));
+    const wait = delay == null ? (dirtyCount ? Math.min(900, maxWait) : 0) : Math.max(0, Number(delay) || 0);
+    autosave.timer = setTimeout(() => {
+      autosave.timer = 0;
+      flushAutosave().catch(() => { /* Errors are surfaced by flushAutosave. */ });
+    }, wait);
+  }
+
+  function renderRecoveryDialog(session) {
+    const when = new Date(session.saved_at);
+    const timeLabel = Number.isFinite(when.getTime())
+      ? when.toLocaleString('zh-CN', { hour12: false })
+      : '未知时间';
+    if (dom.recoverySummary) {
+      dom.recoverySummary.textContent = '发现上次会话中 ' + session.docs.length + ' 个未保存的文档（自动暂存于 ' + timeLabel + '）。';
+    }
+    if (dom.recoveryList) {
+      dom.recoveryList.innerHTML = session.docs.map((doc) => {
+        const target = doc.file_path ? ('<span class="muted">' + esc(doc.file_path) + '</span>') : '<span class="muted">尚未保存为项目</span>';
+        return '<li><strong>' + esc(doc.name) + '</strong>' + target + '</li>';
+      }).join('');
+    }
+    openModal('dialog-recovery');
+  }
+
+  async function restoreAutosaveSession() {
+    const session = autosave.pendingSession;
+    if (!session || autosave.restoring) return;
+    autosave.restoring = true;
+    const prepared = [];
+    let failed = 0;
+    try {
+      for (const saved of session.docs) {
+        try {
+          const doc = await openProject(saved.project, saved.file_path || null, saved.name, { silent: true, recovered: true, deferAdd: true });
+          if (doc) prepared.push(doc);
+          else failed++;
+        } catch (_) {
+          failed++;
+        }
+      }
+      if (failed || prepared.length !== session.docs.length) {
+        autosave.pendingSession = session;
+        autosave.suspended = true;
+        renderRecoveryDialog(session);
+        showToast('自动恢复失败：' + (failed || session.docs.length - prepared.length) + ' 个文档无法读取；暂存已保留，可重试或丢弃。', 'error');
+        return;
+      }
+      closeModal(true);
+      autosave.pendingSession = null;
+      if (state.docs.every((doc) => !doc.dirty && !doc.filePath)) {
+        state.docs = [];
+        state.activeDocId = null;
+      }
+      const restored = [];
+      for (const doc of prepared) {
+        addDoc(doc);
+        restored.push(doc);
+      }
+      autosave.suspended = false;
+      const activeIndex = Math.max(0, Math.min(restored.length - 1, Number(session.active_index) || 0));
+      activateDoc(restored[activeIndex].id);
+      autosaveUpdateDirtyState();
+      scheduleAutosave(0);
+      showToast('已恢复 ' + restored.length + ' 个未保存文档');
+    } finally {
+      autosave.restoring = false;
+    }
+  }
+
+  async function discardAutosaveSession() {
+    if (autosave.restoring) return;
+    const cleared = await autosaveClear();
+    if (!cleared || cleared.ok === false) {
+      showToast('无法丢弃自动暂存：' + ((cleared && cleared.error) || '未知错误'), 'error');
+      return;
+    }
+    closeModal(true);
+    autosave.pendingSession = null;
+    autosave.suspended = false;
+    autosaveUpdateDirtyState();
+    showToast('已丢弃自动恢复内容。');
+  }
+
+  async function autosaveInit() {
+    const bridge = autosaveBridge();
+    if (!bridge) {
+      autosave.enabled = false;
+      autosave.suspended = false;
+      return;
+    }
+    autosave.suspended = true;
+    let loaded;
+    try {
+      loaded = await bridge.load();
+    } catch (err) {
+      autosave.enabled = false;
+      autosave.suspended = false;
+      return;
+    }
+    if (!loaded || loaded.enabled === false) {
+      autosave.enabled = false;
+      autosave.suspended = false;
+      return;
+    }
+    autosave.enabled = true;
+    if (loaded.ok === false) {
+      autosave.suspended = false;
+      if (loaded.corrupt) showToast('自动暂存文件已损坏，已忽略。', 'warn');
+      return;
+    }
+    if (loaded.session && Array.isArray(loaded.session.docs) && loaded.session.docs.length) {
+      autosave.pendingSession = loaded.session;
+      renderRecoveryDialog(loaded.session);
+      autosave.suspended = true;
+      return;
+    }
+    autosave.suspended = false;
+    if (autosaveDirtyDocs().length) scheduleAutosave(0);
   }
 
   async function exportImage(format) {
@@ -2657,6 +3046,10 @@
   }
 
   function dispatchCommand(cmd, payload) {
+    if (state.modal === 'dialog-recovery') {
+      showToast('请先恢复或丢弃自动暂存内容。', 'warn');
+      return;
+    }
     const now = performance.now();
     if (DEDUPE_COMMANDS.has(cmd) && state.lastCommand === cmd && now - state.lastCommandTime < 90) return;
     state.lastCommand = cmd;
@@ -2680,7 +3073,7 @@
       case 'save-project-as': saveProject(true); break;
       case 'export-png': exportImage('png'); break;
       case 'export-jpg': exportImage('jpeg'); break;
-      case 'close-document': if (state.activeDocId) closeDoc(state.activeDocId); break;
+      case 'close-document': if (state.activeDocId) requestCloseDoc(state.activeDocId); break;
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'select-all': selectAll(); break;
@@ -3507,6 +3900,20 @@
     document.addEventListener('click', (e) => {
       const mcpTabEl = e.target.closest('[data-mcp-tab]');
       if (mcpTabEl) { state.mcpTab = mcpTabEl.dataset.mcpTab; renderMcpDialog(state.mcpTab); return; }
+      const recoveryEl = e.target.closest('[data-recovery-action]');
+      if (recoveryEl) {
+        if (recoveryEl.dataset.recoveryAction === 'restore') {
+          restoreAutosaveSession().catch(() => showToast('自动恢复失败，请重新打开项目。', 'error'));
+        } else if (recoveryEl.dataset.recoveryAction === 'discard') {
+          discardAutosaveSession().catch(() => showToast('无法清除自动暂存。', 'warn'));
+        }
+        return;
+      }
+      const unsavedEl = e.target.closest('[data-unsaved-action]');
+      if (unsavedEl) {
+        handleUnsavedCloseAction(unsavedEl.dataset.unsavedAction).catch(() => showToast('关闭文档失败，请稍后重试。', 'error'));
+        return;
+      }
       const closeEl = e.target.closest('[data-close]');
       if (closeEl) { closeModal(); return; }
       const cmdEl = e.target.closest('[data-command]');
@@ -3520,7 +3927,7 @@
         const action = actEl.dataset.action;
         if (action === 'close-tab') {
           const tab = actEl.closest('.doc-tab');
-          if (tab) closeDoc(tab.dataset.docId);
+          if (tab) requestCloseDoc(tab.dataset.docId);
         } else if (action === 'prompt-edit') togglePopover('prompt');
         else if (action === 'remove-bg') dispatchCommand('remove-bg');
         else if (action === 'adjust-colors') dispatchCommand('adjust-colors');
@@ -3635,7 +4042,7 @@
       if (closeBtn) {
         e.stopPropagation();
         const tab = closeBtn.closest('.doc-tab');
-        if (tab) closeDoc(tab.dataset.docId);
+        if (tab) requestCloseDoc(tab.dataset.docId);
         return;
       }
       const tab = e.target.closest('.doc-tab');
@@ -3644,7 +4051,7 @@
     dom.tabsList.addEventListener('auxclick', (e) => {
       if (e.button !== 1) return;
       const tab = e.target.closest('.doc-tab');
-      if (tab) { e.preventDefault(); closeDoc(tab.dataset.docId); }
+      if (tab) { e.preventDefault(); requestCloseDoc(tab.dataset.docId); }
     });
 
     // Colors
@@ -6798,6 +7205,7 @@
       };
       doc.comments = Array.isArray(doc.comments) ? doc.comments : [];
       doc.comments.push(comment);
+      markDocMetaDirty(doc);
       return { ok: true, comment: { ...comment }, count: doc.comments.length };
     },
 
@@ -6812,6 +7220,7 @@
       if (reply) comment.replies = (comment.replies || []).concat([{ author: 'agent', text: reply.slice(0, 2000), created_at: new Date().toISOString() }]);
       comment.resolved = true;
       comment.resolved_at = new Date().toISOString();
+      markDocMetaDirty(doc);
       return { ok: true, comment: { ...comment } };
     },
 
@@ -8496,6 +8905,7 @@
       refreshAll();
     }
     renderOptions();
+    await autosaveInit();
 
     // Let the first composited frame settle, then announce readiness for --screenshot.
     requestAnimationFrame(() => {
@@ -8504,6 +8914,17 @@
     });
     setTimeout(() => { window.__photoStudioReady = true; }, 120);
   }
+
+  window.PhotoStudioAutosave = {
+    flush: () => flushAutosave(),
+    reload: () => autosaveInit(),
+    state: () => ({
+      enabled: autosave.enabled,
+      suspended: autosave.suspended,
+      pending: Boolean(autosave.pendingSession),
+      last_saved_at: autosave.lastSavedAt
+    })
+  };
 
   /* Debug / automation hooks (used by the local self-test and screenshot checks). */
   window.PhotoStudioDebug = {
@@ -8523,6 +8944,7 @@
     openProject,
     openImageDataUrl,
     serializeProject,
+    saveProject,
     applyAdjust,
     openAdjustDialog,
     applyOption,
@@ -8544,6 +8966,10 @@
     renderLayers,
     renderProperties,
     updateStatus,
+    requestCloseDoc,
+    flushAutosave,
+    autosave,
+    aiRunTool,
     aiAfterToolChange,
     aiResolveLayer,
     openModal,
@@ -9903,7 +10329,8 @@
       history: doc.history.slice(),
       historyIndex: doc.historyIndex,
       savedEntry: doc.savedEntry,
-      dirty: doc.dirty
+      dirty: doc.dirty,
+      metaDirty: doc.metaDirty
     };
     const snapshots = new Map();
     let snapshotSequence = 0;
@@ -9913,6 +10340,7 @@
       doc.historyIndex = entry.historyIndex;
       doc.savedEntry = entry.savedEntry;
       doc.dirty = entry.dirty;
+      doc.metaDirty = entry.metaDirty;
       renderCanvas();
       renderLayers();
       renderHistory();
@@ -9936,6 +10364,7 @@
           historyIndex: doc.historyIndex,
           savedEntry: doc.savedEntry,
           dirty: doc.dirty,
+          metaDirty: doc.metaDirty,
           label
         });
         return { id };
@@ -10129,8 +10558,10 @@
     if (!doc) return { ok: false, error: '没有打开的文档。' };
     if (payload && payload.path) doc.filePath = String(payload.path);
     doc.savedEntry = doc.history[doc.historyIndex].snapshot;
+    doc.metaDirty = false;
     doc.dirty = false;
     renderTabs();
+    scheduleAutosave();
     return { ok: true, file_path: doc.filePath };
   }
 

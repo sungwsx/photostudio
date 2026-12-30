@@ -748,6 +748,12 @@ input[type="checkbox"] { width: 13px; height: 13px; margin: 0; accent-color: var
 .btn.small { height: 30px; padding: 0 12px; font-size: 11.5px; }
 
 .new-dialog { width: min(604px, calc(100vw - 32px)); }
+.recovery-list {
+  margin: 0; padding: 8px 12px 8px 28px; max-height: 190px; overflow: auto;
+  background: #282828; border: 1px solid #474747; border-radius: 6px; color: #d8d8d8;
+}
+.recovery-list li { margin: 5px 0; overflow-wrap: anywhere; }
+.recovery-list .muted { margin-left: 6px; color: #9a9a9a; font-size: 11px; }
 .new-grid { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 18px; }
 .new-fields { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }

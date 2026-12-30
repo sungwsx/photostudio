@@ -39,6 +39,7 @@ jobs:
           node tests/test-privacy-audit.mjs
           node tests/test-catalog.mjs
           node tests/test-runtime-state.mjs
+          node tests/test-autosave.mjs
           node tests/test-p1.mjs
           node tests/test-interop.mjs
           node tests/test-mcp-p2.mjs
@@ -96,3 +97,5 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_workspace_tutorials.mjs
       - name: Interface styles UI E2E (25 checks)
         run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_modes.mjs
+      - name: Autosave and recovery UI E2E (21 checks)
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node tests/e2e_ui_autosave.mjs

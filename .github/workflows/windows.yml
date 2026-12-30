@@ -34,10 +34,7 @@ jobs:
       - name: Pure-Node unit tests
         run: |
           set -e
-          for t in test-platform test-compliance test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
-          for t in test-platform test-generation-tasks test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
-          for t in test-platform test-annotation-v2 test-privacy-audit test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
-          for t in test-platform test-catalog test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
+          for t in test-platform test-runtime-state test-autosave test-compliance test-generation-tasks test-annotation-v2 test-privacy-audit test-catalog test-p1 test-interop test-mcp-p2 test-mcp-http test-psd test-best-photo test-filters test-updater test-tutorials test-ai-reasoning; do
             echo "== $t"
             node "tests/$t.mjs"
           done
@@ -140,6 +137,8 @@ jobs:
         run: node tests/e2e_ui_workspace_tutorials.mjs
       - name: UI E2E — updater dialog
         run: node tests/e2e_ui_updater.mjs
+      - name: UI E2E — autosave, recovery and close guards
+        run: node tests/e2e_ui_autosave.mjs
       - name: Upload UI results
         if: always()
         uses: actions/upload-artifact@v4

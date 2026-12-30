@@ -1,0 +1,113 @@
+{
+  "at": "2026-12-30T11:48:58.962Z",
+  "passed": 21,
+  "failed": 0,
+  "total": 21,
+  "checks": [
+    {
+      "name": "autosave bridge and state initialize in interactive mode",
+      "ok": true,
+      "detail": "{\"bridge\":true,\"state\":{\"enabled\":true,\"suspended\":false,\"pending\":false,\"last_saved_at\":null},\"docs\":1,\"dirty\":false}"
+    },
+    {
+      "name": "a clean launch does not create an autosave file",
+      "ok": true,
+      "detail": "{\"bridge\":true,\"state\":{\"enabled\":true,\"suspended\":false,\"pending\":false,\"last_saved_at\":null},\"docs\":1,\"dirty\":false}"
+    },
+    {
+      "name": "a second interactive instance exits and leaves the session owner untouched",
+      "ok": true,
+      "detail": "{\"second\":{\"code\":0,\"signal\":null},\"firstStillAlive\":{\"ready\":true,\"docs\":1}}"
+    },
+    {
+      "name": "a comment-only change marks the document dirty and is autosaved",
+      "ok": true,
+      "detail": "[{\"id\":\"comment_mya2ne1a_bxesk\",\"layer_id\":null,\"x\":null,\"y\":null,\"text\":\"自动暂存评论\",\"author\":\"user\",\"created_at\":\"2026-12-30T11:48:41.806Z\",\"resolved\":false,\"replies\":[]}]"
+    },
+    {
+      "name": "a dirty edit is written atomically to the isolated userData autosave file",
+      "ok": true,
+      "detail": "{\"saved\":{\"schema_version\":1,\"saved_at\":\"2026-12-30T11:48:44.302Z\",\"app_version\":\"1.5.0\",\"active_index\":0,\"docs\":[{\"name\":\"星云演示\",\"file_path\":null,\"dirty\":true,\"project\":{\"format\":\"pstudio\",\"version\":1,\"app\":\"PhotoStudio\",\"name\":\"星云演示\",\"width\":1600,\"height\":1000,\"resolution\":300,\"activeLayerId\":\"layer_4\",\"nameCounters\":{},\"psdStructure\":null,\"psdFidelityReport\":null,\"candidates\":[],\"comments\":[{\"id\":\"comment_mya2ne1a_bxesk\",\"layer_id\":null,\"x\":null,\"y\":null,\"text\":\"自动暂存评论\",\"author\":\"user\",\"created_at\":\"2026-12-30T11:48:41.806Z\",\"resolved\":false,\"replies\":[]}],\"groups\":[{\"id\":\"group-autosave-e2e"
+    },
+    {
+      "name": "closing after autosave leaves the recovery file in place",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "next launch presents the recovery dialog with document summary",
+      "ok": true,
+      "detail": "{\"state\":{\"enabled\":true,\"suspended\":true,\"pending\":true,\"last_saved_at\":null},\"summary\":\"发现上次会话中 1 个未保存的文档（自动暂存于 2026/12/30 19:48:44）。\",\"list\":[\"星云演示尚未保存为项目\"],\"restoreLabel\":\"恢复全部\",\"discardLabel\":\"丢弃\"}"
+    },
+    {
+      "name": "the recovery dialog blocks native/menu commands from opening another modal",
+      "ok": true,
+      "detail": "{\"modal\":\"dialog-recovery\",\"newHidden\":true}"
+    },
+    {
+      "name": "restore recreates the dirty document, layers and recovery marker",
+      "ok": true,
+      "detail": "{\"state\":{\"enabled\":true,\"suspended\":false,\"pending\":false,\"last_saved_at\":null},\"doc\":{\"name\":\"星云演示\",\"dirty\":true,\"layers\":3,\"historyLabel\":\"恢复自动暂存\",\"historyLength\":1},\"modal\":null}"
+    },
+    {
+      "name": "restore preserves masks, adjustment layers, groups, metadata, selection and comments",
+      "ok": true,
+      "detail": "{\"mask\":true,\"maskWidth\":1600,\"groupId\":\"group-autosave-e2e\",\"groups\":[{\"id\":\"group-autosave-e2e\",\"name\":\"恢复组\",\"visible\":true,\"collapsed\":false}],\"meta\":{\"source\":\"autosave-e2e\",\"nested\":{\"step\":7}},\"adjustment\":{\"type\":\"brightness-contrast\",\"params\":{\"brightness\":-37,\"contrast\":12}},\"selection\":true,\"selectionKind\":\"rect\",\"comments\":[\"自动暂存评论\"]}"
+    },
+    {
+      "name": "closing a dirty tab opens the save/discard/cancel guard",
+      "ok": true,
+      "detail": "{\"name\":\"星云演示\",\"note\":\"保存会创建一个新的 .pstudio 项目；放弃更改会关闭该标签页。\",\"actions\":[\"cancel\",\"discard\",\"save\"]}"
+    },
+    {
+      "name": "cancel keeps the dirty document open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "discarding the only dirty tab clears the autosave recovery file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clean shutdown opens no recovery dialog",
+      "ok": true,
+      "detail": "{\"modal\":null,\"docs\":1,\"pending\":false}"
+    },
+    {
+      "name": "closing the window with dirty work shows the native exit guard",
+      "ok": true,
+      "detail": "{\"count\":1,\"windows\":1,\"args\":[\"object\",\"有未保存的更改\"]}"
+    },
+    {
+      "name": "cancelling the native guard does not flush or close the window",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "confirming a real app.quit flushes autosave and exits the process",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the exit-guard autosave is offered for recovery on the next launch",
+      "ok": true,
+      "detail": "{\"pending\":true,\"summary\":\"发现上次会话中 1 个未保存的文档（自动暂存于 2026/12/30 19:48:51）。\"}"
+    },
+    {
+      "name": "save-and-close writes a valid project and clears the recovery file",
+      "ok": true,
+      "detail": "{\"format\":\"pstudio\",\"layers\":3}"
+    },
+    {
+      "name": "a clean exit clears a stale recovery file before the next launch",
+      "ok": true,
+      "detail": "{\"staleClearedOnExit\":true,\"cleanExitState\":{\"modal\":null,\"pending\":false,\"docs\":1}}"
+    },
+    {
+      "name": "a partially unreadable recovery session restores nothing and preserves the full file",
+      "ok": true,
+      "detail": "{\"modal\":\"dialog-recovery\",\"pending\":true,\"docs\":1,\"restoring\":false,\"toast\":\"自动恢复失败：1 个文档无法读取；暂存已保留，可重试或丢弃。\"}"
+    }
+  ]
+}
