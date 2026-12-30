@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "passed": 82,
+  "passed": 89,
   "failed": 0,
-  "total": 82,
+  "total": 89,
   "filters": [
     {
       "id": "vintage",
@@ -738,6 +738,41 @@
     },
     {
       "name": "clearLuts empties the imported library only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lutSlug keeps long names distinct (readable prefix + hash, at most 40 chars)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registerLutStub lists metadata without loading pixel data",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "applying a metadata-only LUT without a loader throws a clear error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "setLutLoader hydrates a stub on first use and caches the parsed data",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a hydrated LUT does not call the loader again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registerLutStub keeps an already-loaded LUT",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unregisterLut removes a stub and setLutLoader(null) disables loading",
       "ok": true,
       "detail": ""
     }

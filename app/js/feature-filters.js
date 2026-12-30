@@ -45,22 +45,42 @@
   /* Imported .cube LUT library (userData/luts via preload IPC)          */
   /* ------------------------------------------------------------------ */
 
-  function applyLibrary(luts) {
+  // The library list is metadata only (id / name / type / size); .cube text is read one LUT at a
+  // time — asynchronously when the gallery opens, or through the sync loader on first use
+  // (e.g. a filter adjustment layer referencing "lut:<slug>" while composing a restored document).
+  function applyLibraryMeta(luts) {
     if (!Array.isArray(luts)) return;
-    F.clearLuts();
+    const ids = new Set();
     for (const lut of luts) {
-      try { F.registerLut({ id: lut.id, name: lut.name, cube: lut.text }); } catch (_) { /* skip malformed */ }
+      try { ids.add(F.registerLutStub(lut).id); } catch (_) { /* skip malformed */ }
+    }
+    for (const existing of F.listLuts()) {
+      if (!ids.has(existing.id)) F.unregisterLut(existing.id);
     }
   }
 
-  // Loaded synchronously at startup so filter adjustment layers that reference "lut:<slug>"
-  // render correctly on the very first paint.
+  function installLutLoader() {
+    try {
+      if (typeof F.setLutLoader !== 'function') return;
+      F.setLutLoader((id) => {
+        try {
+          const bridge = window.photoStudio;
+          if (!bridge || typeof bridge.lutsReadSync !== 'function') return null;
+          const res = bridge.lutsReadSync({ id });
+          if (res && res.ok && res.lut && typeof res.lut.text === 'string') return res.lut.text;
+        } catch (_) { /* ignore */ }
+        return null;
+      });
+    } catch (_) { /* ignore */ }
+  }
+
   function loadLibrarySync() {
+    installLutLoader();
     try {
       const bridge = window.photoStudio;
       if (!bridge || typeof bridge.lutsListSync !== 'function') return;
       const res = bridge.lutsListSync();
-      if (res && res.ok) applyLibrary(res.luts);
+      if (res && res.ok) applyLibraryMeta(res.luts);
     } catch (_) { /* library unavailable (e.g. plain browser) */ }
   }
 
@@ -69,7 +89,20 @@
       const bridge = window.photoStudio;
       if (!bridge || typeof bridge.lutsList !== 'function') return false;
       const res = await bridge.lutsList();
-      if (res && res.ok) { applyLibrary(res.luts); return true; }
+      if (!res || !res.ok) return false;
+      applyLibraryMeta(res.luts);
+      if (typeof bridge.lutsRead === 'function') {
+        const missing = F.listLuts().filter((l) => !F.isLutLoaded(l.id));
+        await Promise.all(missing.map(async (meta) => {
+          try {
+            const one = await bridge.lutsRead({ id: meta.id });
+            if (one && one.ok && one.lut && typeof one.lut.text === 'string') {
+              F.registerLut({ id: one.lut.id || meta.id, name: one.lut.name || meta.name, cube: one.lut.text });
+            }
+          } catch (_) { /* keep the metadata stub */ }
+        }));
+      }
+      return true;
     } catch (_) { /* ignore */ }
     return false;
   }
@@ -100,8 +133,10 @@
     bctx.drawImage(comp, Math.round((sw - THUMB_W) / 2), Math.round((sh - THUMB_H) / 2), THUMB_W, THUMB_H, 0, 0, THUMB_W, THUMB_H);
     const thumbs = new Map();
     for (const f of F.list()) {
-      const c = F.applyToCanvas(base, f.id, f.default_intensity);
-      thumbs.set(f.id, c.toDataURL('image/jpeg', 0.86));
+      try {
+        const c = F.applyToCanvas(base, f.id, f.default_intensity);
+        thumbs.set(f.id, c.toDataURL('image/jpeg', 0.86));
+      } catch (_) { /* unreadable LUT etc. — card renders without a thumbnail */ }
     }
     return thumbs;
   }
@@ -360,9 +395,14 @@
       D.showToast('调整图层没有像素可应用滤镜 — 可勾选“创建为滤镜图层”。', 'warn');
       return;
     }
-    for (const layer of targets) {
-      layer.canvas = F.applyToCanvas(layer.canvas, ui.filterId, intensity);
+    let outputs;
+    try {
+      outputs = targets.map((layer) => F.applyToCanvas(layer.canvas, ui.filterId, intensity));
+    } catch (err) {
+      D.showToast('应用滤镜失败：' + (err && err.message ? err.message : String(err)), 'warn');
+      return;
     }
+    targets.forEach((layer, i) => { layer.canvas = outputs[i]; });
     ui.applied = true;
     D.closeModal();
     D.pushHistory('滤镜 · ' + def.name);
@@ -464,6 +504,22 @@
     };
   }
 
+  // Options that can be rejected before doing any work (used by the lut_path path so a failing
+  // call never persists a new import).
+  function validateApplyOptions(args) {
+    if (args.intensity !== undefined && args.intensity !== null && args.intensity !== '') {
+      const n = Number(args.intensity);
+      if (!Number.isFinite(n)) return { ok: false, error: 'intensity 必须是 0..100 的数字（收到 ' + JSON.stringify(args.intensity) + '）。' };
+      if (Math.round(clamp(n, 0, 100)) <= 0) return { ok: false, error: 'intensity 为 0 不会产生任何变化。未应用。' };
+    }
+    if (args.as_layer !== undefined && args.as_layer !== null && args.as_layer !== '') {
+      if (typeof args.as_layer !== 'boolean' && args.as_layer !== 'true' && args.as_layer !== 'false') {
+        return { ok: false, error: 'as_layer 必须是 true 或 false。' };
+      }
+    }
+    return { ok: true };
+  }
+
   function applyTool(doc, args) {
     args = args || {};
     if (!doc) return { ok: false, error: '没有打开的文档。' };
@@ -474,14 +530,25 @@
       if (!bridge || typeof bridge.lutsImport !== 'function') {
         return { ok: false, error: '当前环境不支持导入 .cube LUT（lut_path）。' };
       }
+      const pre = validateApplyOptions(args);
+      if (!pre.ok) return pre;
       return Promise.resolve(bridge.lutsImport({ path: lutPath })).then((res) => {
         if (!res || !res.ok) return { ok: false, error: (res && res.error) || ('导入 LUT 失败：' + lutPath) };
         let info;
         try { info = F.registerLut({ id: res.lut.id, name: res.lut.name, cube: res.lut.text }); } catch (err) {
           return { ok: false, error: '无效的 .cube LUT：' + (err && err.message ? err.message : String(err)) };
         }
-        const out = applyTool(doc, Object.assign({}, args, { filter: info.id, lut_path: undefined }));
-        if (out && out.ok) { out.lut_path = lutPath; out.lut_id = info.id; out.imported = true; }
+        let out;
+        try { out = applyTool(doc, Object.assign({}, args, { filter: info.id, lut_path: undefined })); }
+        catch (err) { out = { ok: false, error: (err && err.message) || String(err) }; }
+        if (out && out.ok) { out.lut_path = lutPath; out.lut_id = info.id; out.imported = true; return out; }
+        // Applying failed after the import: roll the new library entry back (never remove one that already existed).
+        if (res.existed === false) {
+          F.unregisterLut(info.id);
+          if (bridge && typeof bridge.lutsRemove === 'function') {
+            return Promise.resolve(bridge.lutsRemove({ id: info.id })).catch(() => null).then(() => out);
+          }
+        }
         return out;
       }).catch((err) => ({ ok: false, error: '导入 LUT 失败：' + (err && err.message ? err.message : String(err)) }));
     }

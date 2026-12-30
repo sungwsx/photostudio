@@ -140,7 +140,7 @@ A recipe is a JSON array of `{tool, args}` steps plus optional multi-size `outpu
 | Selections | rectangle / ellipse / lasso, new/add/subtract/intersect, feather, anti-alias, invert, clear selected pixels, crop to selection |
 | Tools | move, marquee, lasso, crop, eyedropper, brush, eraser, bucket, text, rectangle/ellipse, hand, zoom |
 | Adjustments | brightness/contrast, hue/saturation, invert, desaturate, Gaussian blur, sharpen; active layer or all layers |
-| Filter gallery | 25 offline filters (classic / film / color / artistic / fx); 0–100 intensity; thumbnails + live preview; current layer / all layers / filter adjustment layer; `.cube` LUT import (1D / 3D, local library, removable); `photo_list_filters` / `photo_apply_filter` |
+| Filter gallery | 25 offline filters (classic / film / color / artistic / fx); 0–100 intensity; thumbnails + live preview; current layer / all layers / filter adjustment layer; `.cube` LUT import (1D / 3D, local library, max 64 LUTs / 128 MB total, removable); `photo_list_filters` / `photo_apply_filter` |
 | Text / shapes | editable text layers; rectangle / ellipse shape layers |
 | Files | open PNG/JPG/WebP; export PNG/JPG; save/open `.pstudio`; drag & drop |
 | History | up to 40 steps; click to jump; undo / redo; AI per-turn checkpoint |
@@ -214,8 +214,8 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **OCR unit** | **42 / 42** | real tesseract.js Chinese / English fixtures; corrupt / timeout recovery |
 | **PSD unit** | **134 / 134** | ag-psd round-trip: layers, blend modes, alpha, fidelity structure, groups and masks, bad input |
 | **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
-| **Filter unit** | **82 / 82** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases; `.cube` LUT parsing (1D / 3D, DOMAIN, bad input), trilinear interpolation, intensity blend, register / resolve / remove |
-| **Filter UI E2E** | **68 / 68** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools; LUT import / reject / remove, LUT tab + thumbnails, LUT adjustment layer + edit, AI / MCP `lut_path` |
+| **Filter unit** | **89 / 89** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases; `.cube` LUT parsing (1D / 3D, DOMAIN, bad input), trilinear interpolation, intensity blend, register / resolve / remove; long-name hash slugs, metadata-only stubs + on-demand loading (sync / async loader), clear error when data is not loaded |
+| **Filter UI E2E** | **77 / 77** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools; LUT import / reject / remove, LUT tab + thumbnails, LUT adjustment layer + edit, AI / MCP `lut_path`, metadata-only listing + on-demand read, LUT library safety (long-name collisions, same-slug disambiguation, symlink dir / index / file rejection, read-only remove failure, failed `lut_path` leaves no import) |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
 | **Best-photo UI E2E** | **43 / 43** | real Electron: multi-select upload, score cards, presets, style learning, blind calibration, face hints, HDR protection, issue → tutorial, one-click repair and comparison, delivery export, AI rank (fake Magpie), offline fallback, open as document, save copies |
 | **Updater unit** | **99 / 99** | plain Node + mock HTTP: semver, asset pick, checksum, proxy-aware fetch, Electron net.request adapter (redirects, streaming, response-body timeout/cancel), merged concurrent checks/downloads and check/download races, up to three retries with backoff, HTTPS redirect rejection, auto-download, idempotent install, spawn timeout, install-preparation failure recovery, discard of in-flight download on skip, skip version, staged install / helper scripts |
@@ -226,7 +226,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **Platform unit** | **84 / 84** | evidence bundles, permissions, tool catalog, observable batch tasks, privacy preview, path conflicts and byte guard |
 | **P1 intelligence unit** | **61 / 61** | selection 2.0, EXIF, offline face hints, HDR group protection, blind review, personal style, selection bridge, recipe 2.0, skill packs, learning loop, assertion deduplication, one-click-fix safety |
 | **Interop unit** | **89 / 89** | JPEG / PNG EXIF, GPS, XMP and IPTC container scans, stripping, sidecars, hardlink protection and metadata round-trips |
-| **MCP P2 unit** | **95 / 95** | permissions, tasks, recipes, path resolution, RAW / generation bridges, metadata and candidates |
+| **MCP P2 unit** | **98 / 98** | permissions, tasks, recipes, path resolution, RAW / generation bridges, metadata and candidates |
 | **Shared task / permission unit** | **35 / 35** | atomic persistence, task snapshots and controls, permission sync and fail-closed corrupt state |
 | **Autosave unit** | **16 / 16** | plain Node: atomic write / overwrite / `0600`, schema and project validation, 20-document and 256 MB read/write limits, 7-day expiry, corrupt-file quarantine, symlink refusal and clear |
 | **Autosave UI E2E** | **21 / 21** | real Electron: single-instance ownership, dirty / comment-only autosave, restart recovery with masks, adjustments, groups and selection, dirty-tab guard, native `app.quit` guard, clean-exit stale cleanup and all-or-nothing corrupt-session preservation |
@@ -241,8 +241,8 @@ node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
 node tests/test-mcp-http.mjs       # 13 (plain Node)
 node tests/test-ocr.mjs            # 42
-node tests/test-filters.mjs        # 82 (plain Node, filter engine + .cube LUTs)
-node tests/e2e_filters.mjs         # 68 (Playwright Electron, filter gallery + LUTs)
+node tests/test-filters.mjs        # 89 (plain Node, filter engine + .cube LUTs)
+node tests/e2e_filters.mjs         # 77 (Playwright Electron, filter gallery + LUTs)
 node tests/test-best-photo.mjs     # 44 (plain Node, scoring engine)
 node tests/e2e_best_photo.mjs      # 43 (Playwright Electron, best-photo UI)
 node tests/test-platform.mjs       # 84 (P0 platform)

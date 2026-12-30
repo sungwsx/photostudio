@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('photoStudio', {
   listTemplates: () => ipcRenderer.invoke('recipes:list'),
   lutsList: () => ipcRenderer.invoke('luts:list'),
   lutsListSync: () => ipcRenderer.sendSync('luts:list-sync'),
+  lutsRead: (payload) => ipcRenderer.invoke('luts:read', payload),
+  lutsReadSync: (payload) => ipcRenderer.sendSync('luts:read-sync', payload),
   lutsImport: (payload) => ipcRenderer.invoke('luts:import', payload),
   lutsRemove: (payload) => ipcRenderer.invoke('luts:remove', payload),
   aiConfig: () => ipcRenderer.invoke('ai:config'),

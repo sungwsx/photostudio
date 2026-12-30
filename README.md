@@ -169,7 +169,7 @@ cd app && npm run mcp
 | 选区 | 矩形 / 椭圆 / 套索；新建 / 添加 / 减去 / 交叉；羽化；抗锯齿；反选；清除选中像素；裁剪到选区 |
 | 工具 | 移动、选框、套索、裁剪、吸管、画笔、橡皮擦、油漆桶、文字、矩形/椭圆、抓手、缩放 |
 | 调整 | 亮度/对比度、色相/饱和度、反相、黑白、高斯模糊、锐化；当前图层 / 所有图层 |
-| 滤镜库 | 25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）；强度 0–100；缩略图 + 实时预览；当前图层 / 所有图层 / 滤镜调整图层；导入 `.cube` LUT（1D / 3D，本机滤镜库，可移除） |
+| 滤镜库 | 25 款离线滤镜（经典 / 胶片 / 色彩 / 艺术 / 特效）；强度 0–100；缩略图 + 实时预览；当前图层 / 所有图层 / 滤镜调整图层；导入 `.cube` LUT（1D / 3D，本机滤镜库，上限 64 个 / 合计 128 MB，可移除） |
 | 文字 / 形状 | 独立可编辑文字图层（字体、字号、粗斜体、颜色、对齐）；矩形 / 椭圆形状层 |
 | 文件 | PNG / JPG / WebP 打开；PNG / JPG 导出；`.pstudio` 项目保存 / 另存 / 打开；拖拽打开 |
 | 历史 | 最多 40 步；点击跳转；撤销 / 重做；AI 轮次 checkpoint「撤销本轮」 |
@@ -244,8 +244,8 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **OCR 单测** | **42 / 42** | tesseract.js 真实识别中文 / 英文 fixture；坏图 / 超时 / 恢复 |
 | **PSD 单测** | **134 / 134** | ag-psd 往返：图层、混合模式、alpha、保真结构、组与蒙版、异常输入 |
 | **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
-| **滤镜库单测** | **82 / 82** | `app/filters.js` 纯 Node：25 款滤镜、强度混合、确定性、alpha 保持、异常输入；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除 |
-| **滤镜库 UI E2E** | **68 / 68** | 真实 Electron：滤镜库对话框、卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前 / 所有图层 + 撤销、滤镜调整图层 + 编辑、AI + MCP 工具；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path` |
+| **滤镜库单测** | **89 / 89** | `app/filters.js` 纯 Node：25 款滤镜、强度混合、确定性、alpha 保持、异常输入；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除；长名称 hash slug、元数据桩 + 按需加载（同步 / 异步 loader）、未加载时报错 |
+| **滤镜库 UI E2E** | **77 / 77** | 真实 Electron：滤镜库对话框、卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前 / 所有图层 + 撤销、滤镜调整图层 + 编辑、AI + MCP 工具；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、元数据列表与按需读取、LUT 库安全（长名碰撞、同 slug 消歧、符号链接目录 / 索引 / 文件拒绝、只读目录移除失败、失败 `lut_path` 不留库） |
 | **选最佳照片单测** | **44 / 44** | `app/best-photo.js` 纯 Node：清晰 / 模糊、曝光、噪点、色彩、对比、构图、dHash 去重、AI 融合、30 张批量、异常输入 |
 | **选最佳照片 UI E2E** | **43 / 43** | 真实 Electron：多选上传、评分卡片、题材预设、记住取舍、盲评校准、逐脸提示、HDR 组保护、问题到教程、一键修与前后对比、交付导出、AI 精排（假 Magpie）、离线降级、打开为文档、另存副本 |
 | **自动更新单测** | **99 / 99** | 纯 Node + mock HTTP：semver、资产选择、校验和、代理感知 fetch、Electron net.request 适配器（重定向 / 流式响应 / 响应体超时 / 取消）、并发检查 / 下载合并与 check/download 竞争、最多 3 次指数退避、HTTPS 重定向拒绝、自动下载、安装幂等、spawn 超时、安装准备失败恢复、跳过期间在途下载丢弃、跳过版本、暂存安装 / 助手脚本 |
@@ -256,7 +256,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **平台单测** | **84 / 84** | 证据包、权限、工具目录、批量任务、隐私预览、冲突路径与字节保护 |
 | **P1 智能单测** | **61 / 61** | 选片 2.0、EXIF、离线逐脸提示、HDR 组保护、盲评、个人风格、选区桥、配方 2.0、技能包、学习闭环、断言去重、一键修安全边界 |
 | **互操作单测** | **89 / 89** | JPEG / PNG EXIF·GPS·XMP·IPTC 容器扫描、剥离、sidecar、硬链接防护与元数据往返 |
-| **MCP P2 单测** | **95 / 95** | 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
+| **MCP P2 单测** | **98 / 98** | 权限、任务、配方、路径解析、RAW / 生成桥接、元数据与候选流程 |
 | **共享任务 / 权限单测** | **35 / 35** | 原子持久化、任务快照与控制命令、权限同步、损坏状态 fail-closed |
 | **自动暂存单测** | **16 / 16** | 纯 Node：原子写入 / 覆盖 / `0600`、schema 与项目校验、20 文档与 256 MB 读写上限、7 天过期、损坏文件隔离、symlink 拒绝、清除 |
 | **自动暂存 UI E2E** | **21 / 21** | 真实 Electron：单实例保护、dirty / 仅评论暂存、重启恢复蒙版·调整层·组·选区、关闭标签保护、原生 `app.quit` 退出保护、干净退出清旧暂存、损坏会话全有或全无保留 |
@@ -272,8 +272,8 @@ node tests/e2e_mcp_http.mjs        # 8（真实 Electron --mcp-http）
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14（Playwright Electron）
 node tests/test-mcp-http.mjs       # 13（纯 Node）
-node tests/test-filters.mjs        # 82（纯 Node，滤镜引擎 + .cube LUT）
-node tests/e2e_filters.mjs         # 68（Playwright Electron，滤镜库 UI + LUT）
+node tests/test-filters.mjs        # 89（纯 Node，滤镜引擎 + .cube LUT）
+node tests/e2e_filters.mjs         # 77（Playwright Electron，滤镜库 UI + LUT）
 node tests/test-best-photo.mjs     # 44（纯 Node，评分引擎）
 node tests/e2e_best_photo.mjs      # 43（Playwright Electron，选最佳照片 UI）
 node tests/test-platform.mjs       # 84（P0 平台）

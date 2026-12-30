@@ -404,7 +404,8 @@
       const id = F && typeof F.resolve === 'function' ? F.resolve(params.filter != null ? params.filter : params.name) : null;
       if (!F || !id || typeof F.applyToCanvas !== 'function') return PS.cloneCanvas(src);
       const intensity = params.intensity == null ? 100 : Number(params.intensity);
-      return F.applyToCanvas(src, id, intensity);
+      // A LUT whose .cube file is missing/corrupt must never break rendering: fall back to no-op.
+      try { return F.applyToCanvas(src, id, intensity); } catch (_) { return PS.cloneCanvas(src); }
     }
     if (type === 'blur') {
       const r = Math.max(0, Number(params.radius) || 0);

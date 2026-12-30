@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-30T11:31:34.291Z",
-  "passed": 68,
+  "at": "2026-12-30T12:11:37.212Z",
+  "passed": 77,
   "failed": 0,
-  "total": 68,
+  "total": 77,
   "checks": [
     {
       "name": "filters module + UI are loaded with the app",
@@ -242,7 +242,7 @@
     {
       "name": "importLut saves a .cube file into the local library and registers it",
       "ok": true,
-      "detail": "{\"ok\":true,\"lut\":{\"id\":\"lut:e2e-warm\",\"name\":\"e2e-warm\",\"file\":\"e2e-warm.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2,\"text\":\"TITLE \\\"E2E Warm\\\"\\nLUT_3D_SIZE 2\\n0.08 0 0\\n0.98 0 0\\n0.08 0.9 0\\n0.98 0.9 0\\n0.08 0 0.7\\n0.98 0 0.7\\n0.08 0.9 0.7\\n0.98 0.9 0.7\\n\"}}"
+      "detail": "{\"ok\":true,\"existed\":false,\"lut\":{\"id\":\"lut:e2e-warm\",\"name\":\"e2e-warm\",\"file\":\"e2e-warm.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2,\"text\":\"TITLE \\\"E2E Warm\\\"\\nLUT_3D_SIZE 2\\n0.08 0 0\\n0.98 0 0\\n0.08 0.9 0\\n0.98 0.9 0\\n0.08 0 0.7\\n0.98 0 0.7\\n0.08 0.9 0.7\\n0.98 0.9 0.7\\n\"}}"
     },
     {
       "name": "gallery shows 26 cards, a LUT tab and the import button once a LUT is imported",
@@ -315,9 +315,9 @@
       "detail": "{\"ok\":true,\"filter\":\"lut:swap-e2e\",\"name\":\"swap-e2e\",\"intensity\":100,\"layer_ids\":[\"layer_3\"],\"layers\":[\"辉光\"],\"history\":\"AI: 滤镜 · swap-e2e\",\"notes\":[],\"lut_path\":\"<tmp>\",\"lut_id\":\"lut:swap-e2e\",\"importe"
     },
     {
-      "name": "LUT library persists on disk with names and reloads through refreshLibrary",
+      "name": "LUT library lists metadata only, reads one .cube on demand, and reloads through refreshLibrary",
       "ok": true,
-      "detail": "{\"syncOk\":true,\"syncIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"syncHasText\":true,\"asyncIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"afterIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"warmName\":\"e2e-warm\",\"count\":3}"
+      "detail": "{\"syncOk\":true,\"syncIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"syncNoText\":true,\"readSyncOk\":true,\"readAsyncOk\":true,\"readBadOk\":true,\"asyncIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"afterIds\":[\"lut:e2e-warm\",\"lut:invert-e2e\",\"lut:swap-e2e\"],\"warmName\":\"e2e-warm\",\"loaded\":true,\"count\":3}"
     },
     {
       "name": "removing the selected LUT deletes it from the library and refreshes the gallery",
@@ -328,6 +328,51 @@
       "name": "removing the last LUT restores the 25-filter gallery and hides the LUT tab",
       "ok": true,
       "detail": "{\"luts\":0,\"cards\":25,\"cats\":[\"全部\",\"经典\",\"胶片\",\"色彩\",\"艺术\",\"特效\"],\"category\":\"all\",\"selected\":null,\"removeHidden\":true,\"preview\":null}"
+    },
+    {
+      "name": "long LUT names sharing a 40-char prefix get distinct ids and files",
+      "ok": true,
+      "detail": "{\"a\":{\"ok\":true,\"existed\":false,\"lut\":{\"id\":\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"name\":\"Cine_2025_TealOrange_Grade_Camera_Version_A\",\"file\":\"cine-2025-tealorange-grade-camera-bxj40s.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2,\"text\":\"TITLE \\\"E2E Warm\\\"\\nLUT_3D_SIZE 2\\n0.08 0 0\\n0.98 0 0\\n0.08 0.9 0\\n0.98 0.9 0\\n0.08 0 0.7\\n0.98 0 0.7\\n0.08 0.9 0.7\\n0.98 0.9 0.7\\n\"}},\"bb\":{\"ok\":true,\"existed\""
+    },
+    {
+      "name": "names that normalize to the same slug do not overwrite each other, the same name still replaces",
+      "ok": true,
+      "detail": "{\"one\":{\"ok\":true,\"existed\":false,\"lut\":{\"id\":\"lut:slug-clash\",\"name\":\"Slug Clash\",\"file\":\"slug-clash.cube\",\"bytes\":119,\"type\":\"3d\",\"size\":2,\"text\":\"TITLE \\\"E2E Warm\\\"\\nLUT_3D_SIZE 2\\n0.08 0 0\\n0.98 0 0\\n0.08 0.9 0\\n0.98 0.9 0\\n0.08 0 0.7\\n0.98 0 0.7\\n0.08 0.9 0.7\\n0.98 0.9 0.7\\n\"}},\"two\":{\"ok\":true,\"existed\":false,\"lut\":{\"id\":\"lut:slug-clash-187omn\",\"name\":\"slug-clash\",\"file\":\"slug-clash-187omn.c"
+    },
+    {
+      "name": "a symlinked .cube entry is ignored, cannot be read, overwritten or removed",
+      "ok": true,
+      "detail": "{\"ids\":[\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"lut:slug-clash-187omn\",\"lut:slug-clash\"],\"read\":{\"ok\":false,\"error\":\"LUT 文件不是普通文件（拒绝符号链接）。\"},\"imp\":{\"ok\":false,\"error\":\"导入失败：目标 LUT 文件不是普通文件（拒绝符号链接）。\"},\"rm\":{\"ok\":false,\"error\":\"移除 LUT 失败：LUT 文件不是普通文件（拒绝符号链接）。\"}}"
+    },
+    {
+      "name": "a symlinked index.json is refused for writes and ignored for reads",
+      "ok": true,
+      "detail": "{\"imp\":{\"ok\":false,\"error\":\"导入失败：LUT 索引不是普通文件（拒绝符号链接）。\"},\"listed\":false}"
+    },
+    {
+      "name": "a symlinked LUT library directory is ignored and cannot be written through",
+      "ok": true,
+      "detail": "{\"list\":{\"ok\":true,\"luts\":[]},\"imp\":{\"ok\":false,\"error\":\"导入 LUT 失败：LUT 库目录不是普通目录（拒绝符号链接）。\"}}"
+    },
+    {
+      "name": "a metadata-only registry hydrates one LUT through the sync loader on first use",
+      "ok": true,
+      "detail": "{\"ids\":[\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"lut:slug-clash-187omn\",\"lut:slug-clash\"],\"loadedBefore\":false,\"loadedAfter\":true,\"out\":[29,18,21,255]}"
+    },
+    {
+      "name": "a failed LUT removal returns ok:false and keeps the LUT registered",
+      "ok": true,
+      "detail": "{\"res\":{\"ok\":false,\"error\":\"移除 LUT 失败：EACCES: permission denied, unlink '<tmp>'\"},\"luts\":[\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"lut:slug-clash-187omn\","
+    },
+    {
+      "name": "the same LUT can be removed once the library is writable again",
+      "ok": true,
+      "detail": "{\"res\":{\"ok\":true,\"id\":\"lut:ro-test\",\"removed\":true},\"luts\":[\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"lut:slug-clash-187omn\",\"lut:slug-clash\"]}"
+    },
+    {
+      "name": "a failing apply_filter with lut_path does not persist the import",
+      "ok": true,
+      "detail": "{\"zero\":{\"ok\":false,\"error\":\"intensity 为 0 不会产生任何变化。未应用。\"},\"badLayer\":{\"ok\":false,\"error\":\"as_layer 必须是 true 或 false。\"},\"luts\":[\"lut:cine-2025-tealorange-grade-camera-bxj40s\",\"lut:cine-2025-tealorange-grade-camera-bxj40t\",\"lut:slug-clash-187omn\",\"lut:slug-clash\"]}"
     },
     {
       "name": "document is back to the 2-layer baseline with no modal open",

@@ -447,6 +447,27 @@ check('unregisterLut on an unknown LUT returns null', F.unregisterLut('nope') ==
 F.clearLuts();
 check('clearLuts empties the imported library only', F.listLuts().length === 0 && F.list().length === all.length && F.get('vintage').name === '复古');
 
+// long names: readable prefix + hash so two long names never collapse into one slug
+const slugA = F.lutSlug('Cine_2025_TealOrange_Grade_Camera_Version_A');
+const slugB = F.lutSlug('Cine_2025_TealOrange_Grade_Camera_Version_B');
+check('lutSlug keeps long names distinct (readable prefix + hash, at most 40 chars)', slugA !== slugB && slugA.length <= 40 && slugB.length <= 40 && slugA.startsWith('cine-2025-tealorange-grade-camera-') && slugB.startsWith('cine-2025-tealorange-grade-camera-') && F.lutSlug(slugA) === slugA && F.lutSlug(slugB) === slugB && F.lutSlug('Identity 3D') === 'identity-3d', JSON.stringify({ slugA, slugB }));
+
+// metadata-only stubs + lazy loader
+const lazyInfo = F.registerLutStub({ id: 'lazy-e2e', name: 'Lazy E2E', type: '3d', size: 2 });
+check('registerLutStub lists metadata without loading pixel data', lazyInfo.id === 'lut:lazy-e2e' && lazyInfo.imported === true && lazyInfo.lut.type === '3d' && lazyInfo.lut.size === 2 && F.isLutLoaded('lut:lazy-e2e') === false && F.list().some((f) => f.id === 'lut:lazy-e2e'), JSON.stringify(lazyInfo));
+check('applying a metadata-only LUT without a loader throws a clear error', throwsRe(() => F.applyToImageData(solid(10, 20, 30), 'lut:lazy-e2e', 100), /LUT 数据不可用/));
+let loaderCalls = 0;
+F.setLutLoader((id) => { loaderCalls++; return id === 'lut:lazy-e2e' ? cube3d(2, (r, g, b) => [b, r, g]) : null; });
+const lazyOut = F.applyToImageData(solid(10, 20, 30), 'lut:lazy-e2e', 100);
+check('setLutLoader hydrates a stub on first use and caches the parsed data', loaderCalls === 1 && F.isLutLoaded('lut:lazy-e2e') === true && px(lazyOut, 1, 1)[0] === 30 && px(lazyOut, 1, 1)[1] === 10 && px(lazyOut, 1, 1)[2] === 20, JSON.stringify(px(lazyOut, 1, 1)));
+F.applyToImageData(solid(10, 20, 30), 'lut:lazy-e2e', 100);
+check('a hydrated LUT does not call the loader again', loaderCalls === 1);
+const stubAgain = F.registerLutStub({ id: 'lazy-e2e', name: 'Lazy E2E', type: '3d', size: 2 });
+check('registerLutStub keeps an already-loaded LUT', stubAgain.id === 'lut:lazy-e2e' && F.isLutLoaded('lut:lazy-e2e') === true);
+F.setLutLoader(null);
+F.unregisterLut('lazy-e2e');
+check('unregisterLut removes a stub and setLutLoader(null) disables loading', F.get('lut:lazy-e2e') === null && F.listLuts().length === 0);
+
 /* ------------------------------------------------------------------ */
 /* Summary                                                             */
 /* ------------------------------------------------------------------ */

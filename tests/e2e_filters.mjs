@@ -560,16 +560,24 @@ try {
   const lutPersist = await page.evaluate(async () => {
     const sync = window.photoStudio.lutsListSync();
     const asyncList = await window.photoStudio.lutsList();
+    const readSync = window.photoStudio.lutsReadSync({ id: 'lut:e2e-warm' });
+    const readAsync = await window.photoStudio.lutsRead({ id: 'lut:invert-e2e' });
+    const readBad = window.photoStudio.lutsReadSync({ id: 'lut:../etc/passwd' });
     await window.PhotoStudioFiltersUI.refreshLibrary();
     const F = window.PhotoStudioFilters;
     return {
-      syncOk: sync.ok === true, syncIds: sync.luts.map((l) => l.id).sort(), syncHasText: sync.luts.every((l) => typeof l.text === 'string' && /LUT_/.test(l.text)),
+      syncOk: sync.ok === true, syncIds: sync.luts.map((l) => l.id).sort(),
+      syncNoText: sync.luts.every((l) => !('text' in l) && typeof l.type === 'string' && typeof l.size === 'number' && typeof l.bytes === 'number'),
+      readSyncOk: readSync.ok === true && readSync.lut.id === 'lut:e2e-warm' && /LUT_3D_SIZE 2/.test(readSync.lut.text || ''),
+      readAsyncOk: readAsync.ok === true && readAsync.lut.id === 'lut:invert-e2e' && /LUT_1D_SIZE 2/.test(readAsync.lut.text || ''),
+      readBadOk: readBad.ok === false,
       asyncIds: asyncList.luts.map((l) => l.id).sort(),
       afterIds: F.listLuts().map((l) => l.id).sort(), warmName: F.get('lut:e2e-warm') && F.get('lut:e2e-warm').name,
+      loaded: F.isLutLoaded('lut:e2e-warm') && F.isLutLoaded('lut:invert-e2e') && F.isLutLoaded('lut:swap-e2e'),
       count: F.listLuts().length
     };
   });
-  check('LUT library persists on disk with names and reloads through refreshLibrary', lutPersist.syncOk && lutPersist.syncIds.join() === 'lut:e2e-warm,lut:invert-e2e,lut:swap-e2e' && lutPersist.syncHasText && lutPersist.asyncIds.join() === lutPersist.syncIds.join() && lutPersist.afterIds.join() === lutPersist.syncIds.join() && lutPersist.warmName === 'e2e-warm' && lutPersist.count === 3, JSON.stringify(lutPersist).slice(0, 300));
+  check('LUT library lists metadata only, reads one .cube on demand, and reloads through refreshLibrary', lutPersist.syncOk && lutPersist.syncIds.join() === 'lut:e2e-warm,lut:invert-e2e,lut:swap-e2e' && lutPersist.syncNoText && lutPersist.readSyncOk && lutPersist.readAsyncOk && lutPersist.readBadOk && lutPersist.asyncIds.join() === lutPersist.syncIds.join() && lutPersist.afterIds.join() === lutPersist.syncIds.join() && lutPersist.warmName === 'e2e-warm' && lutPersist.loaded && lutPersist.count === 3, JSON.stringify(lutPersist).slice(0, 400));
 
   // remove imported LUTs through the gallery UI
   await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('filter-gallery'));
@@ -611,6 +619,117 @@ try {
   await page.click('#dialog-filters .modal-foot [data-close]');
   await waitUntil(() => document.querySelector('#dialog-filters').hidden === true && window.PhotoStudioDebug.state.modal === null);
   await page.waitForTimeout(150);
+
+  // ---- 10c. LUT library safety: long names, symlinks, lazy loading, failed imports/removals ----
+  const victimDir = path.join(tempUserData, 'lut-victim');
+  fs.mkdirSync(victimDir, { recursive: true });
+  const victimCube = path.join(victimDir, 'victim.cube');
+  const victimText = 'TITLE "Victim"\nLUT_1D_SIZE 2\n0 0 0\n1 1 1\n';
+  fs.writeFileSync(victimCube, victimText);
+
+  const longA = 'Cine_2025_TealOrange_Grade_Camera_Version_A';
+  const longB = 'Cine_2025_TealOrange_Grade_Camera_Version_B';
+  const longImport = await page.evaluate(async ({ cube, longA, longB }) => {
+    const b = window.photoStudio;
+    const a = await b.lutsImport({ name: longA + '.cube', text: cube });
+    const bb = await b.lutsImport({ name: longB + '.cube', text: cube });
+    await window.PhotoStudioFiltersUI.refreshLibrary();
+    return { a, bb, list: window.PhotoStudioFilters.listLuts().map((l) => l.id) };
+  }, { cube: warmCube, longA, longB });
+  check('long LUT names sharing a 40-char prefix get distinct ids and files', longImport.a.ok === true && longImport.bb.ok === true && longImport.a.lut.id !== longImport.bb.lut.id && longImport.a.lut.file !== longImport.bb.lut.file && longImport.list.length === 2 && longImport.list.includes(longImport.a.lut.id) && longImport.list.includes(longImport.bb.lut.id) && fs.existsSync(path.join(lutsDir, longImport.a.lut.file)) && fs.existsSync(path.join(lutsDir, longImport.bb.lut.file)), JSON.stringify(longImport).slice(0, 400));
+
+  const slugClash = await page.evaluate(async (cube) => {
+    const b = window.photoStudio;
+    const one = await b.lutsImport({ name: 'Slug Clash.cube', text: cube });
+    const two = await b.lutsImport({ name: 'slug-clash.cube', text: cube });
+    const again = await b.lutsImport({ name: 'Slug Clash.cube', text: cube });
+    return { one, two, again };
+  }, warmCube);
+  check('names that normalize to the same slug do not overwrite each other, the same name still replaces', slugClash.one.ok === true && slugClash.two.ok === true && slugClash.again.ok === true && slugClash.one.existed === false && slugClash.two.existed === false && slugClash.again.existed === true && slugClash.one.lut.id === 'lut:slug-clash' && slugClash.two.lut.id !== slugClash.one.lut.id && slugClash.again.lut.id === slugClash.one.lut.id && fs.existsSync(path.join(lutsDir, slugClash.two.lut.file)), JSON.stringify(slugClash).slice(0, 400));
+
+  const symlinkPath = path.join(lutsDir, 'victim-link.cube');
+  fs.symlinkSync(victimCube, symlinkPath);
+  const symEntry = await page.evaluate(async () => {
+    const b = window.photoStudio;
+    const list = await b.lutsList();
+    const read = await b.lutsRead({ id: 'lut:victim-link' });
+    const imp = await b.lutsImport({ name: 'victim-link.cube', text: 'TITLE "X"\nLUT_1D_SIZE 2\n1 1 1\n0 0 0\n' });
+    const rm = await b.lutsRemove({ id: 'lut:victim-link' });
+    return { ids: list.luts.map((l) => l.id), read, imp, rm };
+  });
+  check('a symlinked .cube entry is ignored, cannot be read, overwritten or removed', !symEntry.ids.includes('lut:victim-link') && symEntry.read.ok === false && symEntry.imp.ok === false && symEntry.rm.ok === false && fs.readFileSync(victimCube, 'utf8') === victimText && fs.lstatSync(symlinkPath).isSymbolicLink(), JSON.stringify(symEntry).slice(0, 400));
+  fs.unlinkSync(symlinkPath);
+
+  const outsideIndex = path.join(victimDir, 'outside-index.json');
+  fs.writeFileSync(outsideIndex, '{"keep":true}');
+  fs.renameSync(path.join(lutsDir, 'index.json'), path.join(lutsDir, 'index.real.json'));
+  fs.symlinkSync(outsideIndex, path.join(lutsDir, 'index.json'));
+  const symMeta = await page.evaluate(async (cube) => {
+    const b = window.photoStudio;
+    const imp = await b.lutsImport({ name: 'meta-link-test.cube', text: cube });
+    const list = await b.lutsListSync();
+    return { imp, listed: list.luts.some((l) => l.id === 'lut:meta-link-test') };
+  }, warmCube);
+  check('a symlinked index.json is refused for writes and ignored for reads', symMeta.imp.ok === false && /符号链接/.test(symMeta.imp.error || '') && symMeta.listed === false && !fs.existsSync(path.join(lutsDir, 'meta-link-test.cube')) && fs.readFileSync(outsideIndex, 'utf8') === '{"keep":true}', JSON.stringify(symMeta).slice(0, 300));
+  fs.unlinkSync(path.join(lutsDir, 'index.json'));
+  fs.renameSync(path.join(lutsDir, 'index.real.json'), path.join(lutsDir, 'index.json'));
+  fs.unlinkSync(outsideIndex);
+
+  const realLutsDir = lutsDir + '.real';
+  fs.renameSync(lutsDir, realLutsDir);
+  fs.symlinkSync(victimDir, lutsDir);
+  const symDir = await page.evaluate(async (cube) => {
+    const b = window.photoStudio;
+    const list = await b.lutsListSync();
+    const imp = await b.lutsImport({ name: 'dir-link-test.cube', text: cube });
+    return { list, imp };
+  }, warmCube);
+  check('a symlinked LUT library directory is ignored and cannot be written through', symDir.list.ok === true && symDir.list.luts.length === 0 && symDir.imp.ok === false && /符号链接/.test(symDir.imp.error || '') && !fs.existsSync(path.join(victimDir, 'dir-link-test.cube')), JSON.stringify(symDir).slice(0, 300));
+  fs.unlinkSync(lutsDir);
+  fs.renameSync(realLutsDir, lutsDir);
+
+  const lazySync = await page.evaluate(() => {
+    const F = window.PhotoStudioFilters;
+    F.clearLuts(); // simulate a fresh renderer: metadata-only stubs, no .cube text loaded
+    const list = window.photoStudio.lutsListSync();
+    for (const lut of list.luts) F.registerLutStub(lut);
+    const loadedBefore = F.isLutLoaded('lut:slug-clash');
+    const out = F.applyToImageData({ data: new Uint8ClampedArray([10, 20, 30, 255]), width: 1, height: 1 }, 'lut:slug-clash', 100);
+    return { ids: F.listLuts().map((l) => l.id), loadedBefore, loadedAfter: F.isLutLoaded('lut:slug-clash'), out: Array.from(out.data) };
+  });
+  check('a metadata-only registry hydrates one LUT through the sync loader on first use', lazySync.ids.includes('lut:slug-clash') && lazySync.loadedBefore === false && lazySync.loadedAfter === true && lazySync.out[0] !== 10, JSON.stringify(lazySync).slice(0, 300));
+
+  if (process.platform !== 'win32') {
+    const roImport = await page.evaluate(async (cube) => {
+      await window.photoStudio.lutsImport({ name: 'ro-test.cube', text: cube });
+      await window.PhotoStudioFiltersUI.refreshLibrary();
+      window.PhotoStudioFiltersUI.selectFilter('lut:ro-test');
+      return window.PhotoStudioFilters.listLuts().map((l) => l.id);
+    }, warmCube);
+    fs.chmodSync(lutsDir, 0o555);
+    const roRemove = await page.evaluate(async () => {
+      const res = await window.PhotoStudioFiltersUI.removeSelectedLut();
+      return { res, luts: window.PhotoStudioFilters.listLuts().map((l) => l.id) };
+    });
+    fs.chmodSync(lutsDir, 0o755);
+    check('a failed LUT removal returns ok:false and keeps the LUT registered', roImport.includes('lut:ro-test') && roRemove.res.ok === false && /移除 LUT 失败/.test(roRemove.res.error || '') && roRemove.luts.includes('lut:ro-test') && fs.existsSync(path.join(lutsDir, 'ro-test.cube')), JSON.stringify(roRemove).slice(0, 300));
+    const roRemove2 = await page.evaluate(async () => {
+      window.PhotoStudioFiltersUI.selectFilter('lut:ro-test');
+      const res = await window.PhotoStudioFiltersUI.removeSelectedLut();
+      return { res, luts: window.PhotoStudioFilters.listLuts().map((l) => l.id) };
+    });
+    check('the same LUT can be removed once the library is writable again', roRemove2.res.ok === true && !roRemove2.luts.includes('lut:ro-test') && !fs.existsSync(path.join(lutsDir, 'ro-test.cube')), JSON.stringify(roRemove2).slice(0, 200));
+  }
+
+  const noPersistPath = path.join(lutInputsDir, 'nopersist-e2e.cube');
+  fs.writeFileSync(noPersistPath, invertCube);
+  const noPersist = await page.evaluate(async (p) => {
+    const D = window.PhotoStudioDebug;
+    const zero = await D.ai.runTool('apply_filter', { lut_path: p, intensity: 0 });
+    const badLayer = await D.ai.runTool('apply_filter', { lut_path: p, as_layer: 'maybe', intensity: 100 });
+    return { zero, badLayer, luts: window.PhotoStudioFilters.listLuts().map((l) => l.id) };
+  }, noPersistPath);
+  check('a failing apply_filter with lut_path does not persist the import', noPersist.zero.ok === false && /intensity 为 0/.test(noPersist.zero.error || '') && noPersist.badLayer.ok === false && /as_layer/.test(noPersist.badLayer.error || '') && !noPersist.luts.includes('lut:nopersist-e2e') && !fs.existsSync(path.join(lutsDir, 'nopersist-e2e.cube')), JSON.stringify(noPersist).slice(0, 300));
 
   // ---- 11. global health ----
   const finalState = await page.evaluate(() => { const D = window.PhotoStudioDebug; const doc = D.activeDoc(); return { count: doc.layers.length, compose: window.__composeHash(), modal: D.state.modal }; });

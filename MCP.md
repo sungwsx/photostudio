@@ -267,7 +267,7 @@ node tests/e2e_mcp.mjs
 
 HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/test-mcp-http.mjs`）**13 / 13**；批处理 CLI E2E（`tests/e2e_batch_cli.mjs`）**5 / 5**。P0/P1/P2 集成与状态测试：`node tests/test-platform.mjs`（84）、`node tests/test-runtime-state.mjs`（35）、`node tests/test-p1.mjs`（43）、`node tests/test-interop.mjs`（89）、`node tests/test-mcp-p2.mjs`（95）。1.3.1 的当前版本验证见 [docs/VERIFICATION-1.3.1.md](<docs/VERIFICATION-1.3.1.md>)；P0/P1/P2 实现与边界见 [docs/P0-P1-P2-IMPLEMENTATION.md](<docs/P0-P1-P2-IMPLEMENTATION.md>)；历史证据与产物见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)。
 
-滤镜库 E2E（`tests/e2e_filters.mjs`）**68 / 68**：滤镜库对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`；`.cube` LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、库持久化。纯 Node 滤镜单测（`tests/test-filters.mjs`）**82 / 82**：25 款滤镜的像素变化、强度 0 不变、确定性、alpha 保持、边界与跨进程确定性；`.cube` 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除。
+滤镜库 E2E（`tests/e2e_filters.mjs`）**77 / 77**：滤镜库对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`；`.cube` LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、元数据列表与按需读取、LUT 库安全（长名碰撞、同 slug 消歧、符号链接目录 / 索引 / 文件拒绝、只读目录移除失败、失败 `lut_path` 不留库）。纯 Node 滤镜单测（`tests/test-filters.mjs`）**89 / 89**：25 款滤镜的像素变化、强度 0 不变、确定性、alpha 保持、边界与跨进程确定性；`.cube` 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除、长名称 hash slug、元数据桩 + 按需加载 / 同步 loader、未加载时报错。
 
 产物：[review/mcp_preview_after.jpg](<review/mcp_preview_after.jpg>)、[review/mcp_export_after.png](<review/mcp_export_after.png>)、[review/mcp_preview_before.jpg](<review/mcp_preview_before.jpg>)。
 

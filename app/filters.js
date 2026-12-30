@@ -624,11 +624,15 @@
   }
 
   // Stable slug for a LUT id ("lut:<slug>"). ASCII letters/digits survive; other names get a short hash.
+  // Names longer than 40 characters keep a readable prefix plus a hash of the full name, so two
+  // long names that share the same prefix never collapse into one id (and never overwrite each other).
   function lutSlug(value) {
     const raw = String(value == null ? '' : value).trim().replace(/\.cube$/i, '');
-    let slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-    if (!slug) slug = 'lut-' + lutShortHash(raw || 'cube');
-    return slug;
+    const full = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!full) return 'lut-' + lutShortHash(raw || 'cube');
+    if (full.length <= 40) return full;
+    const prefix = full.slice(0, 33).replace(/-+$/g, '');
+    return prefix + '-' + lutShortHash(raw.toLowerCase());
   }
 
   // Parses the Adobe .cube text format (TITLE, LUT_3D_SIZE / LUT_1D_SIZE, DOMAIN_MIN / DOMAIN_MAX,
@@ -795,6 +799,63 @@
     return publicInfo(def);
   }
 
+  // Optional synchronous loader for .cube text (set by the renderer, backed by a single-file IPC read).
+  // Lets a LUT be listed from metadata alone and only read/parsed when it is actually used.
+  let lutLoader = null;
+  function setLutLoader(fn) {
+    lutLoader = typeof fn === 'function' ? fn : null;
+  }
+
+  function ensureLutData(def) {
+    if (!def || !def.lut) return false;
+    if (def.lut.data) return true;
+    if (typeof lutLoader !== 'function') return false;
+    try {
+      const text = lutLoader(def.id);
+      if (typeof text !== 'string') return false;
+      def.lut = parseCube(text);
+      def.pending = false;
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // Registers a metadata-only LUT entry (no .cube text yet). Its data is loaded on first use through
+  // the loader, or replaced by a later registerLut() with the text. Keeps already-loaded entries.
+  function registerLutStub(input) {
+    if (!input || typeof input !== 'object') throw new Error('registerLutStub 需要 { id, name, type, size }。');
+    const displayName = String(input.name || '').trim().slice(0, 60) || '导入的 LUT';
+    const id = 'lut:' + lutSlug(String(input.id || displayName).replace(/^lut:/i, ''));
+    const cur = LUTS.get(id);
+    if (cur && cur.lut && cur.lut.data) {
+      if (input.name) cur.name = displayName;
+      return publicInfo(cur);
+    }
+    const type = input.type === '1d' ? '1d' : '3d';
+    const size = Number.isInteger(input.size) && input.size > 0 ? input.size : 0;
+    const def = {
+      id,
+      name: displayName,
+      en: 'LUT',
+      category: 'lut',
+      defaultIntensity: 100,
+      description: String(input.description || '').trim().slice(0, 240) ||
+        ('导入的 .cube LUT（' + (type === '3d' ? (size || '?') + '³ 3D' : (size || '?') + ' 点 1D') + ' · 离线本地）'),
+      heavy: true,
+      imported: true,
+      pending: true,
+      lut: { type, size, title: String(input.title || '').slice(0, 120), domainMin: [0, 0, 0], domainMax: [1, 1, 1], data: null },
+      fn: function (src, w, h, d) { return applyLutRaw(src, w, h, d.lut); }
+    };
+    LUTS.set(id, def);
+    return publicInfo(def);
+  }
+
+  function isLutLoaded(query) {
+    const id = resolveLutId(query);
+    const def = id ? LUTS.get(id) : null;
+    return Boolean(def && def.lut && def.lut.data);
+  }
+
   function resolveLutId(query) {
     if (query == null) return null;
     const raw = String(query).trim().toLowerCase();
@@ -887,6 +948,7 @@
     const rawId = String(id == null ? '' : id).trim().toLowerCase();
     const def = BY_ID.get(rawId) || LUTS.get(rawId);
     if (!def) throw new Error('未知滤镜：' + JSON.stringify(id) + '。可用：' + FILTERS.concat(Array.from(LUTS.values())).map((f) => f.id).join(', '));
+    if (def.imported && !ensureLutData(def)) throw new Error('LUT 数据不可用：' + def.id + '（.cube 文件可能已被移除或损坏）。');
     const w = imageData.width | 0, h = imageData.height | 0;
     const src = imageData.data;
     if (src.length < w * h * 4) throw new Error('图像数据长度与宽高不匹配。');
@@ -936,8 +998,12 @@
     LUT_CATEGORY: { id: 'lut', name: 'LUT' },
     MAX_LUT_TEXT,
     lutSlug,
+    lutShortHash,
     parseCube,
     registerLut,
+    registerLutStub,
+    isLutLoaded,
+    setLutLoader,
     unregisterLut,
     listLuts,
     clearLuts,
