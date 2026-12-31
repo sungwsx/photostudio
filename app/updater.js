@@ -949,6 +949,7 @@ function createUpdater(options = {}) {
     retryAttempts = DEFAULT_RETRY_ATTEMPTS,
     retryBaseDelayMs = DEFAULT_RETRY_BASE_DELAY_MS,
     spawnWaitMs = 1500,
+    extractImpl = extractZip,
     onEvent = null
   } = options;
 
@@ -1459,7 +1460,7 @@ function createUpdater(options = {}) {
     if (targetPlatform === 'darwin') {
       const stageDir = path.join(workDir, 'staging');
       await fsp.mkdir(stageDir, { recursive: true });
-      const extracted = await extractZip(filePath, stageDir);
+      const extracted = await extractImpl(filePath, stageDir);
       if (!extracted.ok) return Object.assign({ filePath }, extracted);
       const stagedApp = findDirectory(stageDir, (name) => /\.app$/i.test(name));
       if (!stagedApp) return { ok: false, code: 'BAD_ARCHIVE', error: '更新包中找不到 PhotoStudio.app。', filePath };

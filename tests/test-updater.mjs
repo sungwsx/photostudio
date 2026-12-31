@@ -357,12 +357,20 @@ const targetApp = path.join(fakeAppRoot, 'PhotoStudio.app');
 fs.mkdirSync(path.join(targetApp, 'Contents', 'MacOS'), { recursive: true });
 fs.writeFileSync(path.join(targetApp, 'Contents', 'Info.plist'), 'old');
 const fakeExec = path.join(targetApp, 'Contents', 'MacOS', 'PhotoStudio');
+const fakeMacExtract = async (_archivePath, stageDir) => {
+  const stagedContents = path.join(stageDir, 'PhotoStudio.app', 'Contents');
+  await fsp.mkdir(stagedContents, { recursive: true });
+  await fsp.writeFile(path.join(stagedContents, 'Info.plist'), 'new');
+  return { ok: true };
+};
+const macExtractOptions = process.platform === 'win32' ? { extractImpl: fakeMacExtract } : {};
 
 const packagedUpdater = mkUpdater({
   isPackaged: true,
   execPath: fakeExec,
   pid: 4242,
-  spawnImpl: (...args) => { spawnCalls.push(args); return { on() {}, unref() {} }; }
+  spawnImpl: (...args) => { spawnCalls.push(args); return { on() {}, unref() {} }; },
+  ...macExtractOptions
 });
 await packagedUpdater.check({ manual: true });
 const packagedDl = await packagedUpdater.download();
@@ -382,6 +390,7 @@ const spawnErrorUpdater = mkUpdater({
   isPackaged: true,
   execPath: fakeExec,
   pid: 5151,
+  ...macExtractOptions,
   spawnImpl: () => {
     const child = new EventEmitter();
     process.nextTick(() => child.emit('error', Object.assign(new Error('spawn helper ENOENT'), { code: 'ENOENT' })));
@@ -401,6 +410,7 @@ const spawnTimeoutUpdater = mkUpdater({
   execPath: fakeExec,
   pid: 5252,
   spawnWaitMs: 20,
+  ...macExtractOptions,
   spawnImpl: () => new EventEmitter()
 });
 await spawnTimeoutUpdater.check({ manual: true });
