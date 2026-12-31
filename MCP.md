@@ -15,7 +15,7 @@ PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mc
 
 | 平台 | 命令 |
 | --- | --- |
-| Windows（解压后） | `C:\...\PhotoStudio-win-x64\PhotoStudio.exe --mcp` |
+| Windows（PowerShell，解压后） | `$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\...\PhotoStudio-win-x64\PhotoStudio.exe" --mcp` |
 | macOS dev | `./node_modules/.bin/electron . --mcp` |
 | macOS packaged | `./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp` |
 | HTTP（三平台） | `PhotoStudio --mcp-http --mcp-port 3845`（默认 3845；`--mcp-port 0` 自动选端口） |
@@ -45,7 +45,9 @@ curl http://127.0.0.1:3845/health
 | 名称 | PhotoStudio |
 | 命令 | `C:\...\PhotoStudio-win-x64\PhotoStudio.exe`（绝对路径） |
 | 参数 | `--mcp` |
-| 环境变量 | 留空 |
+| 环境变量 | `ELECTRON_NO_ATTACH_CONSOLE=1` |
+
+Windows 必须设置 `ELECTRON_NO_ATTACH_CONSOLE=1`，否则 Electron GUI 进程会把 stdin/stdout 接到控制台，而不是 MCP 客户端的管道；App 的「接入 MCP」向导和安装包里的 `mcp-config.example.json` 已自动包含该字段。macOS 不需要设置。
 
 不同豆包版本的菜单名/入口可能不同；若入口只接受远程 URL、没有本地命令/stdio，则这个版本不支持本地 MCP。完整说明与示例见 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)。参考：<https://open.czur.com/ai/mcp/doubao> · <https://docs.volcengine.com/docs/zh/agent-toolkit/installation-and-configuration.md>。
 

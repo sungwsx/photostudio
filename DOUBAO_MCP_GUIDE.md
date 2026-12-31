@@ -31,7 +31,7 @@
 | 名称 | PhotoStudio |
 | 命令 | `C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe`（换成你的实际绝对路径，路径里有空格也可以） |
 | 参数 | `--mcp` |
-| 环境变量 | 留空 |
+| 环境变量 | `ELECTRON_NO_ATTACH_CONSOLE=1` |
 
 5. 保存 → 启用连接器 / 重新加载（有的版本需要新开一个任务）。
 
@@ -42,11 +42,16 @@
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"]
+      "args": ["--mcp"],
+      "env": {
+        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+      }
     }
   }
 }
 ```
+
+`ELECTRON_NO_ATTACH_CONSOLE=1` 在 Windows 上必需，用于让 Electron 保留父进程传入的 stdio 管道；没有它，客户端会一直等不到 MCP 的 `initialize` 响应。
 
 把里面的路径换成你电脑上的实际路径。**不要把 `--mcp` 写进“命令”字段**（有独立“参数”字段时）。
 
@@ -95,8 +100,8 @@
 ## 排查
 
 - **连接器能加，但工具不出现**：确认命令字段是绝对路径；确认参数是 `--mcp`；确认解压完整（`resources\app\mcp-server.js` 存在）。可先在 PowerShell 里试：
-  `& "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp`
-  （它会等待标准输入；Ctrl+C 退出，不弹窗口是正常的。）
+  `$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp`
+  （Windows 必须带环境变量；它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）
 - **豆包入口只有 URL**：优先选“本地命令 / stdio / 手动添加连接器”。只有 URL 时试 1.1.0 的 HTTP 模式：先运行 `PhotoStudio.exe --mcp-http --mcp-port 3845`，URL 填 `http://127.0.0.1:3845/mcp`；如果客户端不接受 loopback URL，则这个版本不支持本地 MCP。
 - **第一次启动慢几秒**：Electron 启动 + 初始化，属于正常。
 - **被 SmartScreen / 杀软拦截**：Windows 包是 ad-hoc 未签名，选择“仍要运行”或添加信任。
@@ -117,7 +122,10 @@
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"]
+      "args": ["--mcp"],
+      "env": {
+        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+      }
     }
   }
 }

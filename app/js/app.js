@@ -9214,12 +9214,26 @@
   function mcpDialogData(info, tab) {
     const cmd = info.mcpCommand || 'PhotoStudio';
     const args = Array.isArray(info.mcpArgs) ? info.mcpArgs : ['--mcp'];
+    const mcpEnv = info.mcpEnv && typeof info.mcpEnv === 'object' && !Array.isArray(info.mcpEnv)
+      ? info.mcpEnv
+      : (info.platform === 'win32' ? { ELECTRON_NO_ATTACH_CONSOLE: '1' } : {});
+    const envEntries = Object.entries(mcpEnv).filter(([key, value]) => key && value != null);
     const quote = (s) => (/[\s"]/.test(String(s)) ? '"' + String(s).replace(/"/g, '\\"') + '"' : String(s));
     const cmdline = [cmd, ...args].map(quote).join(' ');
-    const jsonConfig = JSON.stringify({ mcpServers: { photostudio: { command: cmd, args } } }, null, 2);
-    const tomlConfig = '[mcp_servers.photostudio]\ncommand = ' + JSON.stringify(cmd) + '\nargs = ' + JSON.stringify(args);
+    const serverConfig = { command: cmd, args };
+    if (envEntries.length) serverConfig.env = Object.fromEntries(envEntries);
+    const jsonConfig = JSON.stringify({ mcpServers: { photostudio: serverConfig } }, null, 2);
+    const tomlEnv = envEntries.length
+      ? '\n\n[mcp_servers.photostudio.env]\n' + envEntries.map(([key, value]) =>
+          (/^[A-Za-z0-9_-]+$/.test(key) ? key : JSON.stringify(key)) + ' = ' + JSON.stringify(String(value))
+        ).join('\n')
+      : '';
+    const tomlConfig = '[mcp_servers.photostudio]\ncommand = ' + JSON.stringify(cmd) + '\nargs = ' + JSON.stringify(args) + tomlEnv;
     const httpCmd = [info.mcpHttpCommand || cmd, ...(Array.isArray(info.mcpHttpArgs) ? info.mcpHttpArgs : ['--mcp-http']), '--mcp-port', '3845'].map(quote).join(' ');
     const httpUrl = 'http://127.0.0.1:3845/mcp';
+    const doubaoEnvHelp = envEntries.length
+      ? '环境变量填 <code>' + envEntries.map(([key, value]) => esc(key + '=' + value)).join('; ') + '</code>（Windows 必需，防止 Electron 把 stdio 管道接到控制台）。'
+      : '环境变量留空。';
     if (tab === 'claude') {
       return { commandText: cmdline, configLabel: 'Claude Desktop 配置（claude_desktop_config.json）', configText: jsonConfig,
         body: '<ol><li>打开 Claude Desktop → Settings → Developer → Edit Config（或直接打开配置文件）。</li><li>把下面的 <code>mcpServers</code> 合并进配置文件（已有其他 server 就加一项，别整段覆盖）。</li><li>完全退出并重启 Claude Desktop，在对话里让它调用 <code>photo_open_image</code> 试试。</li></ol><p>macOS 路径：<code>~/Library/Application Support/Claude/claude_desktop_config.json</code><br>Windows 路径：<code>%APPDATA%\\Claude\\claude_desktop_config.json</code></p>' };
@@ -9237,7 +9251,7 @@
         body: '<ol><li>在终端运行下面的命令，直到看到 <code>PHOTOSTUDIO_MCP_HTTP_URL ' + httpUrl + '</code>。</li><li>在只接受 URL 的 MCP 客户端里添加 <code>' + httpUrl + '</code>。</li><li>浏览器打开 <code>http://127.0.0.1:3845/health</code> 可确认服务在运行。</li></ol><p>只监听 127.0.0.1；不暴露到局域网。Claude Code 也可用：<code>claude mcp add --transport http photostudio ' + httpUrl + '</code></p>' };
     }
     return { commandText: cmdline, configLabel: '通用 MCP 配置（JSON）', configText: jsonConfig,
-      body: '<ol><li>豆包桌面版 → 工作模式 → 本地电脑 → 连接器 / 本地命令（stdio）。</li><li>名称填 <code>PhotoStudio</code>，命令填下面的绝对路径，参数填 <code>--mcp</code>，环境变量留空。</li><li>保存后，在对话里让豆包“用 PhotoStudio 打开图片”。</li></ol><p>如果当前豆包版本没有本地命令 / stdio 入口，可以改用「HTTP 模式」标签页的本地 URL。详细步骤见仓库的 DOUBAO_MCP_GUIDE.md。</p>' };
+      body: '<ol><li>豆包桌面版 → 工作模式 → 本地电脑 → 连接器 / 本地命令（stdio）。</li><li>名称填 <code>PhotoStudio</code>，命令填下面的绝对路径，参数填 <code>--mcp</code>，' + doubaoEnvHelp + '</li><li>保存后，在对话里让豆包“用 PhotoStudio 打开图片”。</li></ol><p>如果当前豆包版本没有本地命令 / stdio 入口，可以改用「HTTP 模式」标签页的本地 URL。详细步骤见仓库的 DOUBAO_MCP_GUIDE.md。</p>' };
   }
 
   function renderMcpDialog(tab) {

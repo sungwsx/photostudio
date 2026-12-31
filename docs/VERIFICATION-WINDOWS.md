@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1 -Full
 - [ ] 教程阅读器打开、搜索、Esc 关闭。
 - [ ] AI 助手（可选，需本机 Magpie）：模型列表、思考深度下拉；离线时本地快捷规则可用。
 - [ ] 帮助 → 检查更新：能请求 GitHub Releases 并显示结果（网络受限时给出中文提示）。
-- [ ] MCP：`PhotoStudio.exe --mcp`（stdio，配合 `mcp-config.example.json`）；`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`；`tools/list` 返回 102 个工具。
+- [ ] MCP：客户端环境设置 `ELECTRON_NO_ATTACH_CONSOLE=1` 后运行 `PhotoStudio.exe --mcp`（stdio，配合 `mcp-config.example.json`）；`PhotoStudio.exe --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`；`tools/list` 返回 102 个工具。
 - [ ] 批量：`PhotoStudio.exe --batch app\recipes\ecommerce-multi-size.json --in <输入目录> --out <输出目录>`；输出目录应有图片 + `batch-report.json` + `batch-report.html`。
 - [ ] 监听文件夹：`PhotoStudio.exe --watch <输入目录> --recipe app\recipes\ecommerce-multi-size.json --out <输出目录>`；往输入目录放新图会被自动处理。
 - [ ] 权限/工具发现：MCP `photo_permission_status`、`photo_set_permission_mode`（draft/approval/controlled/paused）、`photo_search_tools`、`photo_get_guide`。

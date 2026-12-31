@@ -34,6 +34,7 @@ try {
   /* ---------- 0. synthetic fixtures (drawn by the real renderer, hidden window) ---------- */
   const { _electron: electron } = appRequire('playwright');
   const genEnv = { ...process.env }; delete genEnv.ELECTRON_RUN_AS_NODE;
+  if (process.platform === 'win32') genEnv.ELECTRON_NO_ATTACH_CONSOLE = '1';
   genEnv.PHOTOSTUDIO_E2E_HIDDEN = '1';
   genEnv.PHOTOSTUDIO_AI_BASE_URL = 'http://127.0.0.1:9/v1';
   genEnv.PHOTOSTUDIO_UPDATE_DISABLE = '1';
@@ -107,6 +108,7 @@ try {
 
   /* ---------- 1. MCP stdio child ---------- */
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+  if (process.platform === 'win32') env.ELECTRON_NO_ATTACH_CONSOLE = '1';
   env.PHOTOSTUDIO_E2E_HIDDEN = '1';
   env.PHOTOSTUDIO_UPDATE_DISABLE = '1';
   const exe = process.env.PHOTOSTUDIO_MCP_EXE || appRequire('electron');

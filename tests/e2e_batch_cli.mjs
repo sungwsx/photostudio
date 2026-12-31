@@ -17,6 +17,7 @@ const appRequire = createRequire(path.join(appDir, 'package.json'));
 const { PNG } = appRequire('pngjs');
 const exe = appRequire('electron');
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+if (process.platform === 'win32') env.ELECTRON_NO_ATTACH_CONSOLE = '1';
 function writePng(file, w, h, c) {
   const png = new PNG({ width: w, height: h });
   for (let i = 0; i < w * h; i++) { png.data[i * 4] = c[0]; png.data[i * 4 + 1] = c[1]; png.data[i * 4 + 2] = c[2]; png.data[i * 4 + 3] = 255; }

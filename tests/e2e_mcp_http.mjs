@@ -14,6 +14,7 @@ const appVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'),
 const packagedExe = process.env.PHOTOSTUDIO_MCP_HTTP_EXE || '';
 const exe = packagedExe || appRequire('electron');
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+if (process.platform === 'win32') env.ELECTRON_NO_ATTACH_CONSOLE = '1';
 const spawnArgs = packagedExe ? ['--mcp-http', '--mcp-port', '0'] : (process.platform === 'linux' ? [appDir, '--mcp-http', '--mcp-port', '0', '--no-sandbox', '--disable-gpu'] : [appDir, '--mcp-http', '--mcp-port', '0']);
 const resultPath = process.env.PHOTOSTUDIO_MCP_HTTP_RESULT || path.join(outDir, 'mcp-http-e2e-results.json');
 const child = spawn(exe, spawnArgs, { cwd: appDir, env, stdio: ['ignore', 'pipe', 'pipe'] });

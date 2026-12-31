@@ -107,8 +107,8 @@ Open the app → open a PNG / JPG / WebP → edit with the left toolbar or the A
 # macOS (packaged)
 ./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp
 
-# Windows (unzipped)
-C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe --mcp
+# Windows (PowerShell, unzipped)
+$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp
 
 # From source
 cd app && npm run mcp
@@ -121,11 +121,16 @@ In a stdio MCP client set the command to the absolute PhotoStudio path and the a
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"]
+      "args": ["--mcp"],
+      "env": {
+        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+      }
     }
   }
 }
 ```
+
+On Windows, `ELECTRON_NO_ATTACH_CONSOLE=1` is required so Electron keeps stdin/stdout connected to the MCP client pipe instead of attaching them to a console. The in-app **MCP** wizard generates this field automatically.
 
 For Doubao setup see [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) (Chinese). Protocol, tool list and return shapes are in [MCP.md](MCP.md).  
 HTTP mode: `PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp` (loopback only). The app's **接入 MCP** button generates client configs for Doubao, Claude Desktop, Cursor, Codex and HTTP.

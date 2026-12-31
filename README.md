@@ -134,8 +134,8 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 # macOS（打包后）
 ./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp
 
-# Windows（解压后）
-C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe --mcp
+# Windows（PowerShell，解压后）
+$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp
 
 # 源码目录
 cd app && npm run mcp
@@ -148,11 +148,16 @@ cd app && npm run mcp
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"]
+      "args": ["--mcp"],
+      "env": {
+        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+      }
     }
   }
 }
 ```
+
+Windows 上必须带 `ELECTRON_NO_ATTACH_CONSOLE=1`，否则 Electron 会把 stdio 接到控制台而不是 MCP 客户端的管道；App 的「接入 MCP」向导会自动生成该字段。
 
 豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、102 个工具、返回格式见 [MCP.md](MCP.md)。  
 也可以用本机 HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅 loopback）。App 右上角 **接入 MCP** 有各客户端向导。

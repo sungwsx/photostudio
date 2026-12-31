@@ -545,7 +545,7 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 </tr>
 <tr>
 <td>环境变量</td>
-<td>留空</td>
+<td><code>ELECTRON_NO_ATTACH_CONSOLE=1</code></td>
 </tr>
 </tbody>
 </table>
@@ -557,11 +557,15 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
   &quot;mcpServers&quot;: {
     &quot;photostudio&quot;: {
       &quot;command&quot;: &quot;C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe&quot;,
-      &quot;args&quot;: [&quot;--mcp&quot;]
+      &quot;args&quot;: [&quot;--mcp&quot;],
+      &quot;env&quot;: {
+        &quot;ELECTRON_NO_ATTACH_CONSOLE&quot;: &quot;1&quot;
+      }
     }
   }
 }
 </code></pre>
+<p>Windows 必须设置 <code>ELECTRON_NO_ATTACH_CONSOLE=1</code>，否则 Electron 会把 stdio 接到控制台而不是 MCP 客户端的管道，客户端会一直等不到 <code>initialize</code> 响应。App 的「接入 MCP」向导与压缩包内的 <code>mcp-config.example.json</code> 已自动包含该字段。</p>
 <blockquote>
 <p>豆包不同版本的菜单名可能不同。如果你的版本只有「远程 URL」连接器、没有「本地命令 / stdio」：可以试试 1.1.0 的 HTTP 模式——先运行 <code>PhotoStudio.exe --mcp-http --mcp-port 3845</code>，URL 填 <code>http://127.0.0.1:3845/mcp</code>；如果客户端连本机 URL 也不接受，请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持 stdio MCP 的客户端。</p>
 <p>右上角 <strong>接入 MCP</strong> 按钮会自动生成豆包 / Claude Desktop / Cursor / Codex / HTTP 的配置，可直接复制。</p>
@@ -603,8 +607,8 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 <h3>9.4 排错</h3>
 <ul>
 <li>工具不出现：确认连接器里「命令」是完整绝对路径、「参数」是 <code>--mcp</code>；先解压完整目录。可在 PowerShell 里试：
-  <code>&amp; "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp</code>
-  （它会等待标准输入；Ctrl+C 退出，不弹窗口是正常的。）</li>
+  <code>$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; &amp; "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp</code>
+  （Windows 必须带环境变量；它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）</li>
 <li>提示只有 URL：先试 HTTP 模式（<code>--mcp-http --mcp-port 3845</code> → <code>http://127.0.0.1:3845/mcp</code>）；若客户端不接受 loopback URL，则这个豆包版本不支持本地 MCP。</li>
 <li>第一次启动慢：Electron 启动需要几秒。</li>
 <li>豆包能连接但工具调用失败：看豆包错误信息，确认路径存在、文件可读、没有中文路径兼容问题。</li>

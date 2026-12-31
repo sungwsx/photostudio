@@ -19,6 +19,7 @@ const { PNG } = appRequire('pngjs');
 const packagedExe = process.env.PHOTOSTUDIO_MCP_EXE || '';
 const exe = packagedExe || appRequire('electron');
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+if (process.platform === 'win32') env.ELECTRON_NO_ATTACH_CONSOLE = '1';
 const spawnArgs = packagedExe ? ['--mcp'] : (process.platform === 'linux' ? [appDir, '--mcp', '--no-sandbox', '--disable-gpu'] : [appDir, '--mcp']);
 const child = spawn(exe, spawnArgs, { cwd: appDir, env, stdio: ['pipe', 'pipe', 'pipe'] });
 

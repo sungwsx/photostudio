@@ -35,10 +35,14 @@ try {
   await page.click('[data-testid="mcp-open"]');
   await waitUntil(() => document.querySelector('[data-testid="dialog-mcp"]').hidden === false && document.querySelector('#mcp-config').textContent.includes('mcpServers'));
   const mcp = await page.evaluate(() => ({ title: document.querySelector('#mcp-title').textContent, cmd: document.querySelector('#mcp-command').textContent, cfg: document.querySelector('#mcp-config').textContent, tabs: Array.from(document.querySelectorAll('[data-mcp-tab]')).map((b) => b.dataset.mcpTab) }));
-  check('MCP button opens the onboarding dialog with a real command path', /--mcp/.test(mcp.cmd) && /PhotoStudio|electron|app/i.test(mcp.cmd) && mcp.cfg.includes('"command"') && mcp.tabs.length === 5, JSON.stringify(mcp).slice(0, 250));
+  check('MCP button opens the onboarding dialog with a real command path', /--mcp/.test(mcp.cmd) && /PhotoStudio|electron|app/i.test(mcp.cmd) && mcp.cfg.includes('"command"') && mcp.tabs.length === 5 && (process.platform !== 'win32' || mcp.cfg.includes('"ELECTRON_NO_ATTACH_CONSOLE": "1"')), JSON.stringify(mcp).slice(0, 250));
   await page.click('[data-mcp-tab="codex"]');
   await waitUntil(() => document.querySelector('#mcp-config').textContent.includes('[mcp_servers.photostudio]'));
-  check('MCP dialog switches to the Codex TOML config', await page.evaluate(() => document.querySelector('#mcp-config-label').textContent.includes('Codex') && document.querySelector('#mcp-config').textContent.includes('[mcp_servers.photostudio]')));
+  const codexMcp = await page.evaluate(() => ({
+    label: document.querySelector('#mcp-config-label').textContent,
+    cfg: document.querySelector('#mcp-config').textContent
+  }));
+  check('MCP dialog switches to the Codex TOML config', codexMcp.label.includes('Codex') && codexMcp.cfg.includes('[mcp_servers.photostudio]') && (process.platform !== 'win32' || codexMcp.cfg.includes('[mcp_servers.photostudio.env]')), JSON.stringify(codexMcp).slice(0, 250));
   await page.click('[data-mcp-tab="http"]');
   await waitUntil(() => document.querySelector('#mcp-config').textContent.includes('127.0.0.1:3845/mcp'));
   check('MCP dialog HTTP tab shows the loopback URL and --mcp-http command', await page.evaluate(() => document.querySelector('#mcp-command').textContent.includes('--mcp-http')));

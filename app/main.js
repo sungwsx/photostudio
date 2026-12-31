@@ -961,6 +961,7 @@ function registerIpc() {
       home: os.homedir(),
       mcpCommand: process.execPath,
       mcpArgs: devArgs,
+      mcpEnv: process.platform === 'win32' ? { ELECTRON_NO_ATTACH_CONSOLE: '1' } : {},
       mcpHttpCommand: process.execPath,
       mcpHttpArgs: devArgs.map((x) => x === '--mcp' ? '--mcp-http' : x)
     };
@@ -1126,12 +1127,14 @@ function scheduleUpdaterAutoCheck() {
 
 function createWindow() {
   // A normal launch must fit inside the display work area (this Mac is 1440×900, work area 1440×818).
-  // --screenshot / --selftest keep the requested content size even when it is taller than the screen.
+  // --screenshot / --selftest and explicit --size keep the requested content size even when it is
+  // taller than the screen (Windows CI uses a smaller desktop, while UI tests target 1440×900).
   const normal = !isScreenshot && !isSelfTest && !isMcp && !isMcpHttp && !isBatch;
+  const fitToScreen = normal && !args.sizeGiven;
   const wa = screen.getPrimaryDisplay().workArea;
   const titleBarH = 28; // default macOS title bar above the content
-  const width = normal ? Math.min(args.width, wa.width) : args.width;
-  const height = normal ? Math.min(args.height, wa.height - titleBarH) : args.height;
+  const width = fitToScreen ? Math.min(args.width, wa.width) : args.width;
+  const height = fitToScreen ? Math.min(args.height, wa.height - titleBarH) : args.height;
   const minWidth = args.sizeGiven ? 800 : Math.min(1100, width);
   const minHeight = args.sizeGiven ? 500 : Math.min(700, height);
   const win = new BrowserWindow({
@@ -1140,9 +1143,9 @@ function createWindow() {
     minWidth,
     minHeight,
     useContentSize: true,
-    center: normal,
+    center: fitToScreen,
     // Allow the requested capture size even on smaller displays (e.g. 1440x900 on a 1440x900 desktop).
-    enableLargerThanScreen: !normal,
+    enableLargerThanScreen: !fitToScreen,
     show: false,
     skipTaskbar: isMcp || isMcpHttp || isBatch,
     focusable: !isScreenshot,
@@ -1224,7 +1227,7 @@ function createWindow() {
     if (isScreenshot) {
       win.showInactive();
     } else if (process.env.PHOTOSTUDIO_E2E_HIDDEN !== '1') {
-      if (normal) win.center();
+      if (fitToScreen) win.center();
       win.show();
     }
   });
