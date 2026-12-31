@@ -4,7 +4,7 @@
 
 ## 结论
 
-PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mcp`（macOS 同样 `PhotoStudio --mcp`）。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，使用 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**，以及 **选片 2.0、证据包、权限、任务、隐私、RAW / XMP / 生成桥接**。MCP 默认**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者；仅显式调用生成桥接且设置 `allow_network:true` 时才可能访问配置的远程端点。
+PhotoStudio 可以以 **本地 stdio MCP server** 启动：macOS / Linux 使用 `PhotoStudio --mcp`；Windows 由同一个 `PhotoStudio.exe` 在 `ELECTRON_RUN_AS_NODE=1` 下运行随包附带的 `resources\app\mcp-stdio-bridge.js`，桥接客户端 stdio。外部 Agent 通过 `initialize` → `tools/list` → `tools/call` 就能在对话中直接让 PhotoStudio **打开本地图片、查看状态/预览、调色、加文字/形状/图层、红框换图、导出**，使用 **验证 / 快照 / 差异、调整图层、蒙版、组、OCR 改字、抠图、PSD、配方 / 批处理**，以及 **选片 2.0、证据包、权限、任务、隐私、RAW / XMP / 生成桥接**。MCP 默认**不内嵌大模型、不调用 Magpie、不访问网络**——豆包等外部 Agent 就是规划者；仅显式调用生成桥接且设置 `allow_network:true` 时才可能访问配置的远程端点。
 
 - **102 个 `photo_*` 工具**（1.0 的 22 个 + 1.1.0 的 30 个 + 选最佳照片 + 滤镜库 + 智能改字 `photo_analyze_text_style` + 电商合规 `photo_check_ecommerce_compliance` / `photo_fix_ecommerce_compliance` + 生成任务 `photo_edit_generate` / `photo_generate_candidates` + 标注/隐私 `photo_detect_annotations` / `photo_apply_annotations` / `photo_privacy_audit` / `photo_privacy_redact` + 目录 `photo_scan_catalog` / `photo_recent_files` + P0/P1/P2 平台：证据包 `photo_edit_report` / `photo_export_report`、权限 `photo_permission_status` / `photo_set_permission_mode` / `photo_approve_action`、工具发现 `photo_search_tools` / `photo_get_guide`、批量任务 `photo_task_*` / `photo_batch_report`、隐私 `photo_privacy_preview` / `photo_strip_metadata`、配方 2.0 `photo_validate_recipe` / `photo_export_skill_pack`、候选 `photo_list_candidates` / `photo_compare_candidates` / `photo_select_candidate`、RAW/元数据/生成桥接 `photo_probe_raw_tools` / `photo_import_raw` / `photo_read_metadata` / `photo_probe_generation` / `photo_generate_layer` 等）；也支持本机 loopback Streamable HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`。
 - Windows x64 包：GitHub Releases 里的 `PhotoStudio-1.6.0-win-x64.zip`（仓库不提交二进制）
@@ -15,12 +15,12 @@ PhotoStudio 可以以 **本地 stdio MCP server** 启动：`PhotoStudio.exe --mc
 
 | 平台 | 命令 |
 | --- | --- |
-| Windows（PowerShell，解压后） | `$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\...\PhotoStudio-win-x64\PhotoStudio.exe" --mcp` |
+| Windows（PowerShell，解压后） | `$env:ELECTRON_RUN_AS_NODE = "1"; & "C:\...\PhotoStudio-win-x64\PhotoStudio.exe" "C:\...\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js"` |
 | macOS dev | `./node_modules/.bin/electron . --mcp` |
 | macOS packaged | `./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp` |
 | HTTP（三平台） | `PhotoStudio --mcp-http --mcp-port 3845`（默认 3845；`--mcp-port 0` 自动选端口） |
 
-`--mcp` 会打开一个 **隐藏的 BrowserWindow**（不弹窗口、不上任务栏），加载同一套 renderer / 引擎；启动后清空工作区（0 个文档），等外部 Agent 调 `photo_open_image`。stdin 关闭时进程正常退出（exit 0）。**不需要安装 Node**：Electron 运行时、`@openai/agents` 等都已经在包内。
+MCP 模式会打开一个 **隐藏的 BrowserWindow**（不弹窗口、不上任务栏），加载同一套 renderer / 引擎；启动后清空工作区（0 个文档），等外部 Agent 调 `photo_open_image`。stdin 关闭时正常退出（exit 0）。**不需要安装 Node**：Electron 运行时、`@openai/agents` 等都已经在包内。Windows 的 `mcp-stdio-bridge.js` 用同一个 exe 启动隐藏的 `--mcp-http --mcp-port 0` 后端，再把 stdio JSON-RPC 转发到随机 loopback 端口，避免 Windows GUI 子系统丢失 stdin 管道。
 
 ### Loopback Streamable HTTP（1.1.0）
 
@@ -44,25 +44,25 @@ curl http://127.0.0.1:3845/health
 | --- | --- |
 | 名称 | PhotoStudio |
 | 命令 | `C:\...\PhotoStudio-win-x64\PhotoStudio.exe`（绝对路径） |
-| 参数 | `--mcp` |
-| 环境变量 | `ELECTRON_NO_ATTACH_CONSOLE=1` |
+| 参数 | `C:\...\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js` |
+| 环境变量 | `ELECTRON_RUN_AS_NODE=1` |
 
-Windows 必须设置 `ELECTRON_NO_ATTACH_CONSOLE=1`，否则 Electron GUI 进程会把 stdin/stdout 接到控制台，而不是 MCP 客户端的管道；App 的「接入 MCP」向导和安装包里的 `mcp-config.example.json` 已自动包含该字段。macOS 不需要设置。
+Windows GUI Electron 不能稳定保留父进程传入的 stdin 管道，所以需要桥接脚本与 `ELECTRON_RUN_AS_NODE=1`；App 的「接入 MCP」向导和安装包里的 `mcp-config.example.json` 已自动包含两者。macOS 直接使用 `--mcp`，不需要桥接或环境变量。
 
 不同豆包版本的菜单名/入口可能不同；若入口只接受远程 URL、没有本地命令/stdio，则这个版本不支持本地 MCP。完整说明与示例见 [DOUBAO_MCP_GUIDE.md](<DOUBAO_MCP_GUIDE.md>)。参考：<https://open.czur.com/ai/mcp/doubao> · <https://docs.volcengine.com/docs/zh/agent-toolkit/installation-and-configuration.md>。
 
 ## 架构（请求路径）
 
-1. `main.js` 解析 `--mcp` → 创建隐藏窗口（`show:false`、`skipTaskbar:true`），仍是原来的 `index.html` + `js/app.js` + `js/engine.js`。
-2. `mcp-server.js` 监听 stdin：**newline-delimited JSON-RPC 2.0**。stdout 只写 JSON-RPC 响应；诊断写 stderr。
+1. `main.js` 解析 `--mcp` → 创建隐藏窗口（`show:false`、`skipTaskbar:true`），仍是原来的 `index.html` + `js/app.js` + `js/engine.js`。Windows 的 `mcp-stdio-bridge.js` 在 Node 模式下启动隐藏的 `--mcp-http --mcp-port 0` 实例，并逐行转发 stdio JSON-RPC。
+2. macOS / Linux 的 `mcp-server.js` 监听 stdin；Windows 桥接把每行 POST 到随机 loopback `/mcp`。两种方式都只把 JSON-RPC 响应写 stdout，诊断写 stderr。
 3. `initialize` → 回 `protocolVersion`（回显客户端请求）、`capabilities:{tools:{}}`、`serverInfo:{name:'photostudio',version:'1.6.0'}`、`instructions`（中文工作流说明）。
 4. `tools/list` → 从 renderer 的 `window.PhotoStudioMcp.listTools()` 取 102 个 MCP 工具（JSON Schema），并附加权限/工具发现/任务/报告等元数据。
 5. `tools/call` → `window.PhotoStudioMcp.call(name,args)` 在 renderer 中调用原来的 `AI_TOOL_HANDLERS`（同一套像素引擎/历史）；工具调用按队列串行执行。
 6. 文件路径操作在 main：`photo_open_image` 读文件为 data URL → renderer `mcpOpenImage`；`photo_replace_*_with_image` 把 `image_path` 读成 data URL → 临时 attachment → 调 `replace_red_boxes_with_image` / `replace_region_with_image`；`photo_export_image` 从 renderer 取合成 data URL → main 写文件。
 7. 每次工具调用返回 MCP 结果：`{content:[{type:'text', text:JSON.stringify(result)}], isError:boolean}`。`photo_get_preview` 额外返回 `{type:'image', data:base64, mimeType:'image/jpeg'}`，并把预览写到 `%TEMP%/photostudio-mcp-preview-<pid>.jpg`（文本里有 `preview_path`）。
-8. stdin 结束 → 等队列收尾 → `app.quit()`。
+8. stdin 结束 → 等队列收尾 → 退出后端与桥接进程。
 
-stdio 模式没有监听端口；`--mcp-http` 仅监听 127.0.0.1。两种模式都没有外部网络请求；没有内置 LLM 调用。
+macOS / Linux 的直接 stdio 模式没有监听端口；Windows 桥接与显式 `--mcp-http` 都只监听随机或指定的 127.0.0.1 端口。所有模式都没有外部网络请求；没有内置 LLM 调用。
 
 ## 协议细节
 
@@ -267,7 +267,7 @@ node tests/e2e_mcp.mjs
 
 选最佳照片另有两套独立测试：纯 Node 评分引擎单测（`tests/test-best-photo.mjs`）**44 / 44**；真实 Electron UI E2E（`tests/e2e_best_photo.mjs`）**43 / 43**（多选上传、题材预设、评分卡片、记住取舍、盲评校准、逐脸提示、HDR 组保护、问题到教程、一键修与前后对比、交付导出、勾选保留、假 Magpie 的 AI 精排、离线降级、打开为文档、另存副本）。
 
-HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/test-mcp-http.mjs`）**13 / 13**；批处理 CLI E2E（`tests/e2e_batch_cli.mjs`）**5 / 5**。P0/P1/P2 集成与状态测试：`node tests/test-platform.mjs`（84）、`node tests/test-runtime-state.mjs`（35）、`node tests/test-p1.mjs`（61）、`node tests/test-interop.mjs`（89）、`node tests/test-mcp-p2.mjs`（98）。1.6.0 的当前版本验证见 [docs/VERIFICATION-1.6.0.md](<docs/VERIFICATION-1.6.0.md>)；P0/P1/P2 实现与边界见 [docs/P0-P1-P2-IMPLEMENTATION.md](<docs/P0-P1-P2-IMPLEMENTATION.md>)；历史证据与产物见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)。
+HTTP E2E（`tests/e2e_mcp_http.mjs`）**8 / 8**；纯 Node HTTP 单测（`tests/test-mcp-http.mjs`）**14 / 14**；批处理 CLI E2E（`tests/e2e_batch_cli.mjs`）**5 / 5**。P0/P1/P2 集成与状态测试：`node tests/test-platform.mjs`（84）、`node tests/test-runtime-state.mjs`（35）、`node tests/test-p1.mjs`（61）、`node tests/test-interop.mjs`（89）、`node tests/test-mcp-p2.mjs`（98）。1.6.0 的当前版本验证见 [docs/VERIFICATION-1.6.0.md](<docs/VERIFICATION-1.6.0.md>)；P0/P1/P2 实现与边界见 [docs/P0-P1-P2-IMPLEMENTATION.md](<docs/P0-P1-P2-IMPLEMENTATION.md>)；历史证据与产物见 [docs/VERIFICATION-1.1.md](<docs/VERIFICATION-1.1.md>)。
 
 滤镜库 E2E（`tests/e2e_filters.mjs`）**80 / 80**：滤镜库对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`；`.cube` LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、元数据列表与按需读取、LUT 库安全（长名碰撞、同 slug 消歧、符号链接目录 / 索引 / 文件拒绝（含移除）、只读目录移除失败、失败 `lut_path` 不留库、旧索引迁移、列表 64 个上限）。纯 Node 滤镜单测（`tests/test-filters.mjs`）**89 / 89**：25 款滤镜的像素变化、强度 0 不变、确定性、alpha 保持、边界与跨进程确定性；`.cube` 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除、长名称 hash slug、元数据桩 + 按需加载 / 同步 loader、未加载时报错。
 

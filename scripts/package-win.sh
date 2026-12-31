@@ -40,9 +40,9 @@ cat > "$STAGE/mcp-config.example.json" <<JSON
   "mcpServers": {
     "photostudio": {
       "command": "C:\\\\Program Files\\\\PhotoStudio-win-x64\\\\PhotoStudio.exe",
-      "args": ["--mcp"],
+      "args": ["C:\\\\Program Files\\\\PhotoStudio-win-x64\\\\resources\\\\app\\\\mcp-stdio-bridge.js"],
       "env": {
-        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+        "ELECTRON_RUN_AS_NODE": "1"
       }
     }
   }

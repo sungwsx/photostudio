@@ -363,8 +363,8 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 | --- | --- |
 | 名称 | PhotoStudio |
 | 命令 | 你的 `PhotoStudio.exe` 绝对路径 |
-| 参数 | `--mcp` |
-| 环境变量 | `ELECTRON_NO_ATTACH_CONSOLE=1` |
+| 参数 | 你的 `resources\app\mcp-stdio-bridge.js` 绝对路径 |
+| 环境变量 | `ELECTRON_RUN_AS_NODE=1` |
 
 6. 保存并启用 / 重新加载连接器（有的版本要新开任务）。
 
@@ -375,16 +375,16 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"],
+      "args": ["C:\\PhotoStudio\\PhotoStudio-win-x64\\resources\\app\\mcp-stdio-bridge.js"],
       "env": {
-        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+        "ELECTRON_RUN_AS_NODE": "1"
       }
     }
   }
 }
 ```
 
-Windows 必须设置 `ELECTRON_NO_ATTACH_CONSOLE=1`，否则 Electron 会把 stdio 接到控制台而不是 MCP 客户端的管道，客户端会一直等不到 `initialize` 响应。App 的「接入 MCP」向导与压缩包内的 `mcp-config.example.json` 已自动包含该字段。
+Windows GUI Electron 不能稳定继承客户端传入的 stdin 管道。`ELECTRON_RUN_AS_NODE=1` 让同一个 `PhotoStudio.exe` 运行随包附带的桥接脚本，再启动隐藏的 loopback MCP 后端并转发 JSON-RPC；不需要另装 Node。App 的「接入 MCP」向导与压缩包内的 `mcp-config.example.json` 已自动包含完整配置。
 
 > 豆包不同版本的菜单名可能不同。如果你的版本只有「远程 URL」连接器、没有「本地命令 / stdio」：可以试试 1.1.0 的 HTTP 模式——先运行 `PhotoStudio.exe --mcp-http --mcp-port 3845`，URL 填 `http://127.0.0.1:3845/mcp`；如果客户端连本机 URL 也不接受，请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持 stdio MCP 的客户端。
 
@@ -429,9 +429,9 @@ Windows 必须设置 `ELECTRON_NO_ATTACH_CONSOLE=1`，否则 Electron 会把 std
 
 ### 9.4 排错
 
-- 工具不出现：确认连接器里「命令」是完整绝对路径、「参数」是 `--mcp`；先解压完整目录。可在 PowerShell 里试：
-  `$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp`
-  （Windows 必须带环境变量；它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）
+- 工具不出现：确认连接器里「命令」是 `PhotoStudio.exe` 的完整绝对路径、「参数」是 `resources\app\mcp-stdio-bridge.js` 的完整绝对路径、环境变量是 `ELECTRON_RUN_AS_NODE=1`；先解压完整目录。可在 PowerShell 里试：
+  `$env:ELECTRON_RUN_AS_NODE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" "C:\PhotoStudio\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js"`
+  （它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）
 - 提示只有 URL：先试 HTTP 模式（`--mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`）；若客户端不接受 loopback URL，则这个豆包版本不支持本地 MCP。
 - 第一次启动慢：Electron 启动需要几秒。
 - 豆包能连接但工具调用失败：看豆包错误信息，确认路径存在、文件可读、没有中文路径兼容问题。

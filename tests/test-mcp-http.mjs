@@ -81,6 +81,20 @@ try {
   check('HTTP test threw', false, err && err.stack || err);
 }
 await srv.close();
+
+const limited = await createMcpHttpServer({ core, port: 0, maxBodyBytes: 1024 });
+try {
+  r = await fetch(limited.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 12, method: 'ping', pad: 'x'.repeat(2048) })
+  });
+  d = await j(r);
+  check('custom maxBodyBytes returns a JSON-RPC 413 instead of closing the socket', r.status === 413 && d.error && d.error.code === -32600 && /too large/.test(d.error.message), r.status + ' ' + JSON.stringify(d));
+} finally {
+  await limited.close();
+}
+
 const summary = { at: new Date().toISOString(), passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok).length, total: checks.length, checks };
 fs.writeFileSync(path.join(outDir, 'mcp-http-results.json'), JSON.stringify(summary, null, 2));
 console.log('SUMMARY', JSON.stringify({ passed: summary.passed, failed: summary.failed, total: summary.total }));

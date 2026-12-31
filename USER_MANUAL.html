@@ -52,7 +52,7 @@ h2:hover .anchor { opacity:1; }
 .footer .wrap { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; }
 .toplink { font-size:12px; }
 @media (max-width:900px) { .layout { display:block; padding-top:24px; } .toc { position:static; max-height:none; margin-bottom:18px; display:grid; grid-template-columns:1fr 1fr; } .toc h2 { grid-column:1/-1; } .doc { padding:26px 22px 30px; } .hero h1 { font-size:38px; } }
-@media print { body { background:#fff; font-size:11pt; } .hero { -webkit-print-color-adjust:exact; print-color-adjust:exact; padding:26px 0; } .layout { display:block; padding:20px 0; } .toc { display:none; } .doc { border:0; box-shadow:none; padding:0; } .doc h2 { page-break-after:avoid; } .doc figure, .doc table { page-break-inside:avoid; } .footer { page-break-before:avoid; } a { color:inherit; } }
+@media print { body { background:#fff; font-size:11pt; } .hero { -webkit-print-color-adjust:exact; print-color-adjust:exact; padding:26px 0; } .layout { display:block; padding:20px 0; } .toc { display:none; } .doc { border:0; box-shadow:none; padding:0; } .doc h2 { page-break-after:avoid; } .doc figure, .doc table { page-break-inside:avoid; } .doc pre { white-space:pre-wrap; overflow:visible; word-break:break-all; } .footer { page-break-before:avoid; } a { color:inherit; } }
 </style>
 </head>
 <body>
@@ -541,11 +541,11 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 </tr>
 <tr>
 <td>参数</td>
-<td><code>--mcp</code></td>
+<td>你的 <code>resources\app\mcp-stdio-bridge.js</code> 绝对路径</td>
 </tr>
 <tr>
 <td>环境变量</td>
-<td><code>ELECTRON_NO_ATTACH_CONSOLE=1</code></td>
+<td><code>ELECTRON_RUN_AS_NODE=1</code></td>
 </tr>
 </tbody>
 </table>
@@ -557,15 +557,15 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
   &quot;mcpServers&quot;: {
     &quot;photostudio&quot;: {
       &quot;command&quot;: &quot;C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe&quot;,
-      &quot;args&quot;: [&quot;--mcp&quot;],
+      &quot;args&quot;: [&quot;C:\\PhotoStudio\\PhotoStudio-win-x64\\resources\\app\\mcp-stdio-bridge.js&quot;],
       &quot;env&quot;: {
-        &quot;ELECTRON_NO_ATTACH_CONSOLE&quot;: &quot;1&quot;
+        &quot;ELECTRON_RUN_AS_NODE&quot;: &quot;1&quot;
       }
     }
   }
 }
 </code></pre>
-<p>Windows 必须设置 <code>ELECTRON_NO_ATTACH_CONSOLE=1</code>，否则 Electron 会把 stdio 接到控制台而不是 MCP 客户端的管道，客户端会一直等不到 <code>initialize</code> 响应。App 的「接入 MCP」向导与压缩包内的 <code>mcp-config.example.json</code> 已自动包含该字段。</p>
+<p>Windows GUI Electron 不能稳定继承客户端传入的 stdin 管道。<code>ELECTRON_RUN_AS_NODE=1</code> 让同一个 <code>PhotoStudio.exe</code> 运行随包附带的桥接脚本，再启动隐藏的 loopback MCP 后端并转发 JSON-RPC；不需要另装 Node。App 的「接入 MCP」向导与压缩包内的 <code>mcp-config.example.json</code> 已自动包含完整配置。</p>
 <blockquote>
 <p>豆包不同版本的菜单名可能不同。如果你的版本只有「远程 URL」连接器、没有「本地命令 / stdio」：可以试试 1.1.0 的 HTTP 模式——先运行 <code>PhotoStudio.exe --mcp-http --mcp-port 3845</code>，URL 填 <code>http://127.0.0.1:3845/mcp</code>；如果客户端连本机 URL 也不接受，请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持 stdio MCP 的客户端。</p>
 <p>右上角 <strong>接入 MCP</strong> 按钮会自动生成豆包 / Claude Desktop / Cursor / Codex / HTTP 的配置，可直接复制。</p>
@@ -606,9 +606,9 @@ curl.exe -H &quot;Authorization: Bearer magpie&quot; http://127.0.0.1:3425/v1/mo
 <p>其中 <code>photo_replace_red_boxes_with_image</code> 和 <code>photo_replace_region_with_image</code> 用 <code>image_path</code> 直接传本地图片绝对路径，不需要手动上传。完整参数、返回格式与排错见 <a href="MCP.md">MCP.md</a>，豆包分步指南见 <a href="DOUBAO_MCP_GUIDE.md">DOUBAO_MCP_GUIDE.md</a>，配方见 <a href="RECIPES.md">RECIPES.md</a>。</p>
 <h3>9.4 排错</h3>
 <ul>
-<li>工具不出现：确认连接器里「命令」是完整绝对路径、「参数」是 <code>--mcp</code>；先解压完整目录。可在 PowerShell 里试：
-  <code>$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; &amp; "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp</code>
-  （Windows 必须带环境变量；它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）</li>
+<li>工具不出现：确认连接器里「命令」是 <code>PhotoStudio.exe</code> 的完整绝对路径、「参数」是 <code>resources\app\mcp-stdio-bridge.js</code> 的完整绝对路径、环境变量是 <code>ELECTRON_RUN_AS_NODE=1</code>；先解压完整目录。可在 PowerShell 里试：
+  <code>$env:ELECTRON_RUN_AS_NODE = "1"; &amp; "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" "C:\PhotoStudio\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js"</code>
+  （它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）</li>
 <li>提示只有 URL：先试 HTTP 模式（<code>--mcp-http --mcp-port 3845</code> → <code>http://127.0.0.1:3845/mcp</code>）；若客户端不接受 loopback URL，则这个豆包版本不支持本地 MCP。</li>
 <li>第一次启动慢：Electron 启动需要几秒。</li>
 <li>豆包能连接但工具调用失败：看豆包错误信息，确认路径存在、文件可读、没有中文路径兼容问题。</li>

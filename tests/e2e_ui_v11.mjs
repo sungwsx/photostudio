@@ -37,7 +37,7 @@ try {
   await page.click('[data-testid="mcp-open"]');
   await waitUntil(() => document.querySelector('[data-testid="dialog-mcp"]').hidden === false && document.querySelector('#mcp-config').textContent.includes('mcpServers'));
   const mcp = await page.evaluate(() => ({ title: document.querySelector('#mcp-title').textContent, cmd: document.querySelector('#mcp-command').textContent, cfg: document.querySelector('#mcp-config').textContent, tabs: Array.from(document.querySelectorAll('[data-mcp-tab]')).map((b) => b.dataset.mcpTab) }));
-  check('MCP button opens the onboarding dialog with a real command path', /--mcp/.test(mcp.cmd) && /PhotoStudio|electron|app/i.test(mcp.cmd) && mcp.cfg.includes('"command"') && mcp.tabs.length === 5 && (process.platform !== 'win32' || mcp.cfg.includes('"ELECTRON_NO_ATTACH_CONSOLE": "1"')), JSON.stringify(mcp).slice(0, 250));
+  check('MCP button opens the onboarding dialog with a real command path', /PhotoStudio|electron|app/i.test(mcp.cmd) && mcp.cfg.includes('"command"') && mcp.tabs.length === 5 && (process.platform === 'win32' ? mcp.cfg.includes('"ELECTRON_RUN_AS_NODE": "1"') && mcp.cfg.includes('mcp-stdio-bridge.js') : /--mcp/.test(mcp.cmd)), JSON.stringify(mcp).slice(0, 250));
   await page.click('[data-mcp-tab="codex"]');
   await waitUntil(() => document.querySelector('#mcp-config').textContent.includes('[mcp_servers.photostudio]'));
   const codexMcp = await page.evaluate(() => ({

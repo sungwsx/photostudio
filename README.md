@@ -135,29 +135,29 @@ PhotoStudio 是一个用 **Electron + 原生 HTML / CSS / JavaScript** 写的 Ph
 ./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp
 
 # Windows（PowerShell，解压后）
-$env:ELECTRON_NO_ATTACH_CONSOLE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp
+$env:ELECTRON_RUN_AS_NODE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" "C:\PhotoStudio\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js"
 
 # 源码目录
 cd app && npm run mcp
 ```
 
-然后在支持 stdio MCP 的客户端里把「命令」设为 PhotoStudio 的绝对路径，「参数」设为 `--mcp`：
+然后在支持 stdio MCP 的客户端里使用下面配置（macOS 用 `--mcp`；Windows 用随包附带的 `mcp-stdio-bridge.js`）：
 
 ```json
 {
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"],
+      "args": ["C:\\PhotoStudio\\PhotoStudio-win-x64\\resources\\app\\mcp-stdio-bridge.js"],
       "env": {
-        "ELECTRON_NO_ATTACH_CONSOLE": "1"
+        "ELECTRON_RUN_AS_NODE": "1"
       }
     }
   }
 }
 ```
 
-Windows 上必须带 `ELECTRON_NO_ATTACH_CONSOLE=1`，否则 Electron 会把 stdio 接到控制台而不是 MCP 客户端的管道；App 的「接入 MCP」向导会自动生成该字段。
+Windows GUI Electron 不能稳定继承客户端的 stdin 管道。`ELECTRON_RUN_AS_NODE=1` 让同一个 `PhotoStudio.exe` 运行内置桥接脚本，再启动隐藏的 loopback MCP 后端并转发 JSON-RPC；不需要另装 Node。App 的「接入 MCP」向导会自动生成完整配置。
 
 豆包详细步骤（不同版本菜单名不同）见 [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md)；协议、102 个工具、返回格式见 [MCP.md](MCP.md)。  
 也可以用本机 HTTP：`PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`（仅 loopback）。App 右上角 **接入 MCP** 有各客户端向导。
@@ -257,7 +257,7 @@ Windows 安装包目前通过 macOS 上的 Electron win32-x64 运行时交叉打
 | **批处理 CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`，6 个输出尺寸校验 |
 | **OCR 单测** | **42 / 42** | tesseract.js 真实识别中文 / 英文 fixture；坏图 / 超时 / 恢复 |
 | **PSD 单测** | **134 / 134** | ag-psd 往返：图层、混合模式、alpha、保真结构、组与蒙版、异常输入 |
-| **MCP HTTP 单测** | **13 / 13** | 协议 / 批处理 / CORS / Host / Origin / 错误码 |
+| **MCP HTTP 单测** | **14 / 14** | 协议 / 批处理 / CORS / Host / Origin / 错误码 / 请求体上限 |
 | **滤镜库单测** | **89 / 89** | `app/filters.js` 纯 Node：25 款滤镜、强度混合、确定性、alpha 保持、异常输入；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除；长名称 hash slug、元数据桩 + 按需加载（同步 / 异步 loader）、未加载时报错 |
 | **滤镜库 UI E2E** | **80 / 80** | 真实 Electron：滤镜库对话框、卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前 / 所有图层 + 撤销、滤镜调整图层 + 编辑、AI + MCP 工具；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、元数据列表与按需读取、LUT 库安全（长名碰撞、同 slug 消歧、符号链接目录 / 索引 / 文件拒绝（含移除）、只读目录移除失败、失败 `lut_path` 不留库、旧索引迁移、列表 64 个上限） |
 | **选最佳照片单测** | **44 / 44** | `app/best-photo.js` 纯 Node：清晰 / 模糊、曝光、噪点、色彩、对比、构图、dHash 去重、AI 融合、30 张批量、异常输入 |
@@ -285,7 +285,7 @@ node tests/e2e_mcp_v11.mjs         # 55
 node tests/e2e_mcp_http.mjs        # 8（真实 Electron --mcp-http）
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14（Playwright Electron）
-node tests/test-mcp-http.mjs       # 13（纯 Node）
+node tests/test-mcp-http.mjs       # 14（纯 Node）
 node tests/test-filters.mjs        # 89（纯 Node，滤镜引擎 + .cube LUT）
 node tests/e2e_filters.mjs         # 80（Playwright Electron，滤镜库 UI + LUT）
 node tests/test-best-photo.mjs     # 44（纯 Node，评分引擎）

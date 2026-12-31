@@ -41,7 +41,7 @@ node tests/e2e_ai_upload.mjs
 node tests/e2e_mcp.mjs
 ```
 
-真实 Electron 子进程 `electron . --mcp`：stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（102 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
+真实 Electron 子进程：macOS / Linux 直连 `electron . --mcp`；Windows 由共享 helper 以 `ELECTRON_RUN_AS_NODE=1` 启动 `mcp-stdio-bridge.js`，再连接隐藏的 loopback 后端。覆盖 stdin/stdout newline-delimited JSON-RPC：initialize → tools/list（102 个工具）→ photo_open_image（1333×604 合成样例看板）→ get_document_state → get_preview（MCP image content + preview_path）→ find_red_boxes → replace_red_boxes_with_image(image_path) → 预览变化 → export PNG 1333×604 → undo/redo → apply_adjustment（黑白）→ 打开第二个文档/list/select → 缺失文件/未知工具错误 → stdin 关闭后 exit 0。结果：[out/mcp-results.json](out/mcp-results.json)；打包版：[out/mcp-results-packaged.json](out/mcp-results-packaged.json)。截图：[out/mcp_preview_before.jpg](out/mcp_preview_before.jpg) · [out/mcp_preview_after.jpg](out/mcp_preview_after.jpg) · [out/mcp_export_after.png](out/mcp_export_after.png)。
 
 打包版复测（macOS）：
 
@@ -57,7 +57,7 @@ node tests/e2e_mcp.mjs
 | --- | --- | --- |
 | `node tests/e2e_mcp_v11.mjs` | **55 / 55** | 文档 bbox / text_style、snapshot / inspect / assert / diff / restore、update_text、resize、调整图层显隐与更新、蒙版、组、save / close、OCR detect / replace / redact、subject / remove / replace background、PSD 往返、模板 / apply_recipe / batch_apply、`photo_pick_best`（5 项，含 JPEG EXIF 与 HDR 组保护） |
 | `node tests/e2e_mcp_http.mjs` | **8 / 8** | 真实 `--mcp-http --mcp-port 0`：health、initialize + session id、tools/list 102、tools/call、202 通知、GET 405 |
-| `node tests/test-mcp-http.mjs` | **13 / 13** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 |
+| `node tests/test-mcp-http.mjs` | **14 / 14** | 纯 Node HTTP 传输：health、session、batch、CORS、Host / Origin 拒绝、400 / 404 / 405 / 413 |
 | `node tests/test-filters.mjs` | **89 / 89** | 纯 Node 滤镜单测（`app/filters.js`）：25 款滤镜注册表、逐滤镜像素变化 / 强度 0 不变 / 确定性 / alpha 保持 / 输入不修改、强度混合、边界与异常、跨进程确定性、合成 PNG 输出到 `out/filters/`；`.cube` LUT 解析（1D / 3D、DOMAIN、错误输入）、三线性插值、强度混合、注册 / 解析 / 移除；长名称 hash slug、元数据桩 + 按需加载（同步 / 异步 loader）、未加载时报错 |
 | `node tests/e2e_filters.mjs` | **80 / 80** | 真实 Electron：滤镜 → 滤镜库… 对话框、缩略图与卡片名称可见性（默认 / 紧凑窗口）、分类、实时预览、强度、取消恢复、当前图层 / 所有图层 + 撤销、滤镜调整图层 + 编辑 + 撤销、AI `list_filters` / `apply_filter`、MCP `photo_list_filters` / `photo_apply_filter`；LUT 导入 / 拒绝 / 移除、LUT 分类与缩略图、LUT 调整图层 + 编辑、AI / MCP `lut_path`、元数据列表与按需读取、LUT 库安全（长名碰撞、同 slug 消歧、符号链接目录 / 索引 / 文件拒绝（含移除）、只读目录移除失败、失败 `lut_path` 不留库、旧索引迁移、列表 64 个上限）、无 pageerror |
 | `node tests/e2e_batch_cli.mjs` | **5 / 5** | `--batch app/recipes/ecommerce-multi-size.json --in --out` → 2 输入 × 3 尺寸 = 6 输出；尺寸校验 |

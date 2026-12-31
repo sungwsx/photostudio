@@ -118,6 +118,16 @@ function closePromptEnabled() {
   return true;
 }
 
+function processExists(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return !(err && err.code === 'ESRCH');
+  }
+}
+
 async function flushRendererAutosave(win) {
   if (!win || win.isDestroyed()) return { ok: false, error: 'WINDOW_DESTROYED' };
   try {
@@ -951,17 +961,23 @@ function registerIpc() {
   });
 
   ipcMain.handle('app:info', async () => {
+    const isWindows = process.platform === 'win32';
+    const appPath = app.getAppPath();
     const devArgs = app.isPackaged ? ['--mcp'] : [app.getAppPath(), '--mcp'];
+    const bridgePath = path.join(appPath, 'mcp-stdio-bridge.js');
+    const stdioArgs = isWindows
+      ? (app.isPackaged ? [bridgePath] : [bridgePath, '--app-dir', appPath])
+      : devArgs;
     return {
       platform: process.platform,
       isPackaged: app.isPackaged,
       version: app.getVersion(),
       execPath: process.execPath,
-      appPath: app.getAppPath(),
+      appPath,
       home: os.homedir(),
       mcpCommand: process.execPath,
-      mcpArgs: devArgs,
-      mcpEnv: process.platform === 'win32' ? { ELECTRON_NO_ATTACH_CONSOLE: '1' } : {},
+      mcpArgs: stdioArgs,
+      mcpEnv: isWindows ? { ELECTRON_RUN_AS_NODE: '1' } : {},
       mcpHttpCommand: process.execPath,
       mcpHttpArgs: devArgs.map((x) => x === '--mcp' ? '--mcp-http' : x)
     };
@@ -1320,10 +1336,28 @@ app.whenReady().then(async () => {
       const { createMcpCore } = require('./mcp-server');
       const { createMcpHttpServer } = require('./mcp-http');
       const core = createMcpCore({ app, window: mainWindow });
-      const srv = await createMcpHttpServer({ core, port: args.mcpPort, version: app.getVersion() });
+      const maxBodyBytes = Number(process.env.PHOTOSTUDIO_MCP_HTTP_MAX_BODY_BYTES);
+      const srv = await createMcpHttpServer({
+        core,
+        port: args.mcpPort,
+        version: app.getVersion(),
+        maxBodyBytes: Number.isFinite(maxBodyBytes) && maxBodyBytes > 0 ? maxBodyBytes : undefined
+      });
+      const bridgeParentPid = Number(process.env.PHOTOSTUDIO_MCP_BRIDGE_PARENT_PID);
+      const bridgeWatch = Number.isInteger(bridgeParentPid) && bridgeParentPid > 0
+        ? setInterval(() => {
+            if (!processExists(bridgeParentPid)) {
+              try { app.quit(); } catch (_) { /* already quitting */ }
+            }
+          }, 1000)
+        : null;
+      if (bridgeWatch && typeof bridgeWatch.unref === 'function') bridgeWatch.unref();
       process.stdout.write('PHOTOSTUDIO_MCP_HTTP_URL ' + srv.url + '\n');
       process.stderr.write('PhotoStudio MCP HTTP listening on ' + srv.url + ' (health: ' + srv.healthUrl + ')\n');
-      app.on('before-quit', () => { try { srv.close(); } catch (_) {} });
+      app.on('before-quit', () => {
+        if (bridgeWatch) clearInterval(bridgeWatch);
+        try { srv.close(); } catch (_) {}
+      });
     } catch (err) {
       process.stderr.write('PhotoStudio MCP HTTP failed to start: ' + (err && err.stack ? err.stack : err) + '\n');
       app.exit(1);

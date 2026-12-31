@@ -21,6 +21,7 @@ const crypto = require('node:crypto');
 const PACKAGE_VERSION = require('./package.json').version;
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
+const HARD_MAX_BODY_BYTES = 256 * 1024 * 1024;
 const ALLOWED_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 
 function isLoopbackOrigin(origin) {
@@ -36,16 +37,25 @@ function isLoopbackRemote(addr) {
   return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 }
 
-function readBody(req) {
+function readBody(req, maxBodyBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let tooLarge = false;
     req.on('data', (c) => {
+      if (tooLarge) return;
       size += c.length;
-      if (size > MAX_BODY_BYTES) { reject(new Error('request body too large')); try { req.destroy(); } catch (_) {} return; }
+      if (size > maxBodyBytes) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => {
+      if (tooLarge) reject(new Error('request body too large'));
+      else resolve(Buffer.concat(chunks).toString('utf8'));
+    });
     req.on('error', reject);
   });
 }
@@ -56,6 +66,10 @@ function createMcpHttpServer(options) {
   if (!core || typeof core.handleMessage !== 'function') throw new Error('createMcpHttpServer requires core.handleMessage(msg)');
   const host = options.host || '127.0.0.1';
   const requestedPort = Number.isFinite(Number(options.port)) ? Number(options.port) : 3845;
+  const requestedMaxBody = Number(options.maxBodyBytes);
+  const maxBodyBytes = Number.isFinite(requestedMaxBody) && requestedMaxBody > 0
+    ? Math.min(Math.floor(requestedMaxBody), HARD_MAX_BODY_BYTES)
+    : MAX_BODY_BYTES;
   const sessions = new Set();
   let queue = Promise.resolve();
 
@@ -118,7 +132,7 @@ function createMcpHttpServer(options) {
     }
 
     let text;
-    try { text = await readBody(req); }
+    try { text = await readBody(req, maxBodyBytes); }
     catch (err) {
       res.writeHead(413, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, cors));
       res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'request body too large' } })); return;

@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- **Windows CI 与 Windows MCP stdio**：修复 Windows 纯 Node 权限测试硬编码 POSIX 路径；Windows UI E2E 强制使用 1440×900 初始窗口，避免 1024 宽桌面误触发紧凑布局；Windows MCP 子进程及 App 生成的客户端配置统一设置 `ELECTRON_NO_ATTACH_CONSOLE=1`，防止 Electron GUI 进程把 stdin/stdout 接到控制台而导致 `initialize` 超时。README / README.en / USER_MANUAL / MCP.md / DOUBAO_MCP_GUIDE.md 与 Windows 包内 `mcp-config.example.json` 已同步。
+- **Windows CI 与 Windows MCP stdio**：修复 Windows 纯 Node 权限测试硬编码 POSIX 路径、macOS 解压单测缺少 `unzip` 的跨平台失败，以及 UI E2E 在 1024 宽桌面误触发紧凑布局；Windows 新增 `mcp-stdio-bridge.js`，由同一个 `PhotoStudio.exe` 在 `ELECTRON_RUN_AS_NODE=1` 下启动隐藏的 loopback MCP 后端并转发 stdio JSON-RPC，绕开 Windows GUI 子系统无法稳定继承 stdin 管道的问题。App 配置向导、Windows 包示例、测试与 README / README.en / USER_MANUAL / MCP.md / DOUBAO_MCP_GUIDE.md 已同步。
 
 ## [1.6.0] — 2026-12-30
 

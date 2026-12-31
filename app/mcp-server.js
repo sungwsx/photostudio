@@ -5,7 +5,7 @@
  *
  * Doubao Agent (豆包工作 → 本地电脑 → 自定义连接器 / 本地命令 stdio) or any
  * MCP client can launch:
- *     PhotoStudio.exe --mcp        (Windows)
+ *     PhotoStudio.exe mcp-stdio-bridge.js  (Windows, ELECTRON_RUN_AS_NODE=1)
  *     PhotoStudio.app/.../PhotoStudio --mcp   (macOS)
  *
  * The MCP process opens a hidden PhotoStudio window and drives the same
