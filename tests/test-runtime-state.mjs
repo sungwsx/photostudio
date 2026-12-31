@@ -117,7 +117,10 @@ try {
 
   const initialPermission = state.getPermission();
   check('permission defaults to draft with no roots', initialPermission.mode === 'draft' && initialPermission.paused === false && initialPermission.roots.length === 0, JSON.stringify(initialPermission));
-  const controlled = state.setPermission({ mode: 'controlled', roots: ['/tmp/a', '/tmp/a', '/tmp/b'] });
+  const controlled = state.setPermission({
+    mode: 'controlled',
+    roots: [path.join(temp, 'a'), path.join(temp, 'a'), path.join(temp, 'b')]
+  });
   const reloaded = RuntimeState.createRuntimeState(null, { userDataDir: temp }).getPermission();
   check('permission state persists, normalizes roots and derives paused', controlled.mode === 'controlled' && controlled.paused === false && controlled.roots.length === 2 && reloaded.mode === 'controlled' && reloaded.roots.length === 2, JSON.stringify(reloaded));
   let invalidModeRejected = false;
@@ -169,12 +172,14 @@ try {
   };
   const core = createMcpCore({ app: fakeApp, window: fakeWindow });
   try {
-    state.setPermission({ mode: 'controlled', roots: ['/tmp/shared'] });
+    const sharedRoot = path.join(temp, 'shared');
+    state.setPermission({ mode: 'controlled', roots: [sharedRoot] });
     const synced = await core.callTool('photo_permission_status', {});
-    check('MCP core syncs permission changes written by the app', synced.ok && synced.mode === 'controlled' && synced.roots[0] === '/tmp/shared', JSON.stringify(synced));
-    const updated = await core.callTool('photo_set_permission_mode', { mode: 'approval', root: '/tmp/from-mcp' });
+    check('MCP core syncs permission changes written by the app', synced.ok && synced.mode === 'controlled' && synced.roots[0] === sharedRoot, JSON.stringify(synced));
+    const mcpRoot = path.join(temp, 'from-mcp');
+    const updated = await core.callTool('photo_set_permission_mode', { mode: 'approval', root: mcpRoot });
     const written = state.getPermission();
-    check('MCP permission changes are written back to shared state', updated.ok && updated.mode === 'approval' && written.mode === 'approval' && written.roots[0] === '/tmp/from-mcp', JSON.stringify({ updated, written }));
+    check('MCP permission changes are written back to shared state', updated.ok && updated.mode === 'approval' && written.mode === 'approval' && written.roots[0] === mcpRoot, JSON.stringify({ updated, written }));
     const forged = await core.callTool('photo_export_image', {
       path: path.join(temp, 'forged.png'),
       _internal_approved: true

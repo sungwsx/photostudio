@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -77,6 +78,7 @@ async function launch(extraEnv = {}) {
   });
   const page = await app.firstWindow();
   await waitUntil(() => page.evaluate(() => window.__photoStudioReady === true), null, 20000);
+  await ensureFullViewport(page);
   return { app, page };
 }
 

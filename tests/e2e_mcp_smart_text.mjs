@@ -9,6 +9,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { mcpStdioLaunch } from './mcp-stdio-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -34,6 +35,7 @@ try {
   /* ---------- 0. synthetic fixtures (drawn by the real renderer, hidden window) ---------- */
   const { _electron: electron } = appRequire('playwright');
   const genEnv = { ...process.env }; delete genEnv.ELECTRON_RUN_AS_NODE;
+  if (process.platform === 'win32') genEnv.ELECTRON_NO_ATTACH_CONSOLE = '1';
   genEnv.PHOTOSTUDIO_E2E_HIDDEN = '1';
   genEnv.PHOTOSTUDIO_AI_BASE_URL = 'http://127.0.0.1:9/v1';
   genEnv.PHOTOSTUDIO_UPDATE_DISABLE = '1';
@@ -106,12 +108,13 @@ try {
     JSON.stringify(fixtures.map((f) => [f.name, f.family, f.size, f.color])));
 
   /* ---------- 1. MCP stdio child ---------- */
-  const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-  env.PHOTOSTUDIO_E2E_HIDDEN = '1';
-  env.PHOTOSTUDIO_UPDATE_DISABLE = '1';
-  const exe = process.env.PHOTOSTUDIO_MCP_EXE || appRequire('electron');
   const packagedExe = process.env.PHOTOSTUDIO_MCP_EXE || '';
-  const spawnArgs = packagedExe ? ['--mcp'] : (process.platform === 'linux' ? [appDir, '--mcp', '--no-sandbox', '--disable-gpu'] : [appDir, '--mcp']);
+  const { exe, args: spawnArgs, env } = mcpStdioLaunch({
+    appDir,
+    appRequire,
+    packagedExe,
+    extraEnv: { PHOTOSTUDIO_E2E_HIDDEN: '1', PHOTOSTUDIO_UPDATE_DISABLE: '1' }
+  });
   child = spawn(exe, spawnArgs, { cwd: appDir, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let nextId = 1, buf = '';
   const pending = new Map();

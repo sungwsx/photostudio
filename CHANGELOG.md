@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Windows CI 与 Windows MCP stdio**：修复 Windows 纯 Node 权限测试硬编码 POSIX 路径、macOS 解压单测缺少 `unzip` 的跨平台失败，以及 UI E2E 在 1024 宽桌面误触发紧凑布局；Windows 新增 `mcp-stdio-bridge.js`，由同一个 `PhotoStudio.exe` 在 `ELECTRON_RUN_AS_NODE=1` 下启动隐藏的 loopback MCP 后端并转发 stdio JSON-RPC，绕开 Windows GUI 子系统无法稳定继承 stdin 管道的问题。App 配置向导、Windows 包示例、测试与 README / README.en / USER_MANUAL / MCP.md / DOUBAO_MCP_GUIDE.md 已同步。
+
 ## [1.6.0] — 2026-12-30
 
 正式发布：[v1.6.0 Release](https://github.com/sungwsx/photostudio/releases/tag/v1.6.0)。

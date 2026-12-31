@@ -115,6 +115,8 @@ jobs:
     name: Windows · UI E2E (Playwright Electron)
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      PHOTOSTUDIO_SIZE: 1440x900
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

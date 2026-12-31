@@ -81,6 +81,50 @@ try {
   check('HTTP test threw', false, err && err.stack || err);
 }
 await srv.close();
+
+const limited = await createMcpHttpServer({ core, port: 0, maxBodyBytes: 1024 });
+try {
+  const early = await new Promise((resolve, reject) => {
+    let settled = false;
+    let req;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      reject(new Error('server waited for the oversized request to end'));
+    }, 3000);
+    req = http.request({
+      hostname: '127.0.0.1',
+      port: limited.port,
+      path: '/mcp',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Transfer-Encoding': 'chunked' }
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        req.destroy();
+        resolve({ status: res.statusCode, body });
+      });
+    });
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
+    req.write('x'.repeat(2048));
+  });
+  d = JSON.parse(early.body);
+  check('custom maxBodyBytes returns JSON-RPC 413 before the oversized body ends', early.status === 413 && d.error && d.error.code === -32600 && /too large/.test(d.error.message), early.status + ' ' + JSON.stringify(d));
+} finally {
+  await limited.close();
+}
+
 const summary = { at: new Date().toISOString(), passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok).length, total: checks.length, checks };
 fs.writeFileSync(path.join(outDir, 'mcp-http-results.json'), JSON.stringify(summary, null, 2));
 console.log('SUMMARY', JSON.stringify({ passed: summary.passed, failed: summary.failed, total: summary.total }));

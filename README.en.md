@@ -107,25 +107,30 @@ Open the app → open a PNG / JPG / WebP → edit with the left toolbar or the A
 # macOS (packaged)
 ./PhotoStudio.app/Contents/MacOS/PhotoStudio --mcp
 
-# Windows (unzipped)
-C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe --mcp
+# Windows (PowerShell, unzipped)
+$env:ELECTRON_RUN_AS_NODE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" "C:\PhotoStudio\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js"
 
 # From source
 cd app && npm run mcp
 ```
 
-In a stdio MCP client set the command to the absolute PhotoStudio path and the argument to `--mcp`:
+In a stdio MCP client use the config below (`--mcp` on macOS; the bundled `mcp-stdio-bridge.js` on Windows):
 
 ```json
 {
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"]
+      "args": ["C:\\PhotoStudio\\PhotoStudio-win-x64\\resources\\app\\mcp-stdio-bridge.js"],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": "1"
+      }
     }
   }
 }
 ```
+
+Windows GUI Electron does not reliably inherit the MCP client's stdin pipe. `ELECTRON_RUN_AS_NODE=1` runs the bundled bridge in the same `PhotoStudio.exe`, which starts a hidden loopback MCP backend and forwards JSON-RPC. No separate Node installation is needed. The in-app **MCP** wizard generates the full config automatically.
 
 For Doubao setup see [DOUBAO_MCP_GUIDE.md](DOUBAO_MCP_GUIDE.md) (Chinese). Protocol, tool list and return shapes are in [MCP.md](MCP.md).  
 HTTP mode: `PhotoStudio --mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp` (loopback only). The app's **接入 MCP** button generates client configs for Doubao, Claude Desktop, Cursor, Codex and HTTP.
@@ -222,7 +227,7 @@ Windows packaging steps are described in [docs/PUBLISHING.md](docs/PUBLISHING.md
 | **Batch CLI E2E** | **5 / 5** | `--batch` + `--in` + `--out`, six output sizes verified |
 | **OCR unit** | **42 / 42** | real tesseract.js Chinese / English fixtures; corrupt / timeout recovery |
 | **PSD unit** | **134 / 134** | ag-psd round-trip: layers, blend modes, alpha, fidelity structure, groups and masks, bad input |
-| **MCP HTTP unit** | **13 / 13** | protocol, batch, CORS, Host/Origin guards, error codes |
+| **MCP HTTP unit** | **14 / 14** | protocol, batch, CORS, Host/Origin guards, error codes, request-size limit |
 | **Filter unit** | **89 / 89** | `app/filters.js` plain Node: 25 filters, intensity blending, determinism, alpha, error cases; `.cube` LUT parsing (1D / 3D, DOMAIN, bad input), trilinear interpolation, intensity blend, register / resolve / remove; long-name hash slugs, metadata-only stubs + on-demand loading (sync / async loader), clear error when data is not loaded |
 | **Filter UI E2E** | **80 / 80** | real Electron: gallery dialog, card labels visible (default + compact window), categories, live preview, intensity, cancel restore, layer / all + undo, filter adjustment layer + edit, AI + MCP tools; LUT import / reject / remove, LUT tab + thumbnails, LUT adjustment layer + edit, AI / MCP `lut_path`, metadata-only listing + on-demand read, LUT library safety (long-name collisions, same-slug disambiguation, symlink dir / index / file rejection including removal, read-only remove failure, failed `lut_path` leaves no import, legacy index migration, 64-entry listing cap) |
 | **Best-photo unit** | **44 / 44** | `app/best-photo.js` plain Node: sharp / blurry, exposure, noise, color, contrast, composition, dHash de-dup, AI blend, 30-photo batch, bad input |
@@ -248,7 +253,7 @@ node tests/e2e_mcp_v11.mjs         # 55
 node tests/e2e_mcp_http.mjs        # 8 (real Electron --mcp-http)
 node tests/e2e_batch_cli.mjs       # 5
 node tests/e2e_ui_v11.mjs          # 14 (Playwright Electron)
-node tests/test-mcp-http.mjs       # 13 (plain Node)
+node tests/test-mcp-http.mjs       # 14 (plain Node)
 node tests/test-ocr.mjs            # 42
 node tests/test-filters.mjs        # 89 (plain Node, filter engine + .cube LUTs)
 node tests/e2e_filters.mjs         # 80 (Playwright Electron, filter gallery + LUTs)

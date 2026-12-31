@@ -363,8 +363,8 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 | --- | --- |
 | 名称 | PhotoStudio |
 | 命令 | 你的 `PhotoStudio.exe` 绝对路径 |
-| 参数 | `--mcp` |
-| 环境变量 | 留空 |
+| 参数 | 你的 `resources\app\mcp-stdio-bridge.js` 绝对路径 |
+| 环境变量 | `ELECTRON_RUN_AS_NODE=1` |
 
 6. 保存并启用 / 重新加载连接器（有的版本要新开任务）。
 
@@ -375,11 +375,16 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
   "mcpServers": {
     "photostudio": {
       "command": "C:\\PhotoStudio\\PhotoStudio-win-x64\\PhotoStudio.exe",
-      "args": ["--mcp"]
+      "args": ["C:\\PhotoStudio\\PhotoStudio-win-x64\\resources\\app\\mcp-stdio-bridge.js"],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": "1"
+      }
     }
   }
 }
 ```
+
+Windows GUI Electron 不能稳定继承客户端传入的 stdin 管道。`ELECTRON_RUN_AS_NODE=1` 让同一个 `PhotoStudio.exe` 运行随包附带的桥接脚本，再启动隐藏的 loopback MCP 后端并转发 JSON-RPC；不需要另装 Node。App 的「接入 MCP」向导与压缩包内的 `mcp-config.example.json` 已自动包含完整配置。
 
 > 豆包不同版本的菜单名可能不同。如果你的版本只有「远程 URL」连接器、没有「本地命令 / stdio」：可以试试 1.1.0 的 HTTP 模式——先运行 `PhotoStudio.exe --mcp-http --mcp-port 3845`，URL 填 `http://127.0.0.1:3845/mcp`；如果客户端连本机 URL 也不接受，请升级豆包，或改用 Claude Desktop / Cursor / Codex 等支持 stdio MCP 的客户端。
 
@@ -424,9 +429,9 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 
 ### 9.4 排错
 
-- 工具不出现：确认连接器里「命令」是完整绝对路径、「参数」是 `--mcp`；先解压完整目录。可在 PowerShell 里试：
-  `& "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" --mcp`
-  （它会等待标准输入；Ctrl+C 退出，不弹窗口是正常的。）
+- 工具不出现：确认连接器里「命令」是 `PhotoStudio.exe` 的完整绝对路径、「参数」是 `resources\app\mcp-stdio-bridge.js` 的完整绝对路径、环境变量是 `ELECTRON_RUN_AS_NODE=1`；先解压完整目录。可在 PowerShell 里试：
+  `$env:ELECTRON_RUN_AS_NODE = "1"; & "C:\PhotoStudio\PhotoStudio-win-x64\PhotoStudio.exe" "C:\PhotoStudio\PhotoStudio-win-x64\resources\app\mcp-stdio-bridge.js"`
+  （它会等待标准输入，Ctrl+C 退出，不弹窗口是正常的。）
 - 提示只有 URL：先试 HTTP 模式（`--mcp-http --mcp-port 3845` → `http://127.0.0.1:3845/mcp`）；若客户端不接受 loopback URL，则这个豆包版本不支持本地 MCP。
 - 第一次启动慢：Electron 启动需要几秒。
 - 豆包能连接但工具调用失败：看豆包错误信息，确认路径存在、文件可读、没有中文路径兼容问题。
@@ -463,7 +468,7 @@ curl.exe -H "Authorization: Bearer magpie" http://127.0.0.1:3425/v1/models
 确认 Magpie 在 `127.0.0.1:3425` 运行，点 banner 的「重试」或「运行设置 → 刷新模型」。没有 Magpie 的话，用豆包 MCP（第 9 节）或手动编辑。
 
 **Q：豆包里看不到 PhotoStudio 工具？**  
-先确认豆包有「本地命令 / stdio」连接器入口；检查 exe 绝对路径、参数 `--mcp`、目录完整。若只有远程 URL 连接器，这个豆包版本无法接本地 MCP。
+先确认豆包有「本地命令 / stdio」连接器入口；检查 `PhotoStudio.exe` 绝对路径、`mcp-stdio-bridge.js` 绝对路径、`ELECTRON_RUN_AS_NODE=1` 与目录完整性。若只有远程 URL 连接器，这个豆包版本无法接本地 MCP。
 
 **Q：怎么把红框里的图片换掉？**  
 第 8.4 节：打开带红框的截图 → 在 AI 助手点回形针上传新图 → 发「把红框中的图片替换为我上传的这张图片」。

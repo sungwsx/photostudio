@@ -8,6 +8,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { mcpStdioLaunch } from './mcp-stdio-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -17,9 +18,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const appRequire = createRequire(path.join(appDir, 'package.json'));
 const { PNG } = appRequire('pngjs');
 const packagedExe = process.env.PHOTOSTUDIO_MCP_EXE || '';
-const exe = packagedExe || appRequire('electron');
-const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-const spawnArgs = packagedExe ? ['--mcp'] : (process.platform === 'linux' ? [appDir, '--mcp', '--no-sandbox', '--disable-gpu'] : [appDir, '--mcp']);
+const { exe, args: spawnArgs, env } = mcpStdioLaunch({ appDir, appRequire, packagedExe });
 const child = spawn(exe, spawnArgs, { cwd: appDir, env, stdio: ['pipe', 'pipe', 'pipe'] });
 
 const checks = [];

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -30,15 +31,20 @@ async function waitUntil(fn, arg = null, timeout = 30000) {
 }
 try {
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
 
   // 1. MCP dialog via the top-bar button.
   await page.click('[data-testid="mcp-open"]');
   await waitUntil(() => document.querySelector('[data-testid="dialog-mcp"]').hidden === false && document.querySelector('#mcp-config').textContent.includes('mcpServers'));
   const mcp = await page.evaluate(() => ({ title: document.querySelector('#mcp-title').textContent, cmd: document.querySelector('#mcp-command').textContent, cfg: document.querySelector('#mcp-config').textContent, tabs: Array.from(document.querySelectorAll('[data-mcp-tab]')).map((b) => b.dataset.mcpTab) }));
-  check('MCP button opens the onboarding dialog with a real command path', /--mcp/.test(mcp.cmd) && /PhotoStudio|electron|app/i.test(mcp.cmd) && mcp.cfg.includes('"command"') && mcp.tabs.length === 5, JSON.stringify(mcp).slice(0, 250));
+  check('MCP button opens the onboarding dialog with a real command path', /PhotoStudio|electron|app/i.test(mcp.cmd) && mcp.cfg.includes('"command"') && mcp.tabs.length === 5 && (process.platform === 'win32' ? mcp.cfg.includes('"ELECTRON_RUN_AS_NODE": "1"') && mcp.cfg.includes('mcp-stdio-bridge.js') && mcp.cmd.startsWith('$env:ELECTRON_RUN_AS_NODE = "1"; & ') && mcp.cmd.includes('mcp-stdio-bridge.js') : /--mcp/.test(mcp.cmd)), JSON.stringify(mcp).slice(0, 250));
   await page.click('[data-mcp-tab="codex"]');
   await waitUntil(() => document.querySelector('#mcp-config').textContent.includes('[mcp_servers.photostudio]'));
-  check('MCP dialog switches to the Codex TOML config', await page.evaluate(() => document.querySelector('#mcp-config-label').textContent.includes('Codex') && document.querySelector('#mcp-config').textContent.includes('[mcp_servers.photostudio]')));
+  const codexMcp = await page.evaluate(() => ({
+    label: document.querySelector('#mcp-config-label').textContent,
+    cfg: document.querySelector('#mcp-config').textContent
+  }));
+  check('MCP dialog switches to the Codex TOML config', codexMcp.label.includes('Codex') && codexMcp.cfg.includes('[mcp_servers.photostudio]') && (process.platform !== 'win32' || codexMcp.cfg.includes('[mcp_servers.photostudio.env]')), JSON.stringify(codexMcp).slice(0, 250));
   await page.click('[data-mcp-tab="http"]');
   await waitUntil(() => document.querySelector('#mcp-config').textContent.includes('127.0.0.1:3845/mcp'));
   check('MCP dialog HTTP tab shows the loopback URL and --mcp-http command', await page.evaluate(() => document.querySelector('#mcp-command').textContent.includes('--mcp-http')));
