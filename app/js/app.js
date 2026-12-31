@@ -9220,6 +9220,9 @@
     const envEntries = Object.entries(mcpEnv).filter(([key, value]) => key && value != null);
     const quote = (s) => (/[\s"]/.test(String(s)) ? '"' + String(s).replace(/"/g, '\\"') + '"' : String(s));
     const cmdline = [cmd, ...args].map(quote).join(' ');
+    const shellCmdline = info.platform === 'win32' && mcpEnv.ELECTRON_RUN_AS_NODE
+      ? '$env:ELECTRON_RUN_AS_NODE = "1"; & ' + cmdline
+      : cmdline;
     const serverConfig = { command: cmd, args };
     if (envEntries.length) serverConfig.env = Object.fromEntries(envEntries);
     const jsonConfig = JSON.stringify({ mcpServers: { photostudio: serverConfig } }, null, 2);
@@ -9238,22 +9241,22 @@
       ? '参数填上面显示的 <code>mcp-stdio-bridge.js</code> 路径'
       : '参数填 <code>--mcp</code>';
     if (tab === 'claude') {
-      return { commandText: cmdline, configLabel: 'Claude Desktop 配置（claude_desktop_config.json）', configText: jsonConfig,
+      return { commandText: shellCmdline, configLabel: 'Claude Desktop 配置（claude_desktop_config.json）', configText: jsonConfig,
         body: '<ol><li>打开 Claude Desktop → Settings → Developer → Edit Config（或直接打开配置文件）。</li><li>把下面的 <code>mcpServers</code> 合并进配置文件（已有其他 server 就加一项，别整段覆盖）。</li><li>完全退出并重启 Claude Desktop，在对话里让它调用 <code>photo_open_image</code> 试试。</li></ol><p>macOS 路径：<code>~/Library/Application Support/Claude/claude_desktop_config.json</code><br>Windows 路径：<code>%APPDATA%\\Claude\\claude_desktop_config.json</code></p>' };
     }
     if (tab === 'cursor') {
-      return { commandText: cmdline, configLabel: 'Cursor 配置（~/.cursor/mcp.json）', configText: jsonConfig,
+      return { commandText: shellCmdline, configLabel: 'Cursor 配置（~/.cursor/mcp.json）', configText: jsonConfig,
         body: '<ol><li>打开 Cursor → Settings → MCP → Add new MCP server（或直接编辑 <code>~/.cursor/mcp.json</code>）。</li><li>把下面的 JSON 合并进去。</li><li>在 Cursor 的 Agent 对话里说“用 PhotoStudio 打开 …”。</li></ol>' };
     }
     if (tab === 'codex') {
-      return { commandText: cmdline, configLabel: 'Codex 配置（~/.codex/config.toml）', configText: tomlConfig,
+      return { commandText: shellCmdline, configLabel: 'Codex 配置（~/.codex/config.toml）', configText: tomlConfig,
         body: '<ol><li>编辑 <code>~/.codex/config.toml</code>，加入下面的 <code>[mcp_servers.photostudio]</code> 段。</li><li>重启 Codex CLI / IDE 扩展。</li><li>在对话中让 Codex 调用 <code>photo_open_image</code>。</li></ol>' };
     }
     if (tab === 'http') {
       return { commandText: httpCmd, configLabel: 'HTTP 模式（Streamable HTTP，仅本机）', configText: JSON.stringify({ url: httpUrl }, null, 2),
         body: '<ol><li>在终端运行下面的命令，直到看到 <code>PHOTOSTUDIO_MCP_HTTP_URL ' + httpUrl + '</code>。</li><li>在只接受 URL 的 MCP 客户端里添加 <code>' + httpUrl + '</code>。</li><li>浏览器打开 <code>http://127.0.0.1:3845/health</code> 可确认服务在运行。</li></ol><p>只监听 127.0.0.1；不暴露到局域网。Claude Code 也可用：<code>claude mcp add --transport http photostudio ' + httpUrl + '</code></p>' };
     }
-    return { commandText: cmdline, configLabel: '通用 MCP 配置（JSON）', configText: jsonConfig,
+    return { commandText: shellCmdline, configLabel: '通用 MCP 配置（JSON）', configText: jsonConfig,
       body: '<ol><li>豆包桌面版 → 工作模式 → 本地电脑 → 连接器 / 本地命令（stdio）。</li><li>名称填 <code>PhotoStudio</code>，命令填下面的绝对路径，' + argsHelp + '，' + doubaoEnvHelp + '</li><li>保存后，在对话里让豆包“用 PhotoStudio 打开图片”。</li></ol><p>如果当前豆包版本没有本地命令 / stdio 入口，可以改用「HTTP 模式」标签页的本地 URL。详细步骤见仓库的 DOUBAO_MCP_GUIDE.md。</p>' };
   }
 

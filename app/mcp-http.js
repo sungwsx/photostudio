@@ -41,22 +41,46 @@ function readBody(req, maxBodyBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    let tooLarge = false;
-    req.on('data', (c) => {
-      if (tooLarge) return;
+    let settled = false;
+    const cleanup = () => {
+      req.removeListener('data', onData);
+      req.removeListener('end', onEnd);
+      req.removeListener('error', onError);
+    };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      req.on('error', () => {});
+      req.resume();
+      reject(new Error('request body too large'));
+    };
+    const onData = (c) => {
+      if (settled) return;
       size += c.length;
       if (size > maxBodyBytes) {
-        tooLarge = true;
         chunks.length = 0;
+        fail();
         return;
       }
       chunks.push(c);
-    });
-    req.on('end', () => {
-      if (tooLarge) reject(new Error('request body too large'));
-      else resolve(Buffer.concat(chunks).toString('utf8'));
-    });
-    req.on('error', reject);
+    };
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    };
+    const onError = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('error', onError);
+    if (Number(req.headers['content-length']) > maxBodyBytes) fail();
   });
 }
 
@@ -134,7 +158,7 @@ function createMcpHttpServer(options) {
     let text;
     try { text = await readBody(req, maxBodyBytes); }
     catch (err) {
-      res.writeHead(413, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, cors));
+      res.writeHead(413, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Connection': 'close' }, cors));
       res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'request body too large' } })); return;
     }
     let parsed;

@@ -84,13 +84,43 @@ await srv.close();
 
 const limited = await createMcpHttpServer({ core, port: 0, maxBodyBytes: 1024 });
 try {
-  r = await fetch(limited.url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 12, method: 'ping', pad: 'x'.repeat(2048) })
+  const early = await new Promise((resolve, reject) => {
+    let settled = false;
+    let req;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      reject(new Error('server waited for the oversized request to end'));
+    }, 3000);
+    req = http.request({
+      hostname: '127.0.0.1',
+      port: limited.port,
+      path: '/mcp',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Transfer-Encoding': 'chunked' }
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        req.destroy();
+        resolve({ status: res.statusCode, body });
+      });
+    });
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
+    req.write('x'.repeat(2048));
   });
-  d = await j(r);
-  check('custom maxBodyBytes returns a JSON-RPC 413 instead of closing the socket', r.status === 413 && d.error && d.error.code === -32600 && /too large/.test(d.error.message), r.status + ' ' + JSON.stringify(d));
+  d = JSON.parse(early.body);
+  check('custom maxBodyBytes returns JSON-RPC 413 before the oversized body ends', early.status === 413 && d.error && d.error.code === -32600 && /too large/.test(d.error.message), early.status + ' ' + JSON.stringify(d));
 } finally {
   await limited.close();
 }
