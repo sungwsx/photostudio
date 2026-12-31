@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -30,6 +31,7 @@ async function waitUntil(fn, arg = null, timeout = 30000) {
 }
 try {
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
 
   // 1. MCP dialog via the top-bar button.
   await page.click('[data-testid="mcp-open"]');

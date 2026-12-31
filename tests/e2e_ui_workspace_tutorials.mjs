@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport, setE2EViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -59,6 +60,7 @@ async function waitUntil(fn, arg = null, timeout = 30000) {
 
 try {
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
 
   const modules = await page.evaluate(() => ({
     workspace: Boolean(window.PhotoStudioWorkspaceUI),
@@ -144,7 +146,7 @@ try {
     win.setSize(1040, 615);
     return bounds;
   });
-  await page.waitForTimeout(350);
+  await setE2EViewport(page, 1040, 615);
   const compactTutorials = await page.evaluate(() => {
     const dialog = document.querySelector('#dialog-tutorials .modal').getBoundingClientRect();
     const side = document.querySelector('.tutorials-side').getBoundingClientRect();
@@ -158,7 +160,7 @@ try {
   });
   check('tutorial reader fits the 1040x615 compact window without overflow', compactTutorials.dialogFits && compactTutorials.sideVisible && compactTutorials.contentVisible && compactTutorials.noPageOverflow, JSON.stringify(compactTutorials));
   await electronApp.evaluate(({ BrowserWindow }, bounds) => { BrowserWindow.getAllWindows()[0].setBounds(bounds); }, boundsBefore);
-  await page.waitForTimeout(350);
+  await setE2EViewport(page, 1440, 900);
 
   const firstHeading = tutorialState.heading;
   await page.click('[data-tutorial-cat="composition"]');

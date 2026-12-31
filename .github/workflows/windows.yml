@@ -87,6 +87,8 @@ jobs:
       - name: Install dependencies (with Electron binary)
         working-directory: app
         run: npm ci
+      - name: Diagnose Electron stdio transports
+        run: node tests/diagnose-windows-stdio.mjs
       - name: MCP stdio E2E
         run: node tests/e2e_mcp.mjs
       - name: Compliance MCP E2E (e-commerce main image check + one-click fix)

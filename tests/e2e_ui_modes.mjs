@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport, setE2EViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -60,11 +61,13 @@ const gsExpr = `(id) => { const el = document.getElementById(id); return el ? ge
 
 try {
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
 
   // Start from a clean preference so the default (full) layout is exercised.
   await page.evaluate(() => { try { localStorage.removeItem('photostudio.layoutStyle'); } catch (_) {} });
   await page.reload();
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
   await page.waitForTimeout(200);
 
   /* ---------- 1. default: full layout, unchanged ---------- */
@@ -188,7 +191,7 @@ try {
   await page.waitForTimeout(200);
   await page.reload();
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
-  await page.waitForTimeout(350);
+  await ensureFullViewport(page);
   const reloaded = await page.evaluate((gsSrc) => {
     const gs = eval(gsSrc);
     return {
@@ -204,7 +207,7 @@ try {
 
   /* ---------- 7. 1040×615 compact width: switch entry + docked AI panel usable ---------- */
   await electronApp.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setMinimumSize(800, 500); w.setContentSize(1040, 615); });
-  await page.waitForTimeout(600);
+  await setE2EViewport(page, 1040, 615);
   const minimal1040 = await page.evaluate((gsSrc) => {
     const gs = eval(gsSrc);
     const rect = (id) => { const el = document.getElementById(id); const r = el && el.getBoundingClientRect(); return r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null; };

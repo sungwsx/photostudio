@@ -6,6 +6,7 @@ import os from 'node:os';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -168,6 +169,7 @@ async function launchApp(aiBaseUrl, userDataDir) {
     throw last || new Error('waitUntil timeout');
   }
   await waitUntil(() => window.__photoStudioReady === true, null, 30000);
+  await ensureFullViewport(page);
   return { app, page, consoleErrors, pageErrors, waitUntil };
 }
 

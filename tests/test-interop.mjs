@@ -72,20 +72,23 @@ function jpegSegment(marker, payload) {
 
 async function main() {
   console.log('\n── 1. RAW bridge ──');
-  check('识别 DNG', raw.isRawFile('/tmp/a.DNG'));
-  check('识别 CR3', raw.isRawFile('/tmp/a.cr3'));
-  check('不把 JPEG 当 RAW', !raw.isRawFile('/tmp/a.jpg'));
+  const sourceRaw = path.join(os.tmpdir(), 'source.dng');
+  const outputTiff = path.join(os.tmpdir(), 'out.tif');
+  const neutralProfile = path.join(os.tmpdir(), 'neutral.pp3');
+  check('识别 DNG', raw.isRawFile(path.join(os.tmpdir(), 'a.DNG')));
+  check('识别 CR3', raw.isRawFile(path.join(os.tmpdir(), 'a.cr3')));
+  check('不把 JPEG 当 RAW', !raw.isRawFile(path.join(os.tmpdir(), 'a.jpg')));
   check('只读输入路径校验', raw.buildConversionPlan('rawtherapee', {
-    input: '/tmp/source.dng', output: '/tmp/out.tif', profile: '/tmp/neutral.pp3'
-  }).args.includes('/tmp/source.dng'));
+    input: sourceRaw, output: outputTiff, profile: neutralProfile
+  }).args.includes(sourceRaw));
 
   let samePathError = '';
-  try { raw.buildConversionPlan('rawtherapee', { input: '/tmp/source.dng', output: '/tmp/source.dng' }); }
+  try { raw.buildConversionPlan('rawtherapee', { input: sourceRaw, output: sourceRaw }); }
   catch (err) { samePathError = err.message; }
   check('拒绝覆盖 RAW 原图', /不能覆盖/.test(samePathError), samePathError);
 
   let dcrawPngError = '';
-  try { raw.buildConversionPlan('dcraw', { input: '/tmp/source.dng', output: '/tmp/out.png', format: 'png' }); }
+  try { raw.buildConversionPlan('dcraw', { input: sourceRaw, output: path.join(os.tmpdir(), 'out.png'), format: 'png' }); }
   catch (err) { dcrawPngError = err.message; }
   check('dcraw 的 PNG 降级提示', /只直接输出 TIFF/.test(dcrawPngError), dcrawPngError);
 

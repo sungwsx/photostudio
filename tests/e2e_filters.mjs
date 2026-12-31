@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport, setE2EViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -50,6 +51,7 @@ async function waitUntil(fn, arg = null, timeout = 30000) {
 
 try {
   await waitUntil(() => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
   await page.evaluate(() => {
     window.__hashCanvas = (c) => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -125,7 +127,7 @@ try {
 
   // ---- 2b. compact window: labels stay inside the cards, grid scrolls, dialog fits ----
   const boundsBefore = await electronApp.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; const b = w.getBounds(); w.setSize(1100, 700); return b; });
-  await page.waitForTimeout(350);
+  await setE2EViewport(page, 1100, 700);
   const compact = await page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('#filters-grid .filter-card'));
     let visible = 0;
@@ -136,7 +138,7 @@ try {
   });
   check('compact window: 25 cards with visible labels, grid scrolls, dialog fits', compact.cards === 25 && compact.visible === 25 && compact.cardH >= 80 && compact.gridScrolls && compact.dialogFits, JSON.stringify(compact));
   await electronApp.evaluate(({ BrowserWindow }, b) => { BrowserWindow.getAllWindows()[0].setBounds(b); }, boundsBefore);
-  await page.waitForTimeout(350);
+  await setE2EViewport(page, 1440, 900);
 
   // ---- 3. select a filter: metadata, dialog preview, live canvas preview ----
   const previewBefore = await page.evaluate(() => window.__hashCanvas(document.querySelector('#filters-preview')));

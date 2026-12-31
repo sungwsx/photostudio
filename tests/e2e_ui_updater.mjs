@@ -7,6 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { ensureFullViewport } from './e2e-window.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = path.join(root, 'app');
@@ -208,6 +209,7 @@ try {
   page.on('pageerror', (e) => pageErrorsA.push(String(e)));
   const rendererNetA = trackRendererNetwork(page);
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
 
   // Help menu lists the manual entry.
   await page.click('[data-menu="help"]');
@@ -353,6 +355,7 @@ try {
   const pageErrorsB = [];
   page.on('pageerror', (e) => pageErrorsB.push(String(e)));
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
   await page.evaluate(() => window.PhotoStudioDebug.dispatchCommand('check-updates'));
   await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'offline', null, 20000);
   const offline = await page.evaluate(() => ({
@@ -386,6 +389,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') consoleErrorsC.push(m.text()); });
   page.on('pageerror', (e) => pageErrorsC.push(String(e)));
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
   await waitUntil(page, () => {
     const s = window.PhotoStudioDebug.updaterUi.state;
     const dialog = document.querySelector('[data-testid="dialog-update"]');
@@ -489,6 +493,7 @@ try {
   const pageErrorsC2 = [];
   page.on('pageerror', (e) => pageErrorsC2.push(String(e)));
   await waitUntil(page, () => window.__photoStudioReady === true, null, 20000);
+  await ensureFullViewport(page);
   await waitUntil(page, () => window.PhotoStudioDebug.updaterUi.state && window.PhotoStudioDebug.updaterUi.state.status === 'skipped', null, 15000);
   await page.waitForTimeout(400);
   const remembered = await page.evaluate(() => ({
