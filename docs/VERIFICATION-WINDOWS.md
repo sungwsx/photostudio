@@ -1,10 +1,10 @@
 # Windows 验证（P0 · thlhft）
 
-2026-12-28 · 对应 P0「批量流水线/任务中心 + 权限模型 + 工具自描述 + Windows 验证」的 **Windows 实机验证** 部分。
+2026-12-28 建立 · 2027-01-01 更新 · 对应 P0「批量流水线/任务中心 + 权限模型 + 工具自描述 + Windows 验证」的 **Windows 实机验证** 部分。
 
 ## 背景
 
-- Windows x64 包此前是**交叉构建**产物（在 macOS 上打包），**从未在 Windows 实机运行过**——这是仓库已知的最大 parity 缺口（见 [MCP.md](../MCP.md)「Windows 构建」与 [VERIFICATION-1.3.1.md](VERIFICATION-1.3.1.md)）。
+- Windows x64 包是**交叉构建**产物（在 macOS 上打包）；2027-01-01 起，GitHub Actions 的 `windows-latest` 已覆盖语法、纯 Node 单测、Electron selftest、MCP stdio/HTTP、batch CLI 与 UI E2E。打包 zip 的最终双击 / SmartScreen 验收仍需在 Windows 真机按第 3 节执行。
 - 本目录新增两层 Windows 验证：
   1. **GitHub Actions `windows-latest`**（`.github/workflows/windows.yml`，自动，每次 push / PR）；
   2. **本机 Windows 冒烟脚本**（`scripts/windows-smoke.ps1`，手动，真机 / VM 都能跑）。
@@ -15,13 +15,21 @@
 
 | Job | 内容 |
 | --- | --- |
-| `unit` | `npm ci --ignore-scripts` → `npm run build`（全部文件 `node --check`）→ 纯 Node 单测：`test-platform` / `test-p1` / `test-interop` / `test-mcp-p2` / `test-mcp-http` / `test-psd` / `test-best-photo` / `test-filters` / `test-updater` / `test-tutorials` / `test-ai-reasoning` |
+| `unit` | `npm ci --ignore-scripts` → `npm run build`（全部文件 `node --check`）→ 纯 Node 单测：`test-platform` / `test-runtime-state` / `test-autosave` / `test-compliance` / `test-generation-tasks` / `test-annotation-v2` / `test-privacy-audit` / `test-catalog` / `test-p1` / `test-interop` / `test-mcp-p2` / `test-mcp-http` / `test-psd` / `test-best-photo` / `test-filters` / `test-updater` / `test-tutorials` / `test-ai-reasoning` |
 | `selftest` | `npm ci`（下载 Electron）→ `npm run test:selftest`（真实 Electron 窗口，1440×900，应用内全量 selftest） |
-| `mcp` | `npm ci` → `tests/e2e_mcp.mjs`（stdio MCP）/ `e2e_mcp_v11.mjs`（102 工具 + 配方 + 批量 + 证据包）/ `e2e_mcp_http.mjs`（loopback HTTP）/ `e2e_batch_cli.mjs`（`--batch` + `batch-report.json/html`） |
-| `ui` | `npm ci` → Playwright Electron UI E2E：`e2e_ui_v11` / `e2e_ui_modes`（极简·全功能）/ `e2e_filters` / `e2e_best_photo` / `e2e_ui_workspace_tutorials` / `e2e_ui_updater` |
+| `mcp` | `npm ci` → `e2e_mcp` / `e2e_mcp_compliance` / `e2e_mcp_generation_tasks` / `e2e_mcp_annotations_privacy` / `e2e_mcp_catalog` / `e2e_mcp_v11` / `e2e_mcp_http` / `e2e_batch_cli` |
+| `ui` | `npm ci` → Playwright Electron UI E2E：`e2e_ui_v11` / `e2e_ui_modes`（极简·全功能）/ `e2e_filters` / `e2e_best_photo` / `e2e_ui_workspace_tutorials` / `e2e_ui_updater` / `e2e_ui_autosave` |
 
 - 各 job 的 `tests/out/*-results.json` 会作为 artifact 上传（`windows-*-results`）。
 - Windows runner 有桌面会话，Electron 真实窗口可直接启动，无需 xvfb（Linux 仍用 `xvfb-run`，见 `ci.yml`）。
+
+### 2027-01-01 CI 修复实跑
+
+- [Windows CI #53021599956](https://github.com/sungwsx/photostudio/actions/runs/53021599956)：4 / 4 job 全绿——unit 39s、selftest 51s、MCP stdio/HTTP + batch 53s、UI E2E 2m20s。
+- [Linux CI #53021600051](https://github.com/sungwsx/photostudio/actions/runs/53021600051)：syntax/links/hygiene 23s、MCP + v1.1 E2E 2m45s，全绿。
+- Windows MCP stdio 由 `mcp-stdio-bridge.js` 以 `ELECTRON_RUN_AS_NODE=1` 启动隐藏 loopback 后端；同一 runner 上 8 套 MCP/batch 作业全部通过。
+- 本地交叉构建的 `PhotoStudio-1.6.0-win-x64.zip`（235 MB）已确认包含 `resources/app/mcp-stdio-bridge.js`，且 `mcp-config.example.json` 使用 `ELECTRON_RUN_AS_NODE=1` + bridge 脚本参数。
+- 本机复验：18 套纯 Node 单测通过（其中 `test-mcp-http` 14/14、`test-updater` 99/99）；强制走 bridge 的 `e2e_mcp` 18/18、`e2e_mcp_v11` 55/55；`e2e_ui_v11` 14/14；`check-links` 329 条与 `check-hygiene` 通过。
 
 ## 2. 本机 Windows 冒烟：`scripts/windows-smoke.ps1`
 
@@ -58,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1 -Full
 
 ## 4. 已知限制与说明
 
-- **尚无 Windows 真机运行记录**：本仓库在 macOS 上开发；`windows.yml` 的首次运行与 `windows-smoke.ps1` 的真机结果才是第一份 Windows 实机证据。跑通后请把 `tests/out/*-results.json` 摘要补进本节。
+- **打包 zip 尚未在 Windows 真机双击验收**：GitHub Actions 已验证 `windows-latest` 上的开发运行时；`PhotoStudio-1.6.0-win-x64.zip` 已交叉构建并核对 payload，但 SmartScreen、真实鼠标交互与打包版 stdio 仍按第 3 节在 Windows 真机补一轮。
 - `e2e_ui_updater.mjs` 在 Windows 上同样用 mock 更新源（`PHOTOSTUDIO_UPDATE_PLATFORM=darwin` 等）验证更新对话框与安装 helper 生成；真实自更新下载在 Windows 上需另行手动验证。
 - Windows 构建未签名（无代码签名证书）；SmartScreen 提示属预期。
 - 打包脚本仍在 macOS 上交叉构建 Windows zip（`scripts/package-win.sh` / 见 `MCP.md`「Windows 构建」）；在 Windows 上本地打包不是必需路径。
