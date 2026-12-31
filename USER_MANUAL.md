@@ -468,7 +468,7 @@ Windows GUI Electron 不能稳定继承客户端传入的 stdin 管道。`ELECTR
 确认 Magpie 在 `127.0.0.1:3425` 运行，点 banner 的「重试」或「运行设置 → 刷新模型」。没有 Magpie 的话，用豆包 MCP（第 9 节）或手动编辑。
 
 **Q：豆包里看不到 PhotoStudio 工具？**  
-先确认豆包有「本地命令 / stdio」连接器入口；检查 exe 绝对路径、参数 `--mcp`、目录完整。若只有远程 URL 连接器，这个豆包版本无法接本地 MCP。
+先确认豆包有「本地命令 / stdio」连接器入口；检查 `PhotoStudio.exe` 绝对路径、`mcp-stdio-bridge.js` 绝对路径、`ELECTRON_RUN_AS_NODE=1` 与目录完整性。若只有远程 URL 连接器，这个豆包版本无法接本地 MCP。
 
 **Q：怎么把红框里的图片换掉？**  
 第 8.4 节：打开带红框的截图 → 在 AI 助手点回形针上传新图 → 发「把红框中的图片替换为我上传的这张图片」。

@@ -363,14 +363,14 @@ const fakeMacExtract = async (_archivePath, stageDir) => {
   await fsp.writeFile(path.join(stagedContents, 'Info.plist'), 'new');
   return { ok: true };
 };
-const macExtractOptions = process.platform === 'win32' ? { extractImpl: fakeMacExtract } : {};
+const macInstallOptions = process.platform === 'win32' ? { appPath: targetApp, extractImpl: fakeMacExtract } : {};
 
 const packagedUpdater = mkUpdater({
   isPackaged: true,
   execPath: fakeExec,
   pid: 4242,
   spawnImpl: (...args) => { spawnCalls.push(args); return { on() {}, unref() {} }; },
-  ...macExtractOptions
+  ...macInstallOptions
 });
 await packagedUpdater.check({ manual: true });
 const packagedDl = await packagedUpdater.download();
@@ -378,7 +378,8 @@ check('packaged updater downloads the mac zip', packagedDl.ok === true);
 const prep = await packagedUpdater.prepareInstall();
 check('macOS prepareInstall extracts the app bundle into staging', prep.ok === true && prep.staged === true && prep.platform === 'darwin' && fs.existsSync(path.join(prep.stagedApp, 'Contents', 'Info.plist')), JSON.stringify(prep));
 check('macOS prepareInstall targets the running .app bundle', prep.targetApp === targetApp && prep.stagedApp.endsWith('PhotoStudio.app'), `${prep.targetApp} vs ${targetApp}`);
-check('macOS helper script exists, is executable and swaps after exit', fs.existsSync(prep.helperPath) && (fs.statSync(prep.helperPath).mode & 0o111) !== 0 && /kill -0/.test(fs.readFileSync(prep.helperPath, 'utf8')) && /open /.test(fs.readFileSync(prep.helperPath, 'utf8')) && fs.readFileSync(prep.helperPath, 'utf8').includes('PID=4242'));
+const macHelperExecutable = process.platform === 'win32' || (fs.statSync(prep.helperPath).mode & 0o111) !== 0;
+check('macOS helper script exists, is executable and swaps after exit', fs.existsSync(prep.helperPath) && macHelperExecutable && /kill -0/.test(fs.readFileSync(prep.helperPath, 'utf8')) && /open /.test(fs.readFileSync(prep.helperPath, 'utf8')) && fs.readFileSync(prep.helperPath, 'utf8').includes('PID=4242'));
 const spawnBefore = spawnCalls.length;
 const [installed, installedAgain] = await Promise.all([packagedUpdater.install(), packagedUpdater.install()]);
 check('install() is idempotent and spawns the detached macOS helper once',
@@ -390,7 +391,7 @@ const spawnErrorUpdater = mkUpdater({
   isPackaged: true,
   execPath: fakeExec,
   pid: 5151,
-  ...macExtractOptions,
+  ...macInstallOptions,
   spawnImpl: () => {
     const child = new EventEmitter();
     process.nextTick(() => child.emit('error', Object.assign(new Error('spawn helper ENOENT'), { code: 'ENOENT' })));
@@ -410,7 +411,7 @@ const spawnTimeoutUpdater = mkUpdater({
   execPath: fakeExec,
   pid: 5252,
   spawnWaitMs: 20,
-  ...macExtractOptions,
+  ...macInstallOptions,
   spawnImpl: () => new EventEmitter()
 });
 await spawnTimeoutUpdater.check({ manual: true });
